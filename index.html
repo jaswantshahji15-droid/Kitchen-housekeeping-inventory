@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Homestay Inventory & Asset Manager</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #3b82f6;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --info: #0284c7;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 70px; }
+  
+  /* Header */
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.3px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  
+  .bell-btn {
+    position: relative;
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .badge {
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 99px;
+  }
+  .btn-export {
+    background: var(--success);
+    color: #fff;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Navigation Tabs */
+  .tabs {
+    display: flex;
+    overflow-x: auto;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 8px;
+    gap: 6px;
+    position: sticky;
+    top: 52px;
+    z-index: 90;
+  }
+  .tab-btn {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--text);
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  /* Main Container */
+  .container { max-width: 1100px; margin: 14px auto; padding: 0 12px; }
+
+  /* Summary Cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--card);
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .stat-card .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .stat-card .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; color: var(--primary); }
+  .stat-card.alert .val { color: var(--danger); }
+
+  /* Form Card */
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 8px;
+  }
+  .card-header h2 { margin: 0; font-size: 1rem; color: var(--primary); }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+  }
+  .form-group { display: flex; flex-direction: column; position: relative; }
+  .form-group label { font-size: 0.78rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+  .form-group input, .form-group select {
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: #fff;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.15);
+  }
+  .form-group input[readonly] { background: #f1f5f9; color: #475569; font-weight: 600; }
+
+  /* Autocomplete Dropdown */
+  .suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid var(--primary-light);
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 200;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    display: none;
+  }
+  .suggestion-item {
+    padding: 9px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+  }
+  .suggestion-item:hover { background: #eff6ff; }
+  .suggestion-cat {
+    font-size: 0.7rem;
+    background: #e2e8f0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #334155;
+    font-weight: 600;
+  }
+  .suggestion-add {
+    padding: 10px 12px;
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 600;
+    font-size: 0.84rem;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  /* Live Calculation Preview Box */
+  .calc-preview {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+  }
+  .calc-preview span b { color: var(--primary); }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-secondary { background: #e2e8f0; color: #1e293b; }
+  .btn-info { background: var(--info); color: #fff; }
+  .btn-sm { padding: 4px 8px; font-size: 0.75rem; border-radius: 6px; }
+  .btn-edit { background: #fef08a; color: #854d0e; border: 1px solid #fde047; }
+  .btn-del { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+  /* Filters & Table */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .filter-bar input, .filter-bar select {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.84rem;
+    flex: 1;
+    min-width: 140px;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
+  th { background: #f8fafc; color: #334155; font-weight: 700; position: sticky; top: 0; }
+  tr.low-stock { background: #fef2f2; }
+  .status-pill {
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .pill-ok { background: #dcfce7; color: #166534; }
+  .pill-low { background: #fee2e2; color: #991b1b; }
+
+  /* Sub-tabs inside Ledger */
+  .sub-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  .sub-tab {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sub-tab.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+
+  /* Modals */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .modal-header h3 { margin: 0; font-size: 1rem; color: var(--primary); }
+  .close-btn { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--muted); }
+  .alert-list-item {
+    padding: 8px 10px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.84rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Homestay Inventory</h1>
+  <div class="header-actions">
+    <button class="bell-btn" onclick="openLowStockModal()" title="Low Stock Alerts">
+      Alerts <span class="badge" id="alertCount">0</span>
+    </button>
+    <button class="btn-export" onclick="exportToExcel()">Excel Export</button>
+  </div>
+</header>
+
+<!-- Main Module Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" data-module="consumables" onclick="switchModule('consumables')">Kitchen, Housekeeping & Veg</button>
+  <button class="tab-btn" data-module="household" onclick="switchModule('household')">Household Items</button>
+  <button class="tab-btn" data-module="utensils" onclick="switchModule('utensils')">Utensils</button>
+  <button class="tab-btn" data-module="crockery" onclick="switchModule('crockery')">Crockery & Cutlery</button>
+</div>
+
+<div class="container">
+  <!-- Summary Cards -->
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="label">Total Items</div>
+      <div class="val" id="statTotalItems">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Closing Stock Value</div>
+      <div class="val" id="statStockValue">₹0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Issued / Used Value</div>
+      <div class="val" id="statIssuedValue">₹0</div>
+    </div>
+    <div class="stat-card alert" onclick="openLowStockModal()" style="cursor:pointer;">
+      <div class="label">Low Stock Items</div>
+      <div class="val" id="statLowStock">0</div>
+    </div>
+  </div>
+
+  <!-- Entry Form Card -->
+  <div class="card">
+    <div class="card-header">
+      <h2 id="formTitle">Stock Entry — Kitchen, Housekeeping & Veg</h2>
+      <div style="display:flex; gap:6px;">
+        <button class="btn btn-sm btn-info" onclick="openNewItemModal()">+ New Item</button>
+        <button class="btn btn-sm btn-secondary" onclick="openNewCategoryModal()">+ Category</button>
+      </div>
+    </div>
+
+    <form id="entryForm" onsubmit="saveTransaction(event)">
+      <input type="hidden" id="editTxId" value="">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="txDate" required>
+        </div>
+
+        <div class="form-group">
+          <label>Entry Type</label>
+          <select id="txType" onchange="updateFormUI()" required>
+            <option value="PURCHASE">Purchase (Stock In +)</option>
+            <option value="ISSUE">Issue / Used (Stock Out -)</option>
+            <option value="OPENING">Opening Stock</option>
+            <option value="BREAKAGE" id="optBreakage" style="display:none;">Breakage / Missing (-)</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="grid-column: span 1;">
+          <label>Search Item (Name or Category)</label>
+          <input type="text" id="itemSearch" placeholder="Type e.g. Dairy, Bread, Arhar, Am..." autocomplete="off" oninput="handleSearchInput()" onfocus="handleSearchInput()" required>
+          <input type="hidden" id="selectedItemId">
+          <div class="suggestions" id="suggestionsBox"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="itemCategoryDisplay" readonly placeholder="Auto-filled">
+        </div>
+
+        <div class="form-group">
+          <label id="qtyLabel">Quantity</label>
+          <input type="number" id="txQty" step="any" min="0.01" placeholder="e.g. 1000 or 150" oninput="calculatePreview()" required>
+        </div>
+
+        <div class="form-group">
+          <label>Unit</label>
+          <input type="text" id="itemUnitDisplay" readonly placeholder="gm / ml / pcs">
+        </div>
+
+        <div class="form-group" id="amountGroup">
+          <label id="amountLabel">Total Purchase Amount (₹)</label>
+          <input type="number" id="txAmount" step="any" min="0" placeholder="e.g. 200" oninput="calculatePreview()">
+        </div>
+
+        <div class="form-group">
+          <label>Note / Remarks (Optional)</label>
+          <input type="text" id="txNote" placeholder="e.g. Room 102 / Kitchen / Broken">
+        </div>
+      </div>
+
+      <!-- Real-Time Calculation Box -->
+      <div class="calc-preview" id="calcPreview">
+        <span>Select an item and enter quantity to see automatic rate, cost & remaining stock calculation.</span>
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary" id="submitBtn">Save Entry</button>
+        <button type="button" class="btn btn-secondary" onclick="resetForm()">Clear / Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Ledger & History Card -->
+  <div class="card">
+    <div class="sub-tabs">
+      <button class="sub-tab active" id="subStockBtn" onclick="switchSubTab('stock')">Current Stock Summary</button>
+      <button class="sub-tab" id="subHistoryBtn" onclick="switchSubTab('history')">Entry History (Edit / Delete)</button>
+    </div>
+
+    <!-- Stock Summary View -->
+    <div id="stockView">
+      <div class="filter-bar">
+        <input type="text" id="stockFilterSearch" placeholder="Filter by item name..." oninput="renderStockTable()">
+        <select id="stockFilterCat" onchange="renderStockTable()">
+          <option value="ALL">All Categories</option>
+        </select>
+        <select id="stockFilterStatus" onchange="renderStockTable()">
+          <option value="ALL">All Stock Status</option>
+          <option value="LOW">Low Stock Only</option>
+          <option value="ACTIVE">In Stock (>0)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Name</th>
+              <th>Category</th>
+              <th>Opening</th>
+              <th>Purchased</th>
+              <th>Issued</th>
+              <th id="thBreakage" style="display:none;">Break/Miss</th>
+              <th>Closing Stock</th>
+              <th>Avg Rate</th>
+              <th>Stock Value (₹)</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Transaction History View -->
+    <div id="historyView" style="display:none;">
+      <div class="filter-bar">
+        <input type="text" id="histFilterSearch" placeholder="Search item, note or type..." oninput="renderHistoryTable()">
+        <select id="histFilterType" onchange="renderHistoryTable()">
+          <option value="ALL">All Entry Types</option>
+          <option value="OPENING">Opening Stock</option>
+          <option value="PURCHASE">Purchase</option>
+          <option value="ISSUE">Issue / Used</option>
+          <option value="BREAKAGE">Breakage / Missing</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Item Name</th>
+              <th>Category</th>
+              <th>Qty</th>
+              <th>Rate/Unit</th>
+              <th>Amount (₹)</th>
+              <th>Note</th>
+              <th>Edit / Delete</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add / Edit Master Item -->
+<div class="modal-backdrop" id="itemModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="itemModalTitle">Add New Item</h3>
+      <button class="close-btn" onclick="closeModal('itemModal')">&times;</button>
+    </div>
+    <form onsubmit="saveMasterItem(event)">
+      <input type="hidden" id="editMasterItemId">
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Module</label>
+        <select id="newItemModule" onchange="populateCategoryDropdown('newItemCategory', this.value)" required>
+          <option value="consumables">Kitchen, Housekeeping & Veg</option>
+          <option value="household">Household Items</option>
+          <option value="utensils">Utensils</option>
+          <option value="crockery">Crockery & Cutlery</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Item Name *</label>
+        <input type="text" id="newItemName" placeholder="e.g. Arhar Dal or Soup Bowl" required>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Category *</label>
+        <select id="newItemCategory" required></select>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Measurement Unit *</label>
+        <select id="newItemUnit" onchange="setDefaultAlertThreshold()" required>
+          <option value="gm">Grams (gm) — e.g. Dal, Spices, Sabzi (1kg = 1000gm)</option>
+          <option value="ml">Millilitres (ml) — e.g. Milk, Oil, Liquid (1ltr = 1000ml)</option>
+          <option value="pcs">Pieces / Packets (pcs) — e.g. Bread, Soap, Eggs, Glass</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Low Stock Alert Limit (Alert when stock drops to or below this)</label>
+        <input type="number" id="newItemMinAlert" step="any" min="0" value="5" required>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Save Item</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('itemModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add New Category -->
+<div class="modal-backdrop" id="categoryModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add New Category</h3>
+      <button class="close-btn" onclick="closeModal('categoryModal')">&times;</button>
+    </div>
+    <form onsubmit="saveNewCategory(event)">
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Select Module</label>
+        <select id="newCatModule" required>
+          <option value="consumables">Kitchen, Housekeeping & Veg</option>
+          <option value="household">Household Items</option>
+          <option value="utensils">Utensils</option>
+          <option value="crockery">Crockery & Cutlery</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>New Category Name</label>
+        <input type="text" id="newCatName" placeholder="e.g. Frozen Foods / Bedding / Glassware" required>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Add Category</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('categoryModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Low Stock Alerts -->
+<div class="modal-backdrop" id="lowStockModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Low Stock Purchase Reminders</h3>
+      <button class="close-btn" onclick="closeModal('lowStockModal')">&times;</button>
+    </div>
+    <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+      Showing items with stock &gt; 0 (or previously used) that are at or below alert limit (Eggs &le; 10 pcs, kg/gm items &le; 250 gm, others &le; 5).
+    </p>
+    <div id="lowStockList"></div>
+  </div>
+</div>
+
+<script>
+// ==================== DEFAULT CATEGORIES & MASTER LIST FROM PDF ====================
+const DEFAULT_CATEGORIES = {
+  consumables: [
+    "Dairy", "Pulses", "Spices", "Khada Masala", "Bakery", "Vegetables", "Fruits",
+    "Grocery & Oils", "Tea, Coffee & Beverages", "Softdrinks & Juices", "Beer & Bar",
+    "Sweets & Snacks", "Housekeeping & Cleaning", "Toiletries", "Pest Control & Fresheners"
+  ],
+  household: [
+    "Kitchen Containers & Organizers", "Cleaning Tools & Mops", "Bathroom & Laundry",
+    "Linen & Bedding", "Electronics & Cells", "General Household"
+  ],
+  utensils: [
+    "Cooking Pots & Pans", "Knives, Peelers & Boards", "Kitchen Tools & Strainers"
+  ],
+  crockery: [
+    "Glasses & Mugs", "Bowls, Plates & Trays", "Cutlery & Spoons", "Disposable"
+  ]
+};
+
+// Cleaned & Categorized Items from User's PDF (265+ unique items)
+const RAW_SEED_ITEMS = [
+  // Dairy
+  ["consumables", "Amul Taza Milk", "Dairy", "ml"],
+  ["consumables", "Amul Milk", "Dairy", "ml"],
+  ["consumables", "Amul Butter 100gm", "Dairy", "pcs"],
+  ["consumables", "Amul Cheese Cube", "Dairy", "pcs"],
+  ["consumables", "Amul Cheese Slice", "Dairy", "pcs"],
+  ["consumables", "Amul Cheese Tin", "Dairy", "pcs"],
+  ["consumables", "Amul Butter Milk", "Dairy", "ml"],
+  ["consumables", "Amul Butter School Pack", "Dairy", "pcs"],
+  ["consumables", "Amul Lassi", "Dairy", "ml"],
+  ["consumables", "Amul Fresh Cream 250ml", "Dairy", "pcs"],
+  ["consumables", "Amul Fresh Cream 1ltr", "Dairy", "pcs"],
+  ["consumables", "Desi Ghee", "Dairy", "gm"],
+  ["consumables", "Paneer", "Dairy", "gm"],
+  ["consumables", "Curd", "Dairy", "gm"],
+  ["consumables", "Mattha", "Dairy", "ml"],
+  ["consumables", "White Butter", "Dairy", "gm"],
+  ["consumables", "Ice Cream", "Dairy", "pcs"],
+  ["consumables", "Milk Sachets", "Dairy", "pcs"],
+
+  // Pulses
+  ["consumables", "Arhar Dal", "Pulses", "gm"],
+  ["consumables", "Malka Pulse", "Pulses", "gm"],
+  ["consumables", "Red Masoor", "Pulses", "gm"],
+  ["consumables", "Dhuli Moong", "Pulses", "gm"],
+  ["consumables", "Sabut Moong", "Pulses", "gm"],
+  ["consumables", "Moong Chilka", "Pulses", "gm"],
+
+  // Spices
+  ["consumables", "Jeera", "Spices", "gm"],
+  ["consumables", "Haldi", "Spices", "gm"],
+  ["consumables", "Kitchen King", "Spices", "gm"],
+  ["consumables", "Garam Masala", "Spices", "gm"],
+  ["consumables", "Dhaniya Powder", "Spices", "gm"],
+  ["consumables", "Pao Bhaji Masala", "Spices", "gm"],
+  ["consumables", "Kali Mirch Powder", "Spices", "gm"],
+  ["consumables", "Black Pepper Sprinkler", "Spices", "pcs"],
+  ["consumables", "Chat Masala Sprinkler", "Spices", "pcs"],
+  ["consumables", "Table Salt Sprinkler", "Spices", "pcs"],
+  ["consumables", "Pasta Seasoning", "Spices", "gm"],
+  ["consumables", "Chat Masala", "Spices", "gm"],
+  ["consumables", "Amchoor", "Spices", "gm"],
+  ["consumables", "Red Chilli Powder", "Spices", "gm"],
+  ["consumables", "Khas Khas", "Spices", "gm"],
+  ["consumables", "Kashmiri Mirch", "Spices", "gm"],
+  ["consumables", "Deghi Mirch", "Spices", "gm"],
+  ["consumables", "Meat Masala", "Spices", "gm"],
+  ["consumables", "Chana Masala", "Spices", "gm"],
+  ["consumables", "Saunf", "Spices", "gm"],
+  ["consumables", "Hing", "Spices", "gm"],
+  ["consumables", "Rai", "Spices", "gm"],
+  ["consumables", "Dry Ginger Powder", "Spices", "gm"],
+
+  // Khada Masala
+  ["consumables", "Ajwain", "Khada Masala", "gm"],
+  ["consumables", "Badi Elaichi", "Khada Masala", "gm"],
+  ["consumables", "Hari Elaichi", "Khada Masala", "gm"],
+  ["consumables", "Dalchini", "Khada Masala", "gm"],
+  ["consumables", "Star Phool", "Khada Masala", "gm"],
+  ["consumables", "Sabut Kali Mirch", "Khada Masala", "gm"],
+  ["consumables", "Sabut Lal Mirch", "Khada Masala", "gm"],
+  ["consumables", "Laung", "Khada Masala", "gm"],
+  ["consumables", "Methi Dana", "Khada Masala", "gm"],
+  ["consumables", "Tej Patta", "Khada Masala", "gm"],
+  ["consumables", "Sabut Dhaniya", "Khada Masala", "gm"],
+
+  // Bakery
+  ["consumables", "Bread", "Bakery", "pcs"],
+  ["consumables", "Atta Bread", "Bakery", "pcs"],
+  ["consumables", "Multigrain Bread", "Bakery", "pcs"],
+  ["consumables", "Garlic Bread", "Bakery", "pcs"],
+  ["consumables", "Pista Biscuit", "Bakery", "pcs"],
+  ["consumables", "Stick Jaws", "Bakery", "pcs"],
+  ["consumables", "Oval Rusk", "Bakery", "pcs"],
+  ["consumables", "Gole Rusk", "Bakery", "pcs"],
+  ["consumables", "Jeera Biscuit", "Bakery", "pcs"],
+  ["consumables", "Saunf Rusk", "Bakery", "pcs"],
+  ["consumables", "Plum Cake", "Bakery", "pcs"],
+  ["consumables", "Pao", "Bakery", "pcs"],
+  ["consumables", "Sweet Bun", "Bakery", "pcs"],
+
+  // Vegetables
+  ["consumables", "Onion", "Vegetables", "gm"],
+  ["consumables", "Potato", "Vegetables", "gm"],
+  ["consumables", "Tomato", "Vegetables", "gm"],
+  ["consumables", "Cauliflower", "Vegetables", "gm"],
+  ["consumables", "Broccoli", "Vegetables", "gm"],
+  ["consumables", "Capsicum", "Vegetables", "gm"],
+  ["consumables", "Capsicum Red, Green, Yellow", "Vegetables", "pcs"],
+  ["consumables", "Beans", "Vegetables", "gm"],
+  ["consumables", "Kaddu", "Vegetables", "gm"],
+  ["consumables", "Hara Dhaniya", "Vegetables", "gm"],
+  ["consumables", "Ginger", "Vegetables", "gm"],
+  ["consumables", "Garlic", "Vegetables", "gm"],
+  ["consumables", "Garlic Small Ganth", "Vegetables", "gm"],
+  ["consumables", "Green Chilli", "Vegetables", "gm"],
+  ["consumables", "Tinde", "Vegetables", "gm"],
+  ["consumables", "Lemon", "Vegetables", "gm"],
+  ["consumables", "Cucumber", "Vegetables", "gm"],
+  ["consumables", "Carrot", "Vegetables", "gm"],
+  ["consumables", "Bhindi", "Vegetables", "gm"],
+  ["consumables", "Bengan", "Vegetables", "gm"],
+  ["consumables", "Lauki", "Vegetables", "gm"],
+  ["consumables", "Mushroom", "Vegetables", "pcs"],
+  ["consumables", "Arbi", "Vegetables", "gm"],
+  ["consumables", "Radish", "Vegetables", "gm"],
+  ["consumables", "Beetroot", "Vegetables", "gm"],
+  ["consumables", "Karele", "Vegetables", "gm"],
+  ["consumables", "Sambhar Fali", "Vegetables", "gm"],
+  ["consumables", "Green Onion", "Vegetables", "gm"],
+  ["consumables", "Corn", "Vegetables", "pcs"],
+  ["consumables", "Baby Corn", "Vegetables", "pcs"],
+  ["consumables", "Small Onion", "Vegetables", "gm"],
+  ["consumables", "Baby Onion", "Vegetables", "gm"],
+  ["consumables", "Chukander", "Vegetables", "gm"],
+  ["consumables", "Tori", "Vegetables", "gm"],
+  ["consumables", "Drumstick", "Vegetables", "gm"],
+  ["consumables", "Sarso Saag", "Vegetables", "gm"],
+  ["consumables", "Methi Saag", "Vegetables", "gm"],
+  ["consumables", "Palak", "Vegetables", "gm"],
+  ["consumables", "Soya Saag", "Vegetables", "gm"],
+
+  // Fruits
+  ["consumables", "Apple", "Fruits", "gm"],
+  ["consumables", "Pineapple", "Fruits", "pcs"],
+  ["consumables", "Anar", "Fruits", "gm"],
+  ["consumables", "Banana", "Fruits", "pcs"],
+  ["consumables", "Mango", "Fruits", "gm"],
+  ["consumables", "Kaccha Aam", "Fruits", "gm"],
+  ["consumables", "Kharbuja", "Fruits", "gm"],
+  ["consumables", "Tarbooj", "Fruits", "gm"],
+  ["consumables", "Strawberries", "Fruits", "pcs"],
+  ["consumables", "Papaya", "Fruits", "gm"],
+  ["consumables", "Nariyal", "Fruits", "pcs"],
+  ["consumables", "Avocado", "Fruits", "pcs"],
+  ["consumables", "Guava", "Fruits", "gm"],
+
+  // Grocery & Oils
+  ["consumables", "Eggs", "Grocery & Oils", "pcs"],
+  ["consumables", "Mustard Oil 1ltr", "Grocery & Oils", "pcs"],
+  ["consumables", "Refined Oil 1ltr", "Grocery & Oils", "pcs"],
+  ["consumables", "Sundrop Oil", "Grocery & Oils", "ml"],
+  ["consumables", "Coconut Oil", "Grocery & Oils", "ml"],
+  ["consumables", "Mayonnaise", "Grocery & Oils", "gm"],
+  ["consumables", "Tabasco Chilli Sauce", "Grocery & Oils", "pcs"],
+  ["consumables", "Muesli Fruit & Nut", "Grocery & Oils", "gm"],
+  ["consumables", "Muesli Fruit Magic", "Grocery & Oils", "gm"],
+  ["consumables", "Cornflakes", "Grocery & Oils", "gm"],
+  ["consumables", "Baked Beans Tin", "Grocery & Oils", "pcs"],
+  ["consumables", "Pineapple Slice Tin", "Grocery & Oils", "pcs"],
+  ["consumables", "Fruit Cocktail Big Tin", "Grocery & Oils", "pcs"],
+  ["consumables", "Fruit Cocktail Medium Tin", "Grocery & Oils", "pcs"],
+  ["consumables", "Sugar Sachets", "Grocery & Oils", "pcs"],
+  ["consumables", "Chocolate Fudge Toffee", "Sweets & Snacks", "pcs"],
+
+  // Tea, Coffee & Beverages
+  ["consumables", "Tea Bag", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Twinnings Darjeeling Tea", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Coffee Sachets", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Coconut Milk Tetra", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Bisleri Water 1ltr", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Bisleri Water 250ml", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Ice Cubes", "Tea, Coffee & Beverages", "pcs"],
+  ["consumables", "Soda Bottle", "Tea, Coffee & Beverages", "pcs"],
+
+  // Softdrinks & Juices
+  ["consumables", "Real Apple Juice", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Real Orange Juice", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Real Mango Juice", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Appy Juice", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Frooti Juice", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Coca Cola Can Medium", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Coca Cola Can Big", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Coca Cola Zero Sugar Can", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Limca 250ml", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Coke 250ml", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Diet Coke Medium", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Diet Coke Big", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Absolut Mixer Can", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Sprite Can Small", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Sprite Can Medium", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Sprite Can Big", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Ginger Ale Can", "Softdrinks & Juices", "pcs"],
+  ["consumables", "Tonic Water Can", "Softdrinks & Juices", "pcs"],
+
+  // Beer & Bar
+  ["consumables", "Bira Beer Can", "Beer & Bar", "pcs"],
+  ["consumables", "Budweiser Beer Can", "Beer & Bar", "pcs"],
+  ["consumables", "Kingfisher Ultra Beer Can", "Beer & Bar", "pcs"],
+  ["consumables", "Hoegaarden Btl", "Beer & Bar", "pcs"],
+  ["consumables", "Medusa Lite Beer", "Beer & Bar", "pcs"],
+
+  // Housekeeping & Cleaning
+  ["consumables", "Dish Wash Liquid", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Savemore Dishwash Liquid", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Garbage Bag Small", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Garbage Bag Medium", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Garbage Bag Large", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Glass Cleaner", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Ariel Power Gel Liquid Detergent", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Harpic", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Red Harpic", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Toilet Cleaning Acid", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Ghadi Surf", "Housekeeping & Cleaning", "gm"],
+  ["consumables", "Patanjali Surf", "Housekeeping & Cleaning", "gm"],
+  ["consumables", "Surf", "Housekeeping & Cleaning", "gm"],
+  ["consumables", "Nip Powder", "Housekeeping & Cleaning", "gm"],
+  ["consumables", "Drenex", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Rin Detergent Soap", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Scrub", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Steel Scrub", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Scrub Combo", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Sponge Scrub", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Magic Cleaning Cloth", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Microfiber Cleaning Clothes", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Duster", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Lizol Floor Cleaner", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Lizol Floor Cleaner Btl with Refill", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Sponge Wipes", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Vanish", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Blue Oxy Stain Remover", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Cling Wrap", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Aluminium Foil", "Housekeeping & Cleaning", "pcs"],
+  ["consumables", "Dettol Antiseptic", "Housekeeping & Cleaning", "ml"],
+  ["consumables", "Tiles Cleaning Chemical Urban Clap", "Housekeeping & Cleaning", "ml"],
+
+  // Toiletries
+  ["consumables", "Face Tissue", "Toiletries", "pcs"],
+  ["consumables", "Hand Tissue", "Toiletries", "pcs"],
+  ["consumables", "Toilet Roll", "Toiletries", "pcs"],
+  ["consumables", "Bath Soap", "Toiletries", "pcs"],
+  ["consumables", "Shampoo", "Toiletries", "ml"],
+  ["consumables", "Shower Gel", "Toiletries", "ml"],
+  ["consumables", "Dettol Hand Wash Refill", "Toiletries", "ml"],
+  ["consumables", "Dettol Handwash Bottle", "Toiletries", "pcs"],
+  ["consumables", "Tooth Brush", "Toiletries", "pcs"],
+
+  // Pest Control & Fresheners
+  ["consumables", "Odonil Room Spray", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Godrej Air Freshener", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Godrej Room Spray", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Red Hit", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Black Hit", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "All Out Combo", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "All Out Refill", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Odomos Spray", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Mosquito Coil", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Lizard Spray", "Pest Control & Fresheners", "pcs"],
+  ["consumables", "Spider Spray", "Pest Control & Fresheners", "pcs"],
+
+  // ==================== HOUSEHOLD ITEMS ====================
+  ["household", "Seek Broom", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Plastic Broom", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Wiper", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Small Wiper", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Glass Cleaning Small Wiper", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Pocha", "Cleaning Tools & Mops", "pcs"],
+  ["household", "Bucket", "Bathroom & Laundry", "pcs"],
+  ["household", "Soap Dispenser", "Bathroom & Laundry", "pcs"],
+  ["household", "Soap Case", "Bathroom & Laundry", "pcs"],
+  ["household", "Clothes Clip 12pc Set", "Bathroom & Laundry", "pcs"],
+  ["household", "Clothes Washing Brush", "Bathroom & Laundry", "pcs"],
+  ["household", "Ironing Table", "Bathroom & Laundry", "pcs"],
+  ["household", "Plastic Rice Container", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Daal Container", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Plastic Atta Container", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Masala Box", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Plastic Container 350ml", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Plastic Container 550ml", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Plastic Container 750ml", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Borosil Flask", "Kitchen Containers & Organizers", "pcs"],
+  ["household", "Non Electric Water Dispenser", "General Household", "pcs"],
+  ["household", "Silicon Chair Leg Guard Brown", "General Household", "pcs"],
+  ["household", "Silicon Chair Leg Guard Transparent", "General Household", "pcs"],
+  ["household", "Door Bottom Sealing Strip", "General Household", "pcs"],
+  ["household", "Rotating Wooden Tissue Holder", "General Household", "pcs"],
+  ["household", "Bamboo Fruit Basket", "General Household", "pcs"],
+  ["household", "Cook Apron", "General Household", "pcs"],
+  ["household", "Housekeeping Quilt", "Linen & Bedding", "pcs"],
+  ["household", "Housekeeping Quilt Cover", "Linen & Bedding", "pcs"],
+  ["household", "AAA Cell", "Electronics & Cells", "pcs"],
+
+  // ==================== UTENSILS ====================
+  ["utensils", "Parat", "Cooking Pots & Pans", "pcs"],
+  ["utensils", "Pressure Cooker", "Cooking Pots & Pans", "pcs"],
+  ["utensils", "Tadka Pan", "Cooking Pots & Pans", "pcs"],
+  ["utensils", "Aluminium Kettle", "Cooking Pots & Pans", "pcs"],
+  ["utensils", "Steel Atta Container 10kg Capacity", "Cooking Pots & Pans", "pcs"],
+  ["utensils", "Kitchen Knife", "Knives, Peelers & Boards", "pcs"],
+  ["utensils", "Knife", "Knives, Peelers & Boards", "pcs"],
+  ["utensils", "Peeler", "Knives, Peelers & Boards", "pcs"],
+  ["utensils", "Stainless Steel Chopping Board", "Knives, Peelers & Boards", "pcs"],
+  ["utensils", "Belan", "Kitchen Tools & Strainers", "pcs"],
+  ["utensils", "Handy Vegetable Chopper", "Kitchen Tools & Strainers", "pcs"],
+  ["utensils", "Silicon Oil Brush", "Kitchen Tools & Strainers", "pcs"],
+  ["utensils", "Tea Strainer", "Kitchen Tools & Strainers", "pcs"],
+
+  // ==================== CROCKERY & CUTLERY ====================
+  ["crockery", "Steel Glass", "Glasses & Mugs", "pcs"],
+  ["crockery", "Steel Mug", "Glasses & Mugs", "pcs"],
+  ["crockery", "Glass Jug", "Glasses & Mugs", "pcs"],
+  ["crockery", "Microwave Plastic Bowl", "Bowls, Plates & Trays", "pcs"],
+  ["crockery", "ABS Plastic Kettle Tray", "Bowls, Plates & Trays", "pcs"],
+  ["crockery", "Service Spoon", "Cutlery & Spoons", "pcs"],
+  ["crockery", "Wood Cutlery Case", "Cutlery & Spoons", "pcs"],
+  ["crockery", "Disposal Glass", "Disposable", "pcs"]
+];
+
+// ==================== STATE MANAGEMENT ====================
+const STORAGE_KEY = "homestay_inv_v2";
+
+let appData = {
+  categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+  items: [],
+  transactions: []
+};
+
+let currentModule = "consumables";
+let currentSubTab = "stock";
+
+function getDefaultAlertLimit(name, unit) {
+  const lower = name.toLowerCase();
+  if (lower === "eggs" || lower.includes("egg")) return 10;
+  if (unit === "gm" || unit === "ml") return 250;
+  return 5;
+}
+
+function initApp() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      appData = JSON.parse(saved);
+    } catch (e) {
+      console.error("Corrupt storage, resetting");
+    }
+  }
+  if (!appData.items || appData.items.length === 0) {
+    appData.items = RAW_SEED_ITEMS.map((row, idx) => ({
+      id: "itm_" + (idx + 1),
+      module: row[0],
+      name: row[1],
+      category: row[2],
+      unit: row[3],
+      minAlert: getDefaultAlertLimit(row[1], row[3])
+    }));
+    saveStorage();
+  }
+
+  document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
+  switchModule("consumables");
+}
+
+function saveStorage() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+}
+
+// ==================== STOCK CALCULATION ENGINE ====================
+function computeItemMetrics(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return null;
+
+  const txs = appData.transactions
+    .filter(t => t.itemId === itemId)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+
+  let openingQty = 0, openingVal = 0;
+  let purchaseQty = 0, purchaseVal = 0;
+  let issuedQty = 0, issuedVal = 0;
+  let breakageQty = 0, breakageVal = 0;
+
+  let runningQty = 0;
+  let runningVal = 0;
+
+  txs.forEach(t => {
+    const qty = Number(t.qty) || 0;
+    const amt = Number(t.amount) || 0;
+
+    if (t.type === "OPENING") {
+      openingQty += qty;
+      openingVal += amt;
+      runningQty += qty;
+      runningVal += amt;
+    } else if (t.type === "PURCHASE") {
+      purchaseQty += qty;
+      purchaseVal += amt;
+      runningQty += qty;
+      runningVal += amt;
+    } else if (t.type === "ISSUE") {
+      const avgRate = runningQty > 0 ? (runningVal / runningQty) : 0;
+      const calcCost = amt > 0 ? amt : (qty * avgRate);
+      issuedQty += qty;
+      issuedVal += calcCost;
+      runningQty = Math.max(0, runningQty - qty);
+      runningVal = Math.max(0, runningVal - calcCost);
+    } else if (t.type === "BREAKAGE") {
+      const avgRate = runningQty > 0 ? (runningVal / runningQty) : 0;
+      const calcCost = amt > 0 ? amt : (qty * avgRate);
+      breakageQty += qty;
+      breakageVal += calcCost;
+      runningQty = Math.max(0, runningQty - qty);
+      runningVal = Math.max(0, runningVal - calcCost);
+    }
+  });
+
+  const avgUnitRate = runningQty > 0 ? (runningVal / runningQty) : ((openingQty + purchaseQty) > 0 ? (openingVal + purchaseVal) / (openingQty + purchaseQty) : 0);
+  const hasActivity = txs.length > 0;
+  const isLow = hasActivity && runningQty <= Number(item.minAlert);
+
+  return {
+    item,
+    openingQty,
+    purchaseQty,
+    issuedQty,
+    breakageQty,
+    closingQty: runningQty,
+    closingVal: runningVal,
+    issuedVal,
+    breakageVal,
+    avgUnitRate,
+    hasActivity,
+    isLow
+  };
+}
+
+function getAllLowStockItems() {
+  return appData.items
+    .map(i => computeItemMetrics(i.id))
+    .filter(m => m && m.isLow);
+}
+
+// ==================== UI NAVIGATION & TABS ====================
+const MODULE_NAMES = {
+  consumables: "Kitchen, Housekeeping & Veg",
+  household: "Household Items",
+  utensils: "Utensils",
+  crockery: "Crockery & Cutlery"
+};
+
+function switchModule(mod) {
+  currentModule = mod;
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.module === mod);
+  });
+
+  document.getElementById("formTitle").textContent = "Stock Entry — " + MODULE_NAMES[mod];
+  const isFixedAsset = mod !== "consumables";
+  document.getElementById("optBreakage").style.display = isFixedAsset ? "block" : "none";
+  document.getElementById("thBreakage").style.display = isFixedAsset ? "table-cell" : "none";
+
+  // Populate category filter dropdown
+  const catSel = document.getElementById("stockFilterCat");
+  catSel.innerHTML = `<option value="ALL">All Categories (${MODULE_NAMES[mod]})</option>`;
+  (appData.categories[mod] || []).forEach(c => {
+    catSel.innerHTML += `<option value="${c}">${c}</option>`;
+  });
+
+  resetForm();
+  refreshAllViews();
+}
+
+function switchSubTab(sub) {
+  currentSubTab = sub;
+  document.getElementById("subStockBtn").classList.toggle("active", sub === "stock");
+  document.getElementById("subHistoryBtn").classList.toggle("active", sub === "history");
+  document.getElementById("stockView").style.display = sub === "stock" ? "block" : "none";
+  document.getElementById("historyView").style.display = sub === "history" ? "block" : "none";
+  refreshAllViews();
+}
+
+function updateFormUI() {
+  const type = document.getElementById("txType").value;
+  const amtInput = document.getElementById("txAmount");
+  const amtLabel = document.getElementById("amountLabel");
+
+  if (type === "PURCHASE" || type === "OPENING") {
+    amtLabel.textContent = type === "PURCHASE" ? "Total Purchase Amount (₹) *" : "Opening Stock Value (₹)";
+    amtInput.readOnly = false;
+    amtInput.placeholder = "Enter total ₹ paid";
+  } else {
+    amtLabel.textContent = "Auto Calculated Cost (₹)";
+    amtInput.readOnly = true;
+    amtInput.placeholder = "Auto-calculated from stock rate";
+  }
+  calculatePreview();
+}
+
+// ==================== AUTOCOMPLETE SEARCH ====================
+function handleSearchInput() {
+  const query = document.getElementById("itemSearch").value.trim().toLowerCase();
+  const box = document.getElementById("suggestionsBox");
+  document.getElementById("selectedItemId").value = "";
+  document.getElementById("itemCategoryDisplay").value = "";
+  document.getElementById("itemUnitDisplay").value = "";
+
+  const modItems = appData.items.filter(i => i.module === currentModule);
+  const matches = query === ""
+    ? modItems.slice(0, 30)
+    : modItems.filter(i =>
+        i.name.toLowerCase().includes(query) ||
+        i.category.toLowerCase().includes(query)
+      );
+
+  let html = "";
+  matches.slice(0, 40).forEach(item => {
+    const metrics = computeItemMetrics(item.id);
+    html += `
+      <div class="suggestion-item" onclick="selectItem('${item.id}')">
+        <div>
+          <strong>${item.name}</strong>
+          <div style="font-size:0.72rem; color:#64748b;">Stock: ${formatQty(metrics.closingQty, item.unit)}</div>
+        </div>
+        <span class="suggestion-cat">${item.category}</span>
+      </div>`;
+  });
+
+  if (query.length > 0) {
+    html += `<div class="suggestion-add" onclick="openNewItemModal('${escapeHtml(document.getElementById("itemSearch").value)}')">
+      + "${escapeHtml(document.getElementById("itemSearch").value)}" list me nahi hai — Pehle Naya Item Add Karein
+    </div>`;
+  }
+
+  box.innerHTML = html;
+  box.style.display = "block";
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".form-group")) {
+    document.getElementById("suggestionsBox").style.display = "none";
+  }
+});
+
+function selectItem(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+
+  document.getElementById("selectedItemId").value = item.id;
+  document.getElementById("itemSearch").value = item.name;
+  document.getElementById("itemCategoryDisplay").value = item.category;
+  document.getElementById("itemUnitDisplay").value = item.unit;
+  document.getElementById("qtyLabel").textContent = `Quantity (${item.unit})`;
+  document.getElementById("suggestionsBox").style.display = "none";
+
+  calculatePreview();
+}
+
+// ==================== REAL-TIME COST & STOCK PREVIEW ====================
+function calculatePreview() {
+  const itemId = document.getElementById("selectedItemId").value;
+  const type = document.getElementById("txType").value;
+  const qty = parseFloat(document.getElementById("txQty").value) || 0;
+  const rawAmt = parseFloat(document.getElementById("txAmount").value) || 0;
+  const preview = document.getElementById("calcPreview");
+
+  if (!itemId) {
+    preview.innerHTML = `<span>Select an item from dropdown (or add new item first) to see live calculation.</span>`;
+    return;
+  }
+
+  const metrics = computeItemMetrics(itemId);
+  const unit = metrics.item.unit;
+  const currentStock = metrics.closingQty;
+  const currentVal = metrics.closingVal;
+  const currentRate = metrics.avgUnitRate;
+
+  if (type === "PURCHASE" || type === "OPENING") {
+    const perUnitRate = qty > 0 ? (rawAmt / qty) : 0;
+    const newStock = currentStock + qty;
+    const newVal = currentVal + rawAmt;
+    preview.innerHTML = `
+      <span>Current Stock: <b>${formatQty(currentStock, unit)}</b> (₹${currentVal.toFixed(2)})</span>
+      <span>Unit Rate: <b>₹${perUnitRate.toFixed(3)} / ${unit}</b></span>
+      <span>After Entry Stock: <b>${formatQty(newStock, unit)}</b> (Total ₹${newVal.toFixed(2)})</span>
+    `;
+  } else {
+    const issueCost = qty * currentRate;
+    document.getElementById("txAmount").value = issueCost > 0 ? issueCost.toFixed(2) : "0";
+    const remStock = Math.max(0, currentStock - qty);
+    const remVal = Math.max(0, currentVal - issueCost);
+    const warn = qty > currentStock ? `<span style="color:var(--danger); font-weight:700;">⚠ Insufficient Stock!</span>` : "";
+
+    preview.innerHTML = `
+      <span>Available: <b>${formatQty(currentStock, unit)}</b> (@ ₹${currentRate.toFixed(3)}/${unit})</span>
+      <span>${type === "BREAKAGE" ? "Loss" : "Issued"} Cost: <b>₹${issueCost.toFixed(2)}</b></span>
+      <span>Remaining Stock: <b>${formatQty(remStock, unit)}</b> (Value: <b>₹${remVal.toFixed(2)}</b>)</span>
+      ${warn}
+    `;
+  }
+}
+
+// ==================== SAVE / EDIT / DELETE TRANSACTIONS ====================
+function saveTransaction(e) {
+  e.preventDefault();
+  const itemId = document.getElementById("selectedItemId").value;
+  if (!itemId) {
+    alert("Kripya pehle dropdown se item select karein, ya '+ New Item' par click karke naya item add karein.");
+    return;
+  }
+
+  const editId = document.getElementById("editTxId").value;
+  const date = document.getElementById("txDate").value;
+  const type = document.getElementById("txType").value;
+  const qty = parseFloat(document.getElementById("txQty").value);
+  const note = document.getElementById("txNote").value.trim();
+
+  if (!qty || qty <= 0) {
+    alert("Valid quantity enter karein.");
+    return;
+  }
+
+  let amount = parseFloat(document.getElementById("txAmount").value) || 0;
+
+  // For Issue/Breakage, compute exact cost based on prior stock state if not editing directly
+  if (type === "ISSUE" || type === "BREAKAGE") {
+    const metrics = computeItemMetrics(itemId);
+    if (!editId && qty > metrics.closingQty) {
+      if (!confirm(`Available stock (${formatQty(metrics.closingQty, metrics.item.unit)}) se zyada quantity issue ho rahi hai. Phir bhi save karein?`)) {
+        return;
+      }
+    }
+    amount = Number((qty * metrics.avgUnitRate).toFixed(2));
+  }
+
+  if (editId) {
+    const idx = appData.transactions.findIndex(t => t.id === editId);
+    if (idx !== -1) {
+      appData.transactions[idx] = {
+        ...appData.transactions[idx],
+        date, type, itemId, qty, amount, note
+      };
+    }
+  } else {
+    appData.transactions.push({
+      id: "tx_" + Date.now(),
+      createdAt: Date.now(),
+      module: currentModule,
+      date,
+      type,
+      itemId,
+      qty,
+      amount,
+      note
+    });
+  }
+
+  saveStorage();
+  resetForm();
+  refreshAllViews();
+}
+
+function editTransaction(txId) {
+  const tx = appData.transactions.find(t => t.id === txId);
+  if (!tx) return;
+
+  if (tx.module !== currentModule) {
+    switchModule(tx.module);
+  }
+
+  document.getElementById("editTxId").value = tx.id;
+  document.getElementById("txDate").value = tx.date;
+  document.getElementById("txType").value = tx.type;
+  updateFormUI();
+  selectItem(tx.itemId);
+  document.getElementById("txQty").value = tx.qty;
+  document.getElementById("txAmount").value = tx.amount;
+  document.getElementById("txNote").value = tx.note || "";
+  document.getElementById("submitBtn").textContent = "Update Entry";
+  calculatePreview();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function deleteTransaction(txId) {
+  if (!confirm("Kya aap is entry ko delete karna chahte hain? Stock apne aap recalculate ho jayega.")) return;
+  appData.transactions = appData.transactions.filter(t => t.id !== txId);
+  saveStorage();
+  refreshAllViews();
+}
+
+function resetForm() {
+  document.getElementById("entryForm").reset();
+  document.getElementById("editTxId").value = "";
+  document.getElementById("selectedItemId").value = "";
+  document.getElementById("itemCategoryDisplay").value = "";
+  document.getElementById("itemUnitDisplay").value = "";
+  document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("submitBtn").textContent = "Save Entry";
+  document.getElementById("qtyLabel").textContent = "Quantity";
+  updateFormUI();
+}
+
+// ==================== MASTER ITEM & CATEGORY MODALS ====================
+function populateCategoryDropdown(selectId, mod) {
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = "";
+  (appData.categories[mod] || []).forEach(c => {
+    sel.innerHTML += `<option value="${c}">${c}</option>`;
+  });
+}
+
+function openNewItemModal(prefillName = "") {
+  document.getElementById("suggestionsBox").style.display = "none";
+  document.getElementById("itemModalTitle").textContent = "Add New Item";
+  document.getElementById("editMasterItemId").value = "";
+  document.getElementById("newItemModule").value = currentModule;
+  populateCategoryDropdown("newItemCategory", currentModule);
+  document.getElementById("newItemName").value = prefillName;
+  document.getElementById("newItemUnit").value = currentModule === "consumables" ? "gm" : "pcs";
+  setDefaultAlertThreshold();
+  document.getElementById("itemModal").style.display = "flex";
+}
+
+function editMasterItem(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  document.getElementById("itemModalTitle").textContent = "Edit Item Details";
+  document.getElementById("editMasterItemId").value = item.id;
+  document.getElementById("newItemModule").value = item.module;
+  populateCategoryDropdown("newItemCategory", item.module);
+  document.getElementById("newItemCategory").value = item.category;
+  document.getElementById("newItemName").value = item.name;
+  document.getElementById("newItemUnit").value = item.unit;
+  document.getElementById("newItemMinAlert").value = item.minAlert;
+  document.getElementById("itemModal").style.display = "flex";
+}
+
+function deleteMasterItem(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  if (!confirm(`"${item.name}" aur iski saari purchase/issue entries delete ho jayengi. Confirm karein?`)) return;
+  appData.items = appData.items.filter(i => i.id !== itemId);
+  appData.transactions = appData.transactions.filter(t => t.itemId !== itemId);
+  saveStorage();
+  refreshAllViews();
+}
+
+function setDefaultAlertThreshold() {
+  const name = document.getElementById("newItemName").value;
+  const unit = document.getElementById("newItemUnit").value;
+  document.getElementById("newItemMinAlert").value = getDefaultAlertLimit(name, unit);
+}
+
+function saveMasterItem(e) {
+  e.preventDefault();
+  const editId = document.getElementById("editMasterItemId").value;
+  const mod = document.getElementById("newItemModule").value;
+  const name = document.getElementById("newItemName").value.trim();
+  const category = document.getElementById("newItemCategory").value;
+  const unit = document.getElementById("newItemUnit").value;
+  const minAlert = parseFloat(document.getElementById("newItemMinAlert").value) || 0;
+
+  if (!name) return;
+
+  if (editId) {
+    const idx = appData.items.findIndex(i => i.id === editId);
+    if (idx !== -1) {
+      appData.items[idx] = { ...appData.items[idx], module: mod, name, category, unit, minAlert };
+    }
+    closeModal("itemModal");
+    saveStorage();
+    refreshAllViews();
+  } else {
+    const exists = appData.items.some(i => i.module === mod && i.name.toLowerCase() === name.toLowerCase());
+    if (exists) {
+      alert("Ye item pehle se is list me maujood hai!");
+      return;
+    }
+    const newId = "itm_" + Date.now();
+    appData.items.push({ id: newId, module: mod, name, category, unit, minAlert });
+    saveStorage();
+    closeModal("itemModal");
+    if (mod !== currentModule) switchModule(mod);
+    selectItem(newId);
+    refreshAllViews();
+  }
+}
+
+function openNewCategoryModal() {
+  document.getElementById("newCatModule").value = currentModule;
+  document.getElementById("newCatName").value = "";
+  document.getElementById("categoryModal").style.display = "flex";
+}
+
+function saveNewCategory(e) {
+  e.preventDefault();
+  const mod = document.getElementById("newCatModule").value;
+  const catName = document.getElementById("newCatName").value.trim();
+  if (!catName) return;
+
+  if (!appData.categories[mod]) appData.categories[mod] = [];
+  if (appData.categories[mod].some(c => c.toLowerCase() === catName.toLowerCase())) {
+    alert("Ye category pehle se maujood hai.");
+    return;
+  }
+  appData.categories[mod].push(catName);
+  saveStorage();
+  closeModal("categoryModal");
+  switchModule(currentModule);
+  alert(`Category "${catName}" add ho gayi hai!`);
+}
+
+function openLowStockModal() {
+  const lowItems = getAllLowStockItems();
+  const container = document.getElementById("lowStockList");
+  if (lowItems.length === 0) {
+    container.innerHTML = `<p style="color:var(--success); font-weight:600;">Abhi koi bhi item low stock me nahi hai!</p>`;
+  } else {
+    container.innerHTML = lowItems.map(m => `
+      <div class="alert-list-item">
+        <div>
+          <strong>${m.item.name}</strong> <span class="suggestion-cat">${m.item.category}</span>
+          <div style="font-size:0.75rem; color:#991b1b;">
+            Remaining: <b>${formatQty(m.closingQty, m.item.unit)}</b> (Alert Limit: ${formatQty(m.item.minAlert, m.item.unit)})
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="quickPurchase('${m.item.id}')">+ Purchase</button>
+      </div>
+    `).join("");
+  }
+  document.getElementById("lowStockModal").style.display = "flex";
+}
+
+function quickPurchase(itemId) {
+  closeModal("lowStockModal");
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  if (item.module !== currentModule) switchModule(item.module);
+  document.getElementById("txType").value = "PURCHASE";
+  updateFormUI();
+  selectItem(item.id);
+  document.getElementById("txQty").focus();
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = "none";
+}
+
+// ==================== TABLE RENDERING ====================
+function formatQty(qty, unit) {
+  const q = Number(qty) || 0;
+  if (unit === "gm" && q >= 1000) {
+    return `${q} gm (${(q / 1000).toFixed(2)} kg)`;
+  }
+  if (unit === "ml" && q >= 1000) {
+    return `${q} ml (${(q / 1000).toFixed(2)} ltr)`;
+  }
+  return `${Number.isInteger(q) ? q : q.toFixed(2)} ${unit}`;
+}
+
+function refreshAllViews() {
+  // Update summary stats for current module
+  const modItems = appData.items.filter(i => i.module === currentModule);
+  let totalStockVal = 0;
+  let totalIssuedVal = 0;
+
+  modItems.forEach(item => {
+    const m = computeItemMetrics(item.id);
+    totalStockVal += m.closingVal;
+    totalIssuedVal += m.issuedVal + m.breakageVal;
+  });
+
+  const allLow = getAllLowStockItems();
+  document.getElementById("statTotalItems").textContent = modItems.length;
+  document.getElementById("statStockValue").textContent = "₹" + totalStockVal.toFixed(0);
+  document.getElementById("statIssuedValue").textContent = "₹" + totalIssuedVal.toFixed(0);
+  document.getElementById("statLowStock").textContent = allLow.length;
+  document.getElementById("alertCount").textContent = allLow.length;
+
+  renderStockTable();
+  renderHistoryTable();
+}
+
+function renderStockTable() {
+  const q = document.getElementById("stockFilterSearch").value.trim().toLowerCase();
+  const cat = document.getElementById("stockFilterCat").value;
+  const status = document.getElementById("stockFilterStatus").value;
+  const isFixed = currentModule !== "consumables";
+
+  const rows = appData.items
+    .filter(i => i.module === currentModule)
+    .map(i => computeItemMetrics(i.id))
+    .filter(m => {
+      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q)) return false;
+      if (cat !== "ALL" && m.item.category !== cat) return false;
+      if (status === "LOW" && !m.isLow) return false;
+      if (status === "ACTIVE" && m.closingQty <= 0) return false;
+      return true;
+    })
+    // Show items with activity first, then alphabetically
+    .sort((a, b) => (b.hasActivity - a.hasActivity) || a.item.name.localeCompare(b.item.name));
+
+  const tbody = document.getElementById("stockTableBody");
+  tbody.innerHTML = rows.map(m => {
+    const statusBadge = m.isLow
+      ? `<span class="status-pill pill-low">LOW STOCK</span>`
+      : (m.closingQty > 0 ? `<span class="status-pill pill-ok">OK</span>` : `<span style="color:#94a3b8;">-</span>`);
+
+    return `
+      <tr class="${m.isLow ? 'low-stock' : ''}">
+        <td><strong>${m.item.name}</strong></td>
+        <td>${m.item.category}</td>
+        <td>${m.openingQty} ${m.item.unit}</td>
+        <td>${m.purchaseQty} ${m.item.unit}</td>
+        <td>${m.issuedQty} ${m.item.unit}</td>
+        ${isFixed ? `<td>${m.breakageQty} ${m.item.unit}</td>` : ""}
+        <td><strong>${formatQty(m.closingQty, m.item.unit)}</strong></td>
+        <td>₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}</td>
+        <td><strong>₹${m.closingVal.toFixed(2)}</strong></td>
+        <td>${statusBadge}</td>
+        <td>
+          <button class="btn-sm btn-edit" onclick="editMasterItem('${m.item.id}')">Edit</button>
+          <button class="btn-sm btn-del" onclick="deleteMasterItem('${m.item.id}')">Del</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderHistoryTable() {
+  const q = document.getElementById("histFilterSearch").value.trim().toLowerCase();
+  const typeFilter = document.getElementById("histFilterType").value;
+
+  const txs = appData.transactions
+    .filter(t => t.module === currentModule)
+    .filter(t => {
+      const item = appData.items.find(i => i.id === t.itemId);
+      const itemName = item ? item.name.toLowerCase() : "";
+      if (typeFilter !== "ALL" && t.type !== typeFilter) return false;
+      if (q && !itemName.includes(q) && !(t.note || "").toLowerCase().includes(q) && !t.type.toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+  const tbody = document.getElementById("historyTableBody");
+  tbody.innerHTML = txs.map(t => {
+    const item = appData.items.find(i => i.id === t.itemId) || { name: "Deleted Item", category: "-", unit: "" };
+    const unitRate = t.qty > 0 ? (t.amount / t.qty) : 0;
+    return `
+      <tr>
+        <td>${t.date}</td>
+        <td><strong>${t.type}</strong></td>
+        <td>${item.name}</td>
+        <td>${item.category}</td>
+        <td>${t.qty} ${item.unit}</td>
+        <td>₹${unitRate.toFixed(2)}</td>
+        <td><strong>₹${Number(t.amount).toFixed(2)}</strong></td>
+        <td>${t.note || "-"}</td>
+        <td>
+          <button class="btn-sm btn-edit" onclick="editTransaction('${t.id}')">Edit</button>
+          <button class="btn-sm btn-del" onclick="deleteTransaction('${t.id}')">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+// ==================== EXCEL EXPORT ====================
+function exportToExcel() {
+  if (typeof XLSX === "undefined") {
+    alert("Excel library load ho rahi hai, internet connection check karein.");
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1 to 4: Module Stock Summaries
+  Object.keys(MODULE_NAMES).forEach(mod => {
+    const sheetRows = appData.items
+      .filter(i => i.module === mod)
+      .map(i => {
+        const m = computeItemMetrics(i.id);
+        return {
+          "Item Name": i.name,
+          "Category": i.category,
+          "Unit": i.unit,
+          "Opening Stock": m.openingQty,
+          "Purchased Stock": m.purchaseQty,
+          "Issued / Used": m.issuedQty,
+          "Breakage / Missing": m.breakageQty,
+          "Closing Stock": m.closingQty,
+          "Avg Rate per Unit (Rs)": Number(m.avgUnitRate.toFixed(3)),
+          "Closing Stock Value (Rs)": Number(m.closingVal.toFixed(2)),
+          "Alert Limit": i.minAlert,
+          "Status": m.isLow ? "LOW STOCK" : "OK"
+        };
+      });
+
+    const ws = XLSX.utils.json_to_sheet(sheetRows);
+    XLSX.utils.book_append_sheet(wb, ws, MODULE_NAMES[mod].slice(0, 28));
+  });
+
+  // Sheet 5: All Transactions Ledger
+  const txRows = appData.transactions.map(t => {
+    const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+    return {
+      "Date": t.date,
+      "Section": MODULE_NAMES[t.module] || t.module,
+      "Entry Type": t.type,
+      "Item Name": item.name,
+      "Category": item.category,
+      "Quantity": t.qty,
+      "Unit": item.unit,
+      "Total Amount (Rs)": Number(t.amount),
+      "Note": t.note || ""
+    };
+  });
+  const wsTx = XLSX.utils.json_to_sheet(txRows);
+  XLSX.utils.book_append_sheet(wb, wsTx, "All Entries Ledger");
+
+  const today = new Date().toISOString().split("T")[0];
+  XLSX.writeFile(wb, `Homestay_Inventory_${today}.xlsx`);
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+initApp();
+</script>
+</body>
+</html>
