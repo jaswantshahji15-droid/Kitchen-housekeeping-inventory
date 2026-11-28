@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homestay Inventory Manager — Kitchen, Housekeeping &amp; Crockery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .tab-active { background-color: #0f766e; color: #ffffff; }
+    .tab-inactive { background-color: #ffffff; color: #334155; border: 1px solid #e2e8f0; }
+    .tab-inactive:hover { background-color: #f1f5f9; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .print-area { box-shadow: none !important; border: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOGIN / LOCK OVERLAY -->
+  <div id="authScreen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 md:p-8">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold text-xl">HS</div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Homestay Store &amp; Inventory</h1>
+          <p class="text-xs text-slate-500">Kitchen • Housekeeping • Crockery &amp; Cutlery</p>
+        </div>
+      </div>
+
+      <div id="loginBox">
+        <label class="block text-sm font-medium text-slate-700 mb-1">Admin Password / PIN</label>
+        <input type="password" id="loginPinInput" placeholder="Enter PIN (Default: 1234)" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none mb-3" onkeydown="if(event.key==='Enter') handleLogin()" />
+        <p id="loginError" class="text-xs text-red-600 mb-3 hidden">Galat PIN! Dobara try karein ya Recovery Code use karein.</p>
+        <button onclick="handleLogin()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2.5 rounded-lg transition">Unlock Software</button>
+        <div class="mt-4 flex justify-between items-center text-xs text-slate-500">
+          <span>Default PIN: <b>1234</b></span>
+          <button onclick="toggleRecovery(true)" class="text-teal-700 font-semibold hover:underline">Forgot PIN / Recovery</button>
+        </div>
+      </div>
+
+      <div id="recoveryBox" class="hidden">
+        <p class="text-xs text-slate-600 mb-3 bg-amber-50 border border-amber-200 p-2.5 rounded-lg">
+          Master Recovery Code daalein (Default: <b>HOMESTAY99</b>) naya PIN set karne ke liye.
+        </p>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Recovery Code</label>
+        <input type="text" id="recoveryCodeInput" placeholder="HOMESTAY99" class="w-full px-3 py-2 border border-slate-300 rounded-lg mb-2.5 text-sm" />
+        <label class="block text-xs font-medium text-slate-700 mb-1">New PIN / Password</label>
+        <input type="password" id="newPinInput" placeholder="New PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg mb-3 text-sm" />
+        <p id="recoveryMsg" class="text-xs text-red-600 mb-2 hidden"></p>
+        <div class="flex gap-2">
+          <button onclick="toggleRecovery(false)" class="w-1/3 bg-slate-200 text-slate-700 py-2 rounded-lg text-sm font-medium">Back</button>
+          <button onclick="handleRecovery()" class="w-2/3 bg-teal-700 text-white py-2 rounded-lg text-sm font-semibold">Reset &amp; Unlock</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP NAVBAR -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold text-lg shadow-sm">HS</div>
+        <div>
+          <h1 id="propertyTitleDisplay" class="text-base md:text-lg font-bold text-slate-900 leading-tight">Homestay Inventory &amp; Store Manager</h1>
+          <p class="text-xs text-slate-500">Kitchen • Housekeeping • Household • Crockery &amp; Cutlery</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="refreshApp()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 transition">↻ Refresh</button>
+        <button onclick="exportFilteredExcel()" class="px-3 py-1.5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg shadow-sm transition">⬇ Export Excel</button>
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-900 text-white rounded-lg transition">🖨 Print / PDF</button>
+        <button onclick="lockApp()" class="px-3 py-1.5 text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition">🔒 Lock</button>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap gap-2">
+      <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-active px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition">📦 Stock &amp; Items Master</button>
+      <button onclick="switchTab('addItem')" id="tab-addItem" class="tab-inactive px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition">➕ Add / Edit Item</button>
+      <button onclick="switchTab('stockLog')" id="tab-stockLog" class="tab-inactive px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition">🔄 Stock In / Issue / Breakage</button>
+      <button onclick="switchTab('roomChecklist')" id="tab-roomChecklist" class="tab-inactive px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition">🛏 Room &amp; Kitchen Setup</button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="tab-inactive px-4 py-2 rounded-lg text-xs md:text-sm font-semibold transition">⚙️ Settings &amp; Backup</button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+
+    <!-- DASHBOARD SUMMARY CARDS -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5 no-print">
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Total Items</p>
+        <p id="statTotalItems" class="text-xl md:text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Total Stock Value</p>
+        <p id="statTotalValue" class="text-xl md:text-2xl font-bold text-teal-700 mt-1">₹0</p>
+      </div>
+      <div class="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 shadow-sm cursor-pointer" onclick="quickFilterStatus('LOW')">
+        <p class="text-xs text-amber-800 font-medium">Low Stock Alert</p>
+        <p id="statLowStock" class="text-xl md:text-2xl font-bold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 shadow-sm cursor-pointer" onclick="quickFilterStatus('OUT')">
+        <p class="text-xs text-rose-800 font-medium">Out of Stock</p>
+        <p id="statOutStock" class="text-xl md:text-2xl font-bold text-rose-600 mt-1">0</p>
+      </div>
+      <div class="col-span-2 md:col-span-1 bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Damaged / Broken Qty</p>
+        <p id="statDamaged" class="text-xl md:text-2xl font-bold text-slate-700 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: INVENTORY LIST -->
+    <section id="view-inventory" class="space-y-4">
+      <!-- SEARCH & FILTERS BAR -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3 no-print">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-5">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">🔍 Search (Item, Code, Location, Vendor, Date)</label>
+            <input type="text" id="searchInput" oninput="renderInventoryTable()" placeholder="Type plate, towel, gas, Room 101, 2026-11..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <select id="categoryFilter" onchange="renderInventoryTable()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none">
+              <option value="ALL">All Categories</option>
+              <option value="Kitchen & Pantry">Kitchen &amp; Pantry</option>
+              <option value="Crockery & Cutlery">Crockery &amp; Cutlery</option>
+              <option value="Housekeeping & Linen">Housekeeping &amp; Linen</option>
+              <option value="Cleaning & Toiletries">Cleaning &amp; Toiletries</option>
+              <option value="Household & Appliances">Household &amp; Appliances</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Stock Status</label>
+            <select id="statusFilter" onchange="renderInventoryTable()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none">
+              <option value="ALL">All Status</option>
+              <option value="OK">In Stock (OK)</option>
+              <option value="LOW">Low Stock</option>
+              <option value="OUT">Out of Stock</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Month (Updated)</label>
+            <input type="month" id="monthFilter" onchange="renderInventoryTable()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+          <span id="filteredCountText">Showing 0 items</span>
+          <div class="flex gap-2">
+            <button onclick="resetFilters()" class="text-teal-700 font-semibold hover:underline">Clear All Filters</button>
+            <span>•</span>
+            <button onclick="switchTab('addItem'); resetItemForm();" class="text-teal-700 font-semibold hover:underline">+ Add New Item</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INVENTORY TABLE -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden print-area">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-800 text-white text-xs uppercase tracking-wider">
+                <th class="py-3 px-3">S.No</th>
+                <th class="py-3 px-3">Item Name &amp; Code</th>
+                <th class="py-3 px-3">Category</th>
+                <th class="py-3 px-3">Location / Room</th>
+                <th class="py-3 px-3 text-right">In Stock</th>
+                <th class="py-3 px-3 text-right">Min Req</th>
+                <th class="py-3 px-3 text-right">Broken/Lost</th>
+                <th class="py-3 px-3 text-right">Unit Price</th>
+                <th class="py-3 px-3 text-right">Total Value</th>
+                <th class="py-3 px-3 text-center">Status</th>
+                <th class="py-3 px-3">Last Updated</th>
+                <th class="py-3 px-3 text-center no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FULL-PAGE ADD / EDIT ITEM FORM -->
+    <section id="view-addItem" class="hidden">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 md:p-7 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-5">
+          <div>
+            <h2 id="itemFormTitle" class="text-lg font-bold text-slate-900">Add New Inventory Item</h2>
+            <p class="text-xs text-slate-500">Full-page entry form for Kitchen, Housekeeping, Household &amp; Crockery items</p>
+          </div>
+          <button onclick="switchTab('inventory')" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">← Back to List</button>
+        </div>
+
+        <form id="itemForm" onsubmit="saveItem(event)" class="space-y-4">
+          <input type="hidden" id="editItemId" />
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Item Name *</label>
+              <input type="text" id="itemName" required placeholder="e.g., Bone China Dinner Plate 10 inch / Bath Towel White" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Item Code / SKU</label>
+              <input type="text" id="itemCode" placeholder="e.g., CRK-001" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+              <select id="itemCategory" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none">
+                <option value="Kitchen & Pantry">Kitchen &amp; Pantry</option>
+                <option value="Crockery & Cutlery">Crockery &amp; Cutlery</option>
+                <option value="Housekeeping & Linen">Housekeeping &amp; Linen</option>
+                <option value="Cleaning & Toiletries">Cleaning &amp; Toiletries</option>
+                <option value="Household & Appliances">Household &amp; Appliances</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Unit *</label>
+              <select id="itemUnit" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-teal-600 focus:outline-none">
+                <option value="Pcs">Pieces (Pcs)</option>
+                <option value="Sets">Sets</option>
+                <option value="Pairs">Pairs</option>
+                <option value="Kg">Kilograms (Kg)</option>
+                <option value="Litres">Litres (L)</option>
+                <option value="Packets">Packets</option>
+                <option value="Bottles">Bottles</option>
+                <option value="Rolls">Rolls</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Storage Location / Room *</label>
+              <input type="text" id="itemLocation" required placeholder="e.g., Main Kitchen / Store Room / All Rooms" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Current Good Stock *</label>
+              <input type="number" step="0.01" min="0" id="itemQty" required placeholder="0" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Min Alert Level *</label>
+              <input type="number" step="0.01" min="0" id="itemMinQty" required placeholder="5" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Broken / Damaged Qty</label>
+              <input type="number" step="0.01" min="0" id="itemDamaged" value="0" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Cost (₹)</label>
+              <input type="number" step="0.01" min="0" id="itemPrice" value="0" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Supplier / Vendor Name</label>
+              <input type="text" id="itemVendor" placeholder="e.g., Local Crockery Mart / Metro Wholesale" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Entry / Purchase Date *</label>
+              <input type="date" id="itemDate" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Remarks / Brand / Size</label>
+              <input type="text" id="itemNotes" placeholder="e.g., LaOpala White, 300ml" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-200 flex flex-wrap justify-end gap-3">
+            <button type="button" onclick="resetItemForm()" class="px-4 py-2 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Reset</button>
+            <button type="submit" class="px-6 py-2 text-sm font-semibold bg-teal-700 hover:bg-teal-800 text-white rounded-lg shadow-sm">Save Item</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: DAILY STOCK MOVEMENT (PURCHASE / ISSUE / BREAKAGE) -->
+    <section id="view-stockLog" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <h2 class="text-base font-bold text-slate-900 mb-1">Record Stock Movement (Stock In / Room Issue / Crockery Breakage)</h2>
+        <p class="text-xs text-slate-500 mb-4">Yahan se kisi bhi item ka stock badhayein (Purchase), room/kitchen me issue karein, ya toote huye crockery/items record karein.</p>
+
+        <form onsubmit="recordStockMovement(event)" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Item *</label>
+            <select id="moveItemId" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Action Type *</label>
+            <select id="moveType" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="IN">+ Stock In (Purchase)</option>
+              <option value="OUT">- Consumed / Used</option>
+              <option value="DAMAGE">! Broken / Damaged</option>
+              <option value="REPAIR">✓ Repaired / Recovered</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
+            <input type="number" step="0.01" min="0.01" id="moveQty" required placeholder="Qty" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+            <input type="date" id="moveDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2 px-4 rounded-lg text-sm">Update Stock</button>
+          </div>
+          <div class="md:col-span-6">
+            <input type="text" id="moveNote" placeholder="Note / Room No / Staff Name / Reason (e.g., Guest breakage in Room 102, Monthly grocery purchase)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+        </form>
+      </div>
+
+      <!-- MOVEMENT HISTORY TABLE -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+          <h3 class="font-bold text-sm text-slate-800">Stock Movement &amp; Breakage Register</h3>
+          <button onclick="exportLogsExcel()" class="px-3 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg">⬇ Export Register Excel</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Item Name</th>
+                <th class="py-2.5 px-3">Category</th>
+                <th class="py-2.5 px-3">Type</th>
+                <th class="py-2.5 px-3 text-right">Qty</th>
+                <th class="py-2.5 px-3">Remarks / Room</th>
+                <th class="py-2.5 px-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ROOM & KITCHEN STANDARD CHECKLIST -->
+    <section id="view-roomChecklist" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Room &amp; Kitchen Setup Checklist (Housekeeping Audit)</h2>
+            <p class="text-xs text-slate-500">Check-in se pehle ya check-out ke baad room ke linen, toiletries aur crockery check karein.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="checklistAreaSelect" onchange="renderChecklist()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium"></select>
+            <button onclick="resetCurrentChecklist()" class="px-3 py-2 text-xs font-semibold bg-amber-100 text-amber-800 rounded-lg hover:bg-amber-200">Reset Checks</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mb-4">
+          <input type="text" id="newCheckItemInput" placeholder="Add new checklist item for this room/area (e.g., 2 Coffee Mugs, 1 Electric Kettle)..." class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg" onkeydown="if(event.key==='Enter') addChecklistItem()" />
+          <button onclick="addChecklistItem()" class="px-4 py-2 bg-teal-700 text-white text-sm font-semibold rounded-lg">+ Add</button>
+        </div>
+
+        <div id="checklistContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & BACKUP -->
+    <section id="view-settings" class="hidden">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h3 class="font-bold text-base text-slate-900 border-b pb-2">Homestay Profile &amp; Rooms</h3>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Homestay / Property Name</label>
+            <input type="text" id="settingPropertyName" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Rooms / Areas (Comma Separated)</label>
+            <input type="text" id="settingRoomsList" placeholder="Room 101, Room 102, Room 103, Main Kitchen, Dining Area" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Change Login PIN</label>
+            <input type="password" id="settingNewPin" placeholder="Leave blank to keep current PIN" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <button onclick="saveSettings()" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-2 rounded-lg text-sm">Save Settings</button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h3 class="font-bold text-base text-slate-900 border-b pb-2">Data Backup &amp; Restore</h3>
+          <p class="text-xs text-slate-600">Aapka sara data browser me safely save rehta hai. Kisi doosre mobile ya computer me transfer karne ke liye JSON Backup download karein.</p>
+          <button onclick="downloadJsonBackup()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-lg text-sm">💾 Download Full JSON Backup</button>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Restore from JSON Backup</label>
+            <input type="file" accept=".json" onchange="restoreJsonBackup(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-teal-50 file:text-teal-700 file:font-semibold" />
+          </div>
+          <div class="pt-2 border-t">
+            <button onclick="loadSampleData()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 rounded-lg text-xs">Reset &amp; Load Sample Homestay Items</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'homestay_inventory_v1';
+    const DEFAULT_RECOVERY = 'HOMESTAY99';
+
+    const DEFAULT_ITEMS = [
+      { id: '1', code: 'CRK-101', name: 'Full Dinner Plate (Bone China 10")', category: 'Crockery & Cutlery', unit: 'Pcs', location: 'Dining & Kitchen Cabinet', qty: 24, minQty: 12, damaged: 2, price: 180, vendor: 'City Crockery Store', date: '2026-11-25', notes: 'White rimmed' },
+      { id: '2', code: 'CRK-102', name: 'Quarter / Breakfast Plate (7")', category: 'Crockery & Cutlery', unit: 'Pcs', location: 'Dining & Kitchen Cabinet', qty: 20, minQty: 12, damaged: 0, price: 110, vendor: 'City Crockery Store', date: '2026-11-25', notes: 'Matching set' },
+      { id: '3', code: 'CRK-103', name: 'Ceramic Tea/Coffee Mug (300ml)', category: 'Crockery & Cutlery', unit: 'Pcs', location: 'All Rooms & Kitchen', qty: 18, minQty: 15, damaged: 3, price: 95, vendor: 'City Crockery Store', date: '2026-11-26', notes: '2 per room + spare' },
+      { id: '4', code: 'CRK-104', name: 'Drinking Water Glass Tumbler', category: 'Crockery & Cutlery', unit: 'Pcs', location: 'All Rooms & Dining', qty: 10, minQty: 16, damaged: 4, price: 65, vendor: 'Metro Wholesale', date: '2026-11-27', notes: 'LOW STOCK - Buy 12 more' },
+      { id: '5', code: 'CRK-105', name: 'Stainless Steel Spoon & Fork Set', category: 'Crockery & Cutlery', unit: 'Sets', location: 'Kitchen Drawer 1', qty: 30, minQty: 15, damaged: 0, price: 75, vendor: 'Steel House', date: '2026-11-20', notes: 'Heavy gauge' },
+      { id: '6', code: 'KIT-201', name: 'Commercial / Domestic LPG Cylinder', category: 'Kitchen & Pantry', unit: 'Pcs', location: 'Kitchen Gas Area', qty: 2, minQty: 2, damaged: 0, price: 1150, vendor: 'Indane Gas Agency', date: '2026-11-22', notes: '1 active + 1 backup' },
+      { id: '7', code: 'KIT-202', name: 'Non-Stick Frying Pan & Kadhai', category: 'Kitchen & Pantry', unit: 'Pcs', location: 'Main Kitchen', qty: 4, minQty: 3, damaged: 0, price: 850, vendor: 'Prestige Store', date: '2026-11-18', notes: 'Induction + Gas friendly' },
+      { id: '8', code: 'KIT-203', name: 'Basmati Rice & Tea/Sugar Pantry Box', category: 'Kitchen & Pantry', unit: 'Kg', location: 'Kitchen Pantry Rack', qty: 8, minQty: 10, damaged: 0, price: 120, vendor: 'Local Kirana', date: '2026-11-28', notes: 'Restock needed' },
+      { id: '9', code: 'HSK-301', name: 'White Cotton King Bedsheet + 2 Pillow Covers', category: 'Housekeeping & Linen', unit: 'Sets', location: 'Linen Store Almirah', qty: 14, minQty: 10, damaged: 1, price: 750, vendor: 'Jaipur Handloom', date: '2026-11-24', notes: '300 TC Cotton' },
+      { id: '10', code: 'HSK-302', name: 'Bath Towel (Large White 500 GSM)', category: 'Housekeeping & Linen', unit: 'Pcs', location: 'Linen Store Almirah', qty: 16, minQty: 12, damaged: 0, price: 320, vendor: 'Jaipur Handloom', date: '2026-11-24', notes: '2 per room' },
+      { id: '11', code: 'HSK-303', name: 'Hand & Face Towel', category: 'Housekeeping & Linen', unit: 'Pcs', location: 'Linen Store Almirah', qty: 6, minQty: 12, damaged: 0, price: 140, vendor: 'Jaipur Handloom', date: '2026-11-25', notes: 'Low stock' },
+      { id: '12', code: 'CLN-401', name: 'Floor Cleaner & Bathroom Disinfectant (5L)', category: 'Cleaning & Toiletries', unit: 'Bottles', location: 'Housekeeping Store', qty: 3, minQty: 2, damaged: 0, price: 420, vendor: 'Metro Wholesale', date: '2026-11-21', notes: 'Lizol / Harpic' },
+      { id: '13', code: 'CLN-402', name: 'Guest Dental Kit & Mini Soap Bars', category: 'Cleaning & Toiletries', unit: 'Sets', location: 'Housekeeping Store', qty: 0, minQty: 25, damaged: 0, price: 22, vendor: 'Hotel Amenities Co', date: '2026-11-28', notes: 'OUT OF STOCK - Urgent' },
+      { id: '14', code: 'HSH-501', name: 'Electric Kettle (1.5 Litre SS)', category: 'Household & Appliances', unit: 'Pcs', location: 'All Rooms (1 per room)', qty: 5, minQty: 4, damaged: 1, price: 950, vendor: 'Electronics Mart', date: '2026-11-15', notes: '1 kept spare' }
+    ];
+
+    const DEFAULT_CHECKLISTS = {
+      'Room 101': [
+        { text: '1 King Bedsheet + 2 Pillow Covers (Fresh)', done: true },
+        { text: '2 Bath Towels + 2 Hand Towels', done: true },
+        { text: '1 Electric Kettle + Tea/Coffee Tray', done: true },
+        { text: '2 Ceramic Mugs + 2 Water Glasses + 2 Spoons', done: false },
+        { text: '2 Soap Bars + 2 Shampoo + 2 Dental Kits', done: false },
+        { text: 'AC Remote + TV Remote + Dustbin Liner', done: true }
+      ],
+      'Room 102': [
+        { text: '1 King Bedsheet + 2 Pillow Covers (Fresh)', done: true },
+        { text: '2 Bath Towels + 2 Hand Towels', done: false },
+        { text: '1 Electric Kettle + Tea/Coffee Tray', done: true },
+        { text: '2 Ceramic Mugs + 2 Water Glasses + 2 Spoons', done: false }
+      ],
+      'Main Kitchen': [
+        { text: 'Gas Cylinder Level & Regulator Check', done: true },
+        { text: 'RO Water Purifier & Utensil Sanitization', done: true },
+        { text: 'Dinner Plates, Bowls & Cutlery Count Verified', done: true },
+        { text: 'Dishwash Liquid, Scrubber & Kitchen Towels', done: true }
+      ]
+    };
+
+    let appState = {
+      pin: '1234',
+      unlocked: false,
+      propertyName: 'Homestay Inventory & Store Manager',
+      rooms: ['Room 101', 'Room 102', 'Room 103', 'Main Kitchen'],
+      items: [],
+      logs: [],
+      checklists: {}
+    };
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        } catch (e) {
+          console.error(e);
+        }
+      } else {
+        appState.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+        appState.checklists = JSON.parse(JSON.stringify(DEFAULT_CHECKLISTS));
+        saveState();
+      }
+      if (sessionStorage.getItem('hs_unlocked') === '1') {
+        document.getElementById('authScreen').classList.add('hidden');
+      }
+      document.getElementById('propertyTitleDisplay').textContent = appState.propertyName;
+      document.getElementById('itemDate').valueAsDate = new Date();
+      document.getElementById('moveDate').valueAsDate = new Date();
+      populateSettings();
+      populateAreaDropdown();
+      renderAll();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    // AUTHENTICATION
+    function handleLogin() {
+      const pin = document.getElementById('loginPinInput').value.trim();
+      if (pin === appState.pin) {
+        sessionStorage.setItem('hs_unlocked', '1');
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('loginError').classList.add('hidden');
+        document.getElementById('loginPinInput').value = '';
+      } else {
+        document.getElementById('loginError').classList.remove('hidden');
+      }
+    }
+
+    function toggleRecovery(show) {
+      document.getElementById('loginBox').classList.toggle('hidden', show);
+      document.getElementById('recoveryBox').classList.toggle('hidden', !show);
+      document.getElementById('recoveryMsg').classList.add('hidden');
+    }
+
+    function handleRecovery() {
+      const code = document.getElementById('recoveryCodeInput').value.trim();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      const msg = document.getElementById('recoveryMsg');
+      if (code !== DEFAULT_RECOVERY) {
+        msg.textContent = 'Invalid Recovery Code!';
+        msg.classList.remove('hidden');
+        return;
+      }
+      if (!newPin || newPin.length < 4) {
+        msg.textContent = 'Kam se kam 4 digit ka naya PIN daalein.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      appState.pin = newPin;
+      saveState();
+      sessionStorage.setItem('hs_unlocked', '1');
+      document.getElementById('authScreen').classList.add('hidden');
+      toggleRecovery(false);
+      alert('PIN successfully reset!');
+    }
+
+    function lockApp() {
+      sessionStorage.removeItem('hs_unlocked');
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    function refreshApp() {
+      loadState();
+      renderAll();
+    }
+
+    // TABS
+    function switchTab(tabName) {
+      ['inventory', 'addItem', 'stockLog', 'roomChecklist', 'settings'].forEach(t => {
+        document.getElementById('view-' + t).classList.add('hidden');
+        const btn = document.getElementById('tab-' + t);
+        btn.classList.remove('tab-active');
+        btn.classList.add('tab-inactive');
+      });
+      document.getElementById('view-' + tabName).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-' + tabName);
+      activeBtn.classList.remove('tab-inactive');
+      activeBtn.classList.add('tab-active');
+
+      if (tabName === 'stockLog') {
+        populateMoveDropdown();
+        renderLogsTable();
+      } else if (tabName === 'roomChecklist') {
+        renderChecklist();
+      }
+    }
+
+    // STATUS LOGIC
+    function getStockStatus(item) {
+      const qty = Number(item.qty) || 0;
+      const min = Number(item.minQty) || 0;
+      if (qty <= 0) return 'OUT';
+      if (qty <= min) return 'LOW';
+      return 'OK';
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      const status = document.getElementById('statusFilter').value;
+      const month = document.getElementById('monthFilter').value;
+
+      return appState.items
+        .filter(item => {
+          const st = getStockStatus(item);
+          if (cat !== 'ALL' && item.category !== cat) return false;
+          if (status !== 'ALL' && st !== status) return false;
+          if (month && (!item.date || !item.date.startsWith(month))) return false;
+          if (q) {
+            const hay = `${item.name} ${item.code} ${item.category} ${item.location} ${item.vendor} ${item.date} ${item.notes} ${st}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }
+
+    function quickFilterStatus(st) {
+      switchTab('inventory');
+      document.getElementById('statusFilter').value = st;
+      renderInventoryTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('categoryFilter').value = 'ALL';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('monthFilter').value = '';
+      renderInventoryTable();
+    }
+
+    // RENDER DASHBOARD & INVENTORY TABLE
+    function renderAll() {
+      let totalValue = 0;
+      let lowCount = 0;
+      let outCount = 0;
+      let damagedTotal = 0;
+
+      appState.items.forEach(item => {
+        const qty = Number(item.qty) || 0;
+        const price = Number(item.price) || 0;
+        const dmg = Number(item.damaged) || 0;
+        totalValue += qty * price;
+        damagedTotal += dmg;
+        const st = getStockStatus(item);
+        if (st === 'LOW') lowCount++;
+        if (st === 'OUT') outCount++;
+      });
+
+      document.getElementById('statTotalItems').textContent = appState.items.length;
+      document.getElementById('statTotalValue').textContent = '₹' + totalValue.toLocaleString('en-IN');
+      document.getElementById('statLowStock').textContent = lowCount;
+      document.getElementById('statOutStock').textContent = outCount;
+      document.getElementById('statDamaged').textContent = damagedTotal;
+
+      renderInventoryTable();
+    }
+
+    function renderInventoryTable() {
+      const tbody = document.getElementById('inventoryTableBody');
+      const items = getFilteredItems();
+      document.getElementById('filteredCountText').textContent = `Showing ${items.length} of ${appState.items.length} items`;
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Koi item nahi mila. Filter clear karein ya naya item add karein.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map((item, idx) => {
+        const st = getStockStatus(item);
+        const val = (Number(item.qty) || 0) * (Number(item.price) || 0);
+        let badge = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">OK</span>';
+        if (st === 'LOW') badge = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Low Stock</span>';
+        if (st === 'OUT') badge = '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Out of Stock</span>';
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3 font-medium text-slate-600">${idx + 1}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-slate-900">${escapeHtml(item.name)}</div>
+              <div class="text-xs text-slate-500">${item.code ? escapeHtml(item.code) + ' • ' : ''}${escapeHtml(item.notes || '')}</div>
+            </td>
+            <td class="py-2.5 px-3 text-xs font-medium text-slate-700">${escapeHtml(item.category)}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(item.location)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${item.qty} <span class="text-xs font-normal text-slate-500">${escapeHtml(item.unit)}</span></td>
+            <td class="py-2.5 px-3 text-right text-slate-600">${item.minQty}</td>
+            <td class="py-2.5 px-3 text-right ${Number(item.damaged) > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}">${item.damaged || 0}</td>
+            <td class="py-2.5 px-3 text-right text-slate-700">₹${Number(item.price || 0).toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-teal-800">₹${val.toLocaleString('en-IN')}</td>
+            <td class="py-2.5 px-3 text-center">${badge}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(item.date || '')}</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap no-print">
+              <button onclick="quickAdjust('${item.id}', 1)" title="+1 Add" class="px-2 py-1 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded font-bold">+1</button>
+              <button onclick="quickAdjust('${item.id}', -1)" title="-1 Use" class="px-2 py-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 rounded font-bold">-1</button>
+              <button onclick="editItem('${item.id}')" class="px-2 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-medium ml-1">Edit</button>
+              <button onclick="deleteItem('${item.id}')" class="px-2 py-1 text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-medium ml-1">Del</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function quickAdjust(id, delta) {
+      const item = appState.items.find(i => i.id === id);
+      if (!item) return;
+      const nextQty = Math.max(0, (Number(item.qty) || 0) + delta);
+      item.qty = nextQty;
+      item.date = new Date().toISOString().slice(0, 10);
+      saveState();
+      renderAll();
+    }
+
+    // ADD / EDIT ITEM
+    function resetItemForm() {
+      document.getElementById('itemForm').reset();
+      document.getElementById('editItemId').value = '';
+      document.getElementById('itemFormTitle').textContent = 'Add New Inventory Item';
+      document.getElementById('itemDate').valueAsDate = new Date();
+    }
+
+    function editItem(id) {
+      const item = appState.items.find(i => i.id === id);
+      if (!item) return;
+      switchTab('addItem');
+      document.getElementById('itemFormTitle').textContent = 'Edit Item: ' + item.name;
+      document.getElementById('editItemId').value = item.id;
+      document.getElementById('itemName').value = item.name;
+      document.getElementById('itemCode').value = item.code || '';
+      document.getElementById('itemCategory').value = item.category;
+      document.getElementById('itemUnit').value = item.unit;
+      document.getElementById('itemLocation').value = item.location;
+      document.getElementById('itemQty').value = item.qty;
+      document.getElementById('itemMinQty').value = item.minQty;
+      document.getElementById('itemDamaged').value = item.damaged || 0;
+      document.getElementById('itemPrice').value = item.price || 0;
+      document.getElementById('itemVendor').value = item.vendor || '';
+      document.getElementById('itemDate').value = item.date || new Date().toISOString().slice(0, 10);
+      document.getElementById('itemNotes').value = item.notes || '';
+    }
+
+    function saveItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('editItemId').value;
+      const payload = {
+        id: id || String(Date.now()),
+        name: document.getElementById('itemName').value.trim(),
+        code: document.getElementById('itemCode').value.trim(),
+        category: document.getElementById('itemCategory').value,
+        unit: document.getElementById('itemUnit').value,
+        location: document.getElementById('itemLocation').value.trim(),
+        qty: parseFloat(document.getElementById('itemQty').value) || 0,
+        minQty: parseFloat(document.getElementById('itemMinQty').value) || 0,
+        damaged: parseFloat(document.getElementById('itemDamaged').value) || 0,
+        price: parseFloat(document.getElementById('itemPrice').value) || 0,
+        vendor: document.getElementById('itemVendor').value.trim(),
+        date: document.getElementById('itemDate').value,
+        notes: document.getElementById('itemNotes').value.trim()
+      };
+
+      if (id) {
+        const idx = appState.items.findIndex(i => i.id === id);
+        if (idx > -1) appState.items[idx] = payload;
+      } else {
+        appState.items.unshift(payload);
+      }
+
+      saveState();
+      resetItemForm();
+      renderAll();
+      switchTab('inventory');
+    }
+
+    function deleteItem(id) {
+      if (!confirm('Kya aap is item ko delete karna chahte hain?')) return;
+      appState.items = appState.items.filter(i => i.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    // STOCK MOVEMENT LOGS
+    function populateMoveDropdown() {
+      const sel = document.getElementById('moveItemId');
+      sel.innerHTML = appState.items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (Stock: ${i.qty} ${escapeHtml(i.unit)})</option>`).join('');
+    }
+
+    function recordStockMovement(e) {
+      e.preventDefault();
+      const itemId = document.getElementById('moveItemId').value;
+      const type = document.getElementById('moveType').value;
+      const qty = parseFloat(document.getElementById('moveQty').value);
+      const date = document.getElementById('moveDate').value;
+      const note = document.getElementById('moveNote').value.trim();
+
+      const item = appState.items.find(i => i.id === itemId);
+      if (!item || !qty || qty <= 0) return;
+
+      if (type === 'IN') {
+        item.qty = (Number(item.qty) || 0) + qty;
+      } else if (type === 'OUT') {
+        item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
+      } else if (type === 'DAMAGE') {
+        item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
+        item.damaged = (Number(item.damaged) || 0) + qty;
+      } else if (type === 'REPAIR') {
+        const recovered = Math.min(Number(item.damaged) || 0, qty);
+        item.damaged = Math.max(0, (Number(item.damaged) || 0) - recovered);
+        item.qty = (Number(item.qty) || 0) + recovered;
+      }
+      item.date = date;
+
+      appState.logs.unshift({
+        id: String(Date.now()),
+        itemId: item.id,
+        itemName: item.name,
+        category: item.category,
+        type,
+        qty,
+        unit: item.unit,
+        date,
+        note
+      });
+
+      saveState();
+      document.getElementById('moveQty').value = '';
+      document.getElementById('moveNote').value = '';
+      populateMoveDropdown();
+      renderLogsTable();
+      renderAll();
+    }
+
+    function deleteLog(logId) {
+      const log = appState.logs.find(l => l.id === logId);
+      if (!log) return;
+      if (!confirm('Log delete karke stock wapas revert karein?')) return;
+
+      const item = appState.items.find(i => i.id === log.itemId);
+      if (item) {
+        if (log.type === 'IN') item.qty = Math.max(0, (Number(item.qty) || 0) - log.qty);
+        if (log.type === 'OUT') item.qty = (Number(item.qty) || 0) + log.qty;
+        if (log.type === 'DAMAGE') {
+          item.qty = (Number(item.qty) || 0) + log.qty;
+          item.damaged = Math.max(0, (Number(item.damaged) || 0) - log.qty);
+        }
+        if (log.type === 'REPAIR') {
+          item.qty = Math.max(0, (Number(item.qty) || 0) - log.qty);
+          item.damaged = (Number(item.damaged) || 0) + log.qty;
+        }
+      }
+      appState.logs = appState.logs.filter(l => l.id !== logId);
+      saveState();
+      renderLogsTable();
+      populateMoveDropdown();
+      renderAll();
+    }
+
+    function renderLogsTable() {
+      const tbody = document.getElementById('logsTableBody');
+      if (appState.logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Abhi tak koi stock movement entry nahi hai.</td></tr>`;
+        return;
+      }
+      const labels = {
+        IN: '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">+ Stock In</span>',
+        OUT: '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800">- Consumed</span>',
+        DAMAGE: '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-100 text-rose-800">! Broken/Lost</span>',
+        REPAIR: '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-teal-100 text-teal-800">✓ Recovered</span>'
+      };
+      tbody.innerHTML = appState.logs.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(l.date)}</td>
+          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(l.itemName)}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(l.category)}</td>
+          <td class="py-2.5 px-3">${labels[l.type] || l.type}</td>
+          <td class="py-2.5 px-3 text-right font-semibold">${l.qty} ${escapeHtml(l.unit)}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(l.note || '-')}</td>
+          <td class="py-2.5 px-3 text-center">
+            <button onclick="deleteLog('${l.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-700 rounded hover:bg-rose-100">Revert &amp; Del</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ROOM & KITCHEN CHECKLIST
+    function populateAreaDropdown() {
+      const sel = document.getElementById('checklistAreaSelect');
+      sel.innerHTML = appState.rooms.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+    }
+
+    function renderChecklist() {
+      const area = document.getElementById('checklistAreaSelect').value;
+      if (!appState.checklists[area]) {
+        appState.checklists[area] = [
+          { text: '1 Fresh Bedsheet & Pillow Covers', done: false },
+          { text: '2 Bath Towels & Hand Towels', done: false },
+          { text: '2 Tea Mugs & 2 Water Glasses', done: false },
+          { text: 'Soap, Shampoo & Dental Kit', done: false }
+        ];
+      }
+      const list = appState.checklists[area];
+      const container = document.getElementById('checklistContainer');
+      container.innerHTML = list.map((c, i) => `
+        <div class="flex items-center justify-between p-3 rounded-lg border ${c.done ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+          <label class="flex items-center gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${c.done ? 'checked' : ''} onchange="toggleCheck('${area}', ${i})" class="w-4 h-4 accent-teal-700 rounded" />
+            <span class="text-sm ${c.done ? 'line-through text-slate-500' : 'font-medium text-slate-800'}">${escapeHtml(c.text)}</span>
+          </label>
+          <button onclick="removeCheckItem('${area}', ${i})" class="text-xs text-rose-600 hover:underline ml-2">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    function toggleCheck(area, idx) {
+      appState.checklists[area][idx].done = !appState.checklists[area][idx].done;
+      saveState();
+      renderChecklist();
+    }
+
+    function addChecklistItem() {
+      const area = document.getElementById('checklistAreaSelect').value;
+      const inp = document.getElementById('newCheckItemInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      appState.checklists[area].push({ text: txt, done: false });
+      inp.value = '';
+      saveState();
+      renderChecklist();
+    }
+
+    function removeCheckItem(area, idx) {
+      appState.checklists[area].splice(idx, 1);
+      saveState();
+      renderChecklist();
+    }
+
+    function resetCurrentChecklist() {
+      const area = document.getElementById('checklistAreaSelect').value;
+      (appState.checklists[area] || []).forEach(c => c.done = false);
+      saveState();
+      renderChecklist();
+    }
+
+    // EXCEL EXPORTS
+    function exportFilteredExcel() {
+      const items = getFilteredItems();
+      const rows = items.map((item, idx) => ({
+        'S.No': idx + 1,
+        'Item Code': item.code || '',
+        'Item Name': item.name,
+        'Category': item.category,
+        'Location / Room': item.location,
+        'Good Stock': Number(item.qty) || 0,
+        'Unit': item.unit,
+        'Min Alert Qty': Number(item.minQty) || 0,
+        'Damaged / Broken': Number(item.damaged) || 0,
+        'Unit Cost (INR)': Number(item.price) || 0,
+        'Total Value (INR)': (Number(item.qty) || 0) * (Number(item.price) || 0),
+        'Status': getStockStatus(item),
+        'Vendor': item.vendor || '',
+        'Last Updated': item.date || '',
+        'Notes': item.notes || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Homestay_Inventory');
+      XLSX.writeFile(wb, `Homestay_Inventory_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportLogsExcel() {
+      const rows = appState.logs.map((l, idx) => ({
+        'S.No': idx + 1,
+        'Date': l.date,
+        'Item Name': l.itemName,
+        'Category': l.category,
+        'Movement Type': l.type,
+        'Quantity': l.qty,
+        'Unit': l.unit,
+        'Remarks': l.note || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Stock_Register');
+      XLSX.writeFile(wb, `Homestay_Stock_Register_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    // SETTINGS & BACKUP
+    function populateSettings() {
+      document.getElementById('settingPropertyName').value = appState.propertyName;
+      document.getElementById('settingRoomsList').value = appState.rooms.join(', ');
+    }
+
+    function saveSettings() {
+      const pName = document.getElementById('settingPropertyName').value.trim();
+      const rList = document.getElementById('settingRoomsList').value.split(',').map(s => s.trim()).filter(Boolean);
+      const newPin = document.getElementById('settingNewPin').value.trim();
+
+      if (pName) appState.propertyName = pName;
+      if (rList.length) appState.rooms = rList;
+      if (newPin && newPin.length >= 4) appState.pin = newPin;
+
+      saveState();
+      document.getElementById('propertyTitleDisplay').textContent = appState.propertyName;
+      document.getElementById('settingNewPin').value = '';
+      populateAreaDropdown();
+      alert('Settings saved successfully!');
+    }
+
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Homestay_Inventory_Backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function restoreJsonBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (parsed && Array.isArray(parsed.items)) {
+            appState = { ...appState, ...parsed };
+            saveState();
+            loadState();
+            alert('Backup restored successfully!');
+          } else {
+            alert('Invalid backup file!');
+          }
+        } catch (err) {
+          alert('File read error!');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadSampleData() {
+      if (!confirm('Kya aap sample homestay items load karna chahte hain?')) return;
+      appState.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+      appState.checklists = JSON.parse(JSON.stringify(DEFAULT_CHECKLISTS));
+      appState.logs = [];
+      saveState();
+      renderAll();
+      alert('Sample items loaded!');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    window.addEventListener('DOMContentLoaded', loadState);
+  </script>
+</body>
+</html>
