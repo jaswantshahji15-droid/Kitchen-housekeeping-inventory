@@ -708,6 +708,68 @@
     white-space: normal;
   }
 
+
+  .date-filter-bar {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .date-filter-bar label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .date-filter-bar select, .date-filter-bar input {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 0.82rem;
+    background: #fff;
+  }
+  .date-ddmmyyyy-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #1e3a8a;
+    background: #dbeafe;
+    padding: 2px 7px;
+    border-radius: 5px;
+    display: inline-block;
+    margin-top: 3px;
+  }
+  .btn-refresh-date {
+    background: #0ea5e9;
+    color: #fff;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .editable-th {
+    cursor: pointer;
+    border-bottom: 1px dashed #64748b;
+  }
+  .editable-th:hover {
+    background: #e2e8f0;
+  }
+  .print-studio-workspace {
+    align-items: safe center;
+  }
+  .preview-page-sheet {
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
 </style>
 </head>
 <body>
@@ -737,11 +799,41 @@
         <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
         <button class="btn btn-sm btn-success" onclick="openBulkPurchaseModal()">Bulk Purchase (Ek Sath)</button>
         <button class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">Bulk Issue (Ek Sath)</button>
+        <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
       </div>
     </div>
     <div class="cat-btn-grid" id="categoryButtonGrid"></div>
+  </div>
+
+  <!-- Global Date / Month / Year Filter Bar (Unlimited Years) -->
+  <div class="date-filter-bar">
+    <label>Data Filter:</label>
+    <select id="globalDateFilterMode" onchange="onGlobalDateFilterChange()">
+      <option value="ALL">All Dates (Sabhi Entries)</option>
+      <option value="DATE">Date Wise (dd-mm-yyyy)</option>
+      <option value="MONTH">Month &amp; Year Wise</option>
+      <option value="YEAR">Full Year Wise</option>
+    </select>
+    <input type="date" id="globalFilterDate" style="display:none;" onchange="refreshAllViews()">
+    <select id="globalFilterMonth" style="display:none;" onchange="refreshAllViews()">
+      <option value="01">January (01)</option>
+      <option value="02">February (02)</option>
+      <option value="03">March (03)</option>
+      <option value="04">April (04)</option>
+      <option value="05">May (05)</option>
+      <option value="06">June (06)</option>
+      <option value="07">July (07)</option>
+      <option value="08">August (08)</option>
+      <option value="09">September (09)</option>
+      <option value="10">October (10)</option>
+      <option value="11">November (11)</option>
+      <option value="12">December (12)</option>
+    </select>
+    <input type="number" id="globalFilterYear" min="1900" max="9999" placeholder="Year (e.g. 2026)" style="width:95px; display:none;" oninput="refreshAllViews()">
+    <span id="globalFilterBadge" style="font-size:0.75rem; font-weight:700; color:var(--primary);"></span>
+    <button type="button" class="btn-sm btn-secondary" onclick="resetGlobalDateFilter()">Show All</button>
   </div>
 
   <!-- Dashboard Summary Strip: Purchase Total Amount | Issued Total Amount | Balance Total Amount -->
@@ -794,8 +886,12 @@
       <input type="hidden" id="editTxId" value="">
       <div class="form-grid">
         <div class="form-group">
-          <label>Date</label>
-          <input type="date" id="txDate" required>
+          <label>
+            <span>Entry / Issue Date (dd-mm-yyyy)</span>
+            <button type="button" class="btn-refresh-date" onclick="resetEntryDateToToday()" title="Set Today's Current Date">↻ Today</button>
+          </label>
+          <input type="date" id="txDate" onchange="syncEntryDateDisplay()" required>
+          <span class="date-ddmmyyyy-badge" id="txDateDisplayBadge">DD-MM-YYYY | Month Year</span>
         </div>
 
         <div class="form-group">
@@ -870,8 +966,8 @@
         </div>
 
         <div class="form-group">
-          <label>Note / Remarks (Optional)</label>
-          <input type="text" id="txNote" placeholder="e.g. Morning shift / Broken">
+          <label>Vender / Bill No. (Optional)</label>
+          <input type="text" id="txNote" placeholder="e.g. Vendor Name / Bill #105">
         </div>
       </div>
 
@@ -901,11 +997,14 @@
     <div id="stockView">
       <div class="table-action-bar">
         <span style="font-size:0.78rem; color:#334155; font-weight:600;">
-          Tip: <b>Opening, Purchased (₹), Issued (₹), Break/Miss</b> par click karke seedha edit karein. <b>Item Name par 1 Click</b> se Category badlein.
+          Tip: <b>Heading par click</b> karke column naam edit karein. <b>Item Name par click</b> se Category badlein.
         </span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-secondary" id="btnToggleSepCat" onclick="toggleSeparateCategoryCol()">Category: With Item</button>
+          <button type="button" class="btn-sm btn-secondary" id="btnToggleAvgCol" onclick="toggleAverageCol()">Average: Hidden</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="resetCustomHeadings()">Reset Headings</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(true)">Select All</button>
-          <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(false)">Clear Selection</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(false)">Clear</button>
           <button type="button" class="btn-sm btn-success" id="stockExcelBtn" onclick="openExcelExportModal()">Export Excel</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
@@ -920,24 +1019,7 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr>
-              <th><input type="checkbox" id="chkAllStock" onchange="toggleSelectAllStock(this.checked)" title="Select All"></th>
-              <th>Item Name (Click = Move Cat)</th>
-              <th>Category</th>
-              <th>Opening</th>
-              <th>Purchased (₹)</th>
-              <th>Issued (₹)</th>
-              <th>Kisko Issue Kiya</th>
-              <th>Note / Remark</th>
-              <th id="thBreakage" style="display:none;">Break/Miss</th>
-              <th>Closing Stock</th>
-              <th>Avg Rate</th>
-              <th>Balance Value (₹)</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+          <thead id="stockTableHead"></thead>
           <tbody id="stockTableBody"></tbody>
         </table>
       </div>
@@ -997,15 +1079,15 @@
           <thead>
             <tr>
               <th><input type="checkbox" id="chkAllHistory" onchange="toggleSelectAllHistory(this.checked)"></th>
-              <th>Date</th>
+              <th>Date (dd-mm-yyyy)</th>
               <th>Type</th>
               <th>Item Name</th>
               <th>Category</th>
               <th>Qty</th>
               <th>Rate/Unit</th>
               <th>Amount (₹)</th>
-              <th>Kisko Issue Kiya</th>
-              <th>Note</th>
+              <th>Issued Person Name / Room No</th>
+              <th>Vender / Bill No.</th>
               <th>Edit / Delete</th>
             </tr>
           </thead>
@@ -1107,7 +1189,7 @@
         <div class="quick-chips-wrap" id="bulkQuickRecipientChips"></div>
       </div>
       <div class="form-group">
-        <label>Common Note (Optional)</label>
+        <label>Vender / Bill No. (Optional)</label>
         <input type="text" id="bulkNote" placeholder="e.g. Morning kitchen issue">
       </div>
     </div>
@@ -1158,7 +1240,7 @@
         <input type="date" id="bulkPurDate" required>
       </div>
       <div class="form-group">
-        <label>Common Note / Bill No (Optional)</label>
+        <label>Vender / Bill No. (Optional)</label>
         <input type="text" id="bulkPurNote" placeholder="e.g. Sabzi Mandi / Vendor Bill #12">
       </div>
     </div>
@@ -1232,8 +1314,28 @@
       <div id="excelItemCheckboxes" style="max-height:200px; overflow-y:auto; border:1px solid #e2e8f0; background:#fff; border-radius:6px; padding:6px; font-size:0.8rem;"></div>
     </div>
 
+    <div style="margin-bottom:10px; background:#f8fafc; padding:9px 10px; border:1px solid var(--border); border-radius:8px;">
+      <label style="font-size:0.8rem; font-weight:700; display:block; margin-bottom:6px;">2. Date / Month / Year Filter (Excel ke liye):</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="excelDateMode" onchange="toggleExcelDateInputs()" style="padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+          <option value="ALL">All Dates</option>
+          <option value="DATE">Specific Date (dd-mm-yyyy)</option>
+          <option value="MONTH">Month &amp; Year Wise</option>
+          <option value="YEAR">Full Year Wise</option>
+        </select>
+        <input type="date" id="excelFilterDate" style="display:none; padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+        <select id="excelFilterMonth" style="display:none; padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+          <option value="01">Jan (01)</option><option value="02">Feb (02)</option><option value="03">Mar (03)</option>
+          <option value="04">Apr (04)</option><option value="05">May (05)</option><option value="06">Jun (06)</option>
+          <option value="07">Jul (07)</option><option value="08">Aug (08)</option><option value="09">Sep (09)</option>
+          <option value="10">Oct (10)</option><option value="11">Nov (11)</option><option value="12">Dec (12)</option>
+        </select>
+        <input type="number" id="excelFilterYear" min="1900" max="9999" placeholder="Year" style="display:none; width:85px; padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+      </div>
+    </div>
+
     <div style="margin-bottom:12px;">
-      <label style="font-size:0.8rem; font-weight:700; display:block; margin-bottom:6px;">2. Excel Sheets Include Karein:</label>
+      <label style="font-size:0.8rem; font-weight:700; display:block; margin-bottom:6px;">3. Excel Sheets Include Karein:</label>
       <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem;">
         <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetSummary" checked> Category Summary</label>
         <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetStock" checked> Stock Details (with Issued To & Note)</label>
@@ -1332,19 +1434,39 @@
         <option value="Letter">Letter</option>
         <option value="Legal">Legal</option>
       </select>
-      <select class="ribbon-select" id="stMargins" onchange="renderStudioPages()">
+      <select class="ribbon-select" id="stMargins" onchange="onStudioMarginPresetChange()">
         <option value="normal">Margins: Normal (12mm)</option>
         <option value="narrow">Margins: Narrow (6mm)</option>
         <option value="wide">Margins: Wide (20mm)</option>
+        <option value="custom">Margins: Custom (mm)</option>
       </select>
+      <span id="stCustomMarginInputs" style="display:none; gap:3px; align-items:center; font-size:0.7rem;">
+        T:<input type="number" id="stMarginTop" value="10" min="0" max="50" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+        B:<input type="number" id="stMarginBottom" value="10" min="0" max="50" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+        L:<input type="number" id="stMarginLeft" value="10" min="0" max="50" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+        R:<input type="number" id="stMarginRight" value="10" min="0" max="50" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+      </span>
       <select class="ribbon-select" id="stFitMode" onchange="renderStudioPages()">
         <option value="actual">Actual Size (100%)</option>
         <option value="fit_cols">Fit All Columns on 1 Page</option>
         <option value="fit_page">Fit Sheet on 1 Page</option>
         <option value="custom">Custom Scale %</option>
       </select>
-      <input type="number" class="ribbon-input" id="stCustomScale" value="100" min="40" max="150" step="5" style="width:55px; display:none;" onchange="renderStudioPages()" title="Scale %">
-      <label style="font-size:0.74rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
+      <input type="number" class="ribbon-input" id="stCustomScale" value="100" min="30" max="150" step="5" style="width:52px; display:none;" onchange="renderStudioPages()" title="Scale %">
+      <button type="button" class="ribbon-btn" onclick="autoFitStudioTable()" title="Auto-fit columns and width cleanly">Auto-Fit</button>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Row Padding / Height">Row:
+        <input type="number" id="stRowPad" value="4" min="1" max="16" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+      </label>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Column Padding / Width">Col:
+        <input type="number" id="stColPad" value="6" min="2" max="24" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+      </label>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
+        <input type="checkbox" id="stCenterH" onchange="renderStudioPages()"> Center H
+      </label>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
+        <input type="checkbox" id="stCenterV" onchange="renderStudioPages()"> Center V
+      </label>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
         <input type="checkbox" id="stRepeatHeader" checked onchange="renderStudioPages()"> Repeat Header
       </label>
     </div>
@@ -1460,7 +1582,7 @@
       </div>
 
       <div class="form-group" style="margin-bottom:10px;">
-        <label>Note / Remarks</label>
+        <label>Vender / Bill No.</label>
         <input type="text" id="qceNote" placeholder="Optional note">
       </div>
 
@@ -1468,6 +1590,7 @@
 
       <div class="btn-row">
         <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="button" class="btn btn-success" onclick="addAnotherSameDateFromQce()">+ Add New Entry (Same Date)</button>
         <button type="button" class="btn btn-secondary" onclick="closeModal('quickCellEditModal')">Cancel</button>
       </div>
     </form>
@@ -1519,6 +1642,38 @@
     </form>
     <div style="font-size:0.78rem; font-weight:700; color:var(--muted); margin-bottom:6px; text-transform:uppercase;">Existing Categories (Edit / Remove)</div>
     <div id="categoriesManageList" style="max-height:280px; overflow-y:auto;"></div>
+  </div>
+</div>
+
+
+<!-- Modal: Custom Purchase & Issued Highlight Colors -->
+<div class="modal-backdrop" id="highlightColorsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Row Highlight Colors (Purchase / Issued)</h3>
+      <button class="close-btn" onclick="closeModal('highlightColorsModal')">&times;</button>
+    </div>
+    <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+      Purchase aur Issued items ko alag-alag colour se highlight karne ke liye apni pasand ka colour chunein:
+    </p>
+    <div class="form-grid" style="margin-bottom:14px;">
+      <div class="form-group">
+        <label>Purchase Highlight Colour</label>
+        <input type="color" id="colorPurchaseInput" value="#dcfce7" style="height:42px; padding:3px; cursor:pointer;">
+      </div>
+      <div class="form-group">
+        <label>Issued Highlight Colour</label>
+        <input type="color" id="colorIssuedInput" value="#e0f2fe" style="height:42px; padding:3px; cursor:pointer;">
+      </div>
+    </div>
+    <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; margin-bottom:12px; cursor:pointer;">
+      <input type="checkbox" id="colorEnableCheckbox" checked> Highlight Colors Enable Rakhein
+    </label>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" onclick="saveHighlightColors()">Save Colors</button>
+      <button type="button" class="btn btn-secondary" onclick="resetHighlightColors()">Reset Default</button>
+      <button type="button" class="btn btn-secondary" onclick="closeModal('highlightColorsModal')">Cancel</button>
+    </div>
   </div>
 </div>
 
@@ -2027,7 +2182,13 @@ function initApp() {
     mergeMissingSeedItems();
   }
 
-  document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
+  const todayIso = new Date().toISOString().split("T")[0];
+  document.getElementById("txDate").value = todayIso;
+  syncEntryDateDisplay();
+  document.getElementById("globalFilterDate").value = todayIso;
+  document.getElementById("globalFilterMonth").value = todayIso.split("-")[1];
+  document.getElementById("globalFilterYear").value = todayIso.split("-")[0];
+  loadUiPrefs();
   populateUnitDropdowns();
   populateRecipientDropdowns();
   renderCategoryButtons();
@@ -2042,11 +2203,34 @@ function invalidateMetricsCache() {
   _txsByItemCache = null;
 }
 
+function txMatchesGlobalDateFilter(txDate) {
+  const modeEl = document.getElementById("globalDateFilterMode");
+  if (!modeEl || modeEl.value === "ALL") return true;
+  const mode = modeEl.value;
+  if (!txDate) return false;
+  if (mode === "DATE") {
+    const d = document.getElementById("globalFilterDate").value;
+    return !d || txDate === d;
+  }
+  if (mode === "MONTH") {
+    const m = document.getElementById("globalFilterMonth").value;
+    const y = document.getElementById("globalFilterYear").value.trim();
+    if (!y) return txDate.slice(5, 7) === m;
+    return txDate.startsWith(`${y}-${m}`);
+  }
+  if (mode === "YEAR") {
+    const y = document.getElementById("globalFilterYear").value.trim();
+    return !y || txDate.startsWith(`${y}-`);
+  }
+  return true;
+}
+
 function getTxsByItemMap() {
   if (_txsByItemCache) return _txsByItemCache;
   const map = {};
   for (let i = 0; i < appData.transactions.length; i++) {
     const t = appData.transactions[i];
+    if (!txMatchesGlobalDateFilter(t.date)) continue;
     if (!map[t.itemId]) map[t.itemId] = [];
     map[t.itemId].push(t);
   }
@@ -2591,7 +2775,7 @@ function selectCategoryButton(catName) {
   document.getElementById("stockExcelBtn").textContent = exportLabel;
 
   document.getElementById("optBreakage").style.display = showBreakage ? "block" : "none";
-  document.getElementById("thBreakage").style.display = showBreakage ? "table-cell" : "none";
+  // dynamic thead handles Break/Miss for Crockery & Cutlery
 
   resetForm();
   refreshAllViews();
@@ -2830,7 +3014,7 @@ function saveQuickCellEdit(e) {
     }
   } else if (baseQty > 0 || amount > 0) {
     appData.transactions.push({
-      id: "tx_" + Date.now(),
+      id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       createdAt: Date.now(),
       date,
       type: fieldType,
@@ -3215,7 +3399,7 @@ function saveTransaction(e) {
     }
   } else {
     appData.transactions.push({
-      id: "tx_" + Date.now(),
+      id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       createdAt: Date.now(),
       date,
       type,
@@ -3270,6 +3454,7 @@ function deleteTransaction(txId) {
 }
 
 function resetForm() {
+  const prevDate = document.getElementById("txDate").value || new Date().toISOString().split("T")[0];
   document.getElementById("entryForm").reset();
   document.getElementById("editTxId").value = "";
   document.getElementById("selectedItemId").value = "";
@@ -3277,7 +3462,8 @@ function resetForm() {
   populateUnitDropdowns();
   document.getElementById("txIssuedToInput").value = "";
   document.getElementById("txIssuedToSelect").value = "";
-  document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("txDate").value = prevDate;
+  syncEntryDateDisplay();
   document.getElementById("submitBtn").textContent = "Save Entry";
   document.getElementById("qtyLabel").textContent = "Quantity";
   updateFormUI();
@@ -3405,7 +3591,7 @@ function saveMasterItem(e) {
           appData.transactions = appData.transactions.filter(t => t.itemId !== editId);
           if (enteredQty > 0 || enteredAmt > 0) {
             appData.transactions.push({
-              id: "tx_" + Date.now(),
+              id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
               createdAt: Date.now(),
               date: today,
               type: "OPENING",
@@ -3680,6 +3866,7 @@ function getFilteredTransactions() {
 
   return appData.transactions
     .filter(t => {
+      if (!txMatchesGlobalDateFilter(t.date)) return false;
       const item = appData.items.find(i => i.id === t.itemId);
       if (selectedCategory !== "ALL" && (!item || item.category !== selectedCategory)) return false;
       const itemName = item ? item.name.toLowerCase() : "";
@@ -3734,40 +3921,100 @@ function toggleSelectAllStock(checked) {
   renderStockTable();
 }
 
-function renderStockTable() {
-  const showBreakage = selectedCategory === "ALL" || isAssetCategory(selectedCategory);
-  const rows = getFilteredStockMetrics();
+function isCrockeryCategorySelected() {
+  return selectedCategory === "Crockery & Cutlery";
+}
 
+function getStockActiveColumns() {
+  const cols = [
+    { key: "sno", defaultLabel: "S.No" },
+    { key: "item", defaultLabel: "Item Name" }
+  ];
+  if (uiPrefs.separateCategory) {
+    cols.push({ key: "category", defaultLabel: "Category" });
+  }
+  cols.push(
+    { key: "opening", defaultLabel: "Opening" },
+    { key: "purchased", defaultLabel: "Purchased (₹)" },
+    { key: "issued", defaultLabel: "Issued (₹)" }
+  );
+  if (isCrockeryCategorySelected()) {
+    cols.push({ key: "breakage", defaultLabel: "Break/Miss" });
+  }
+  cols.push({ key: "closing", defaultLabel: "Closing Stock" });
+  if (uiPrefs.showAverage) {
+    cols.push({ key: "avg", defaultLabel: "Average" });
+  }
+  cols.push(
+    { key: "balance", defaultLabel: "Balance (₹)" },
+    { key: "issuedTo", defaultLabel: "Issued Person Name / Room No" },
+    { key: "vendorBill", defaultLabel: "Vender / Bill No." }
+  );
+  return cols;
+}
+
+function getColHeading(col) {
+  return (uiPrefs.customHeadings && uiPrefs.customHeadings[col.key]) || col.defaultLabel;
+}
+
+function editColumnHeading(key, defaultLabel) {
+  const cur = (uiPrefs.customHeadings && uiPrefs.customHeadings[key]) || defaultLabel;
+  const updated = prompt("Column Heading Edit Karein:", cur);
+  if (updated === null || !updated.trim()) return;
+  if (!uiPrefs.customHeadings) uiPrefs.customHeadings = {};
+  uiPrefs.customHeadings[key] = updated.trim();
+  saveUiPrefs();
+  renderStockTable();
+}
+
+function renderStockTable() {
+  const cols = getStockActiveColumns();
+  const thead = document.getElementById("stockTableHead");
+  thead.innerHTML = `
+    <tr>
+      <th><input type="checkbox" id="chkAllStock" onchange="toggleSelectAllStock(this.checked)" title="Select All"></th>
+      ${cols.map(c => `<th class="editable-th" onclick="editColumnHeading('${c.key}', '${escapeHtml(c.defaultLabel)}')" title="Click to Edit Heading">${escapeHtml(getColHeading(c))}</th>`).join("")}
+      <th>Status</th>
+      <th>Action</th>
+    </tr>
+  `;
+
+  const rows = getFilteredStockMetrics();
   const tbody = document.getElementById("stockTableBody");
-  tbody.innerHTML = rows.map(m => {
+  tbody.innerHTML = rows.map((m, idx) => {
     const isSel = selectedStockIds.has(m.item.id);
     const statusBadge = m.isLow
       ? `<span class="status-pill pill-low">LOW STOCK</span>`
       : (m.closingQty > 0 ? `<span class="status-pill pill-ok">OK</span>` : `<span style="color:#94a3b8;">-</span>`);
 
+    const rowBg = m.isLow ? "" : getRowHighlightStyle(m.purchaseQty > 0, m.issuedQty > 0);
+
+    const cellsHtml = cols.map(c => {
+      if (c.key === "sno") return `<td>${idx + 1}</td>`;
+      if (c.key === "item") {
+        const catInline = !uiPrefs.separateCategory ? ` <span class="suggestion-cat">${escapeHtml(m.item.category)}</span>` : "";
+        return `<td><span class="editable-cell" title="Click to move category" onclick="openChangeCategoryModal('${m.item.id}')"><strong>${escapeHtml(m.item.name)}</strong></span>${catInline}</td>`;
+      }
+      if (c.key === "category") return `<td>${escapeHtml(m.item.category)}</td>`;
+      if (c.key === "opening") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'OPENING')">${m.openingQty} ${m.item.unit}</span></td>`;
+      if (c.key === "purchased") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'PURCHASE')">${m.purchaseQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.purchaseVal.toFixed(0)})</span></span></td>`;
+      if (c.key === "issued") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'ISSUE')">${m.issuedQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.issuedVal.toFixed(0)})</span></span></td>`;
+      if (c.key === "breakage") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'BREAKAGE')">${m.breakageQty} ${m.item.unit}</span></td>`;
+      if (c.key === "closing") return `<td><span class="editable-cell" onclick="editMasterItem('${m.item.id}')"><strong>${formatQty(m.closingQty, m.item.unit)}</strong></span></td>`;
+      if (c.key === "avg") return `<td>₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}</td>`;
+      if (c.key === "balance") return `<td><strong>₹${m.closingVal.toFixed(2)}</strong></td>`;
+      if (c.key === "issuedTo") return `<td>${m.issuedToSummary ? `<span class="issued-badge">${escapeHtml(m.issuedToSummary)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>`;
+      if (c.key === "vendorBill") return `<td>${m.latestNote ? `<span class="note-pill">${escapeHtml(m.latestNote)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>`;
+      return "<td>-</td>";
+    }).join("");
+
     return `
-      <tr class="${m.isLow ? 'low-stock' : ''} ${isSel ? 'row-selected' : ''}">
+      <tr class="${m.isLow ? 'low-stock' : ''} ${isSel ? 'row-selected' : ''}" style="${rowBg}">
         <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleStockRowSelection('${m.item.id}', this.checked)"></td>
-        <td>
-          <span class="editable-cell"
-            title="Click to move category"
-            onclick="openChangeCategoryModal('${m.item.id}')">
-            <strong>${m.item.name}</strong>
-          </span>
-        </td>
-        <td>${m.item.category}</td>
-        <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'OPENING')" title="Click to Edit Opening Qty, Amount & Unit">${m.openingQty} ${m.item.unit}</span></td>
-        <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'PURCHASE')" title="Click to Add / Edit Purchase Qty, Amount (₹) & Unit">${m.purchaseQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.purchaseVal.toFixed(0)})</span></span></td>
-        <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'ISSUE')" title="Click to Add / Edit Issued Qty, Amount (₹) & Unit">${m.issuedQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.issuedVal.toFixed(0)})</span></span></td>
-        <td>${m.issuedToSummary ? `<span class="issued-badge">${escapeHtml(m.issuedToSummary)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>
-        <td>${m.latestNote ? `<span class="note-pill">${escapeHtml(m.latestNote)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>
-        ${showBreakage ? `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'BREAKAGE')" title="Click to Add / Edit Breakage Qty & Unit">${m.breakageQty} ${m.item.unit}</span></td>` : ""}
-        <td><span class="editable-cell" onclick="editMasterItem('${m.item.id}')" title="Click to Edit Item Stock, Rs & Unit"><strong>${formatQty(m.closingQty, m.item.unit)}</strong></span></td>
-        <td>₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}</td>
-        <td><strong>₹${m.closingVal.toFixed(2)}</strong></td>
+        ${cellsHtml}
         <td>${statusBadge}</td>
         <td>
-          <button class="btn-sm btn-info" onclick="openChangeCategoryModal('${m.item.id}')" title="Move Category">Move</button>
+          <button class="btn-sm btn-info" onclick="openChangeCategoryModal('${m.item.id}')">Move</button>
           <button class="btn-sm btn-edit" onclick="editMasterItem('${m.item.id}')">Edit</button>
           <button class="btn-sm btn-del" onclick="deleteMasterItem('${m.item.id}')">Del</button>
         </td>
@@ -3801,10 +4048,11 @@ function renderHistoryTable() {
       ? `<span class="issued-badge">${escapeHtml(t.issuedTo)}</span>`
       : `<span style="color:#94a3b8;">-</span>`;
 
+    const rowBg = getRowHighlightStyle(t.type === "PURCHASE" || t.type === "OPENING", t.type === "ISSUE" || t.type === "BREAKAGE");
     return `
-      <tr class="${isSel ? 'row-selected' : ''}">
+      <tr class="${isSel ? 'row-selected' : ''}" style="${rowBg}">
         <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleHistoryRowSelection('${t.id}', this.checked)"></td>
-        <td>${t.date}</td>
+        <td>${formatDateDDMMYYYY(t.date)}</td>
         <td><strong>${t.type}</strong></td>
         <td>${item.name}</td>
         <td>${item.category}</td>
@@ -3859,6 +4107,7 @@ function renderIssuedReportTable() {
   const map = {};
 
   appData.transactions.forEach(t => {
+    if (!txMatchesGlobalDateFilter(t.date)) return;
     if (t.type !== "ISSUE" && t.type !== "BREAKAGE") return;
     const item = appData.items.find(i => i.id === t.itemId);
     if (selectedCategory !== "ALL" && (!item || item.category !== selectedCategory)) return;
@@ -5274,6 +5523,562 @@ function executeStudioPrint() {
   `);
   printWin.document.close();
 }
+
+// ==================== UI PREFERENCES (COLUMN TOGGLES, HEADINGS, HIGHLIGHT COLORS) ====================
+const UI_PREFS_KEY = "homestay_ui_prefs_v1";
+let uiPrefs = {
+  separateCategory: false,
+  showAverage: false,
+  customHeadings: {},
+  purchaseColor: "#dcfce7",
+  issuedColor: "#e0f2fe",
+  enableHighlight: true
+};
+
+function loadUiPrefs() {
+  try {
+    const saved = localStorage.getItem(UI_PREFS_KEY);
+    if (saved) uiPrefs = { ...uiPrefs, ...JSON.parse(saved) };
+  } catch (e) {}
+  syncToggleButtonsUI();
+}
+
+function saveUiPrefs() {
+  localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs));
+  syncToggleButtonsUI();
+}
+
+function syncToggleButtonsUI() {
+  const bCat = document.getElementById("btnToggleSepCat");
+  if (bCat) {
+    bCat.textContent = uiPrefs.separateCategory ? "Category: Separate Col" : "Category: With Item";
+    bCat.className = uiPrefs.separateCategory ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+  const bAvg = document.getElementById("btnToggleAvgCol");
+  if (bAvg) {
+    bAvg.textContent = uiPrefs.showAverage ? "Average: Shown" : "Average: Hidden";
+    bAvg.className = uiPrefs.showAverage ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+}
+
+function toggleSeparateCategoryCol() {
+  uiPrefs.separateCategory = !uiPrefs.separateCategory;
+  saveUiPrefs();
+  renderStockTable();
+}
+
+function toggleAverageCol() {
+  uiPrefs.showAverage = !uiPrefs.showAverage;
+  saveUiPrefs();
+  renderStockTable();
+}
+
+function resetCustomHeadings() {
+  uiPrefs.customHeadings = {};
+  saveUiPrefs();
+  renderStockTable();
+}
+
+function getRowHighlightStyle(hasPurchase, hasIssue) {
+  if (!uiPrefs.enableHighlight) return "";
+  if (hasPurchase && !hasIssue) return `background-color:${uiPrefs.purchaseColor};`;
+  if (hasIssue && !hasPurchase) return `background-color:${uiPrefs.issuedColor};`;
+  if (hasPurchase && hasIssue) return `background:linear-gradient(90deg, ${uiPrefs.purchaseColor} 50%, ${uiPrefs.issuedColor} 50%);`;
+  return "";
+}
+
+function openHighlightColorsModal() {
+  document.getElementById("colorPurchaseInput").value = uiPrefs.purchaseColor || "#dcfce7";
+  document.getElementById("colorIssuedInput").value = uiPrefs.issuedColor || "#e0f2fe";
+  document.getElementById("colorEnableCheckbox").checked = uiPrefs.enableHighlight !== false;
+  document.getElementById("highlightColorsModal").style.display = "flex";
+}
+
+function saveHighlightColors() {
+  uiPrefs.purchaseColor = document.getElementById("colorPurchaseInput").value;
+  uiPrefs.issuedColor = document.getElementById("colorIssuedInput").value;
+  uiPrefs.enableHighlight = document.getElementById("colorEnableCheckbox").checked;
+  saveUiPrefs();
+  closeModal("highlightColorsModal");
+  refreshAllViews();
+}
+
+function resetHighlightColors() {
+  uiPrefs.purchaseColor = "#dcfce7";
+  uiPrefs.issuedColor = "#e0f2fe";
+  uiPrefs.enableHighlight = true;
+  saveUiPrefs();
+  closeModal("highlightColorsModal");
+  refreshAllViews();
+}
+
+// ==================== ENTRY DATE DISPLAY, STICKY BACK-DATE & REFRESH TO TODAY ====================
+function syncEntryDateDisplay() {
+  const val = document.getElementById("txDate").value;
+  const badge = document.getElementById("txDateDisplayBadge");
+  if (!badge) return;
+  if (!val) { badge.textContent = "Select Date"; return; }
+  const ddmmyyyy = formatDateDDMMYYYY(val);
+  const [y, m] = val.split("-");
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const mName = months[parseInt(m, 10) - 1] || m;
+  badge.textContent = `${ddmmyyyy}  |  ${mName} ${y}`;
+}
+
+function resetEntryDateToToday() {
+  document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
+  syncEntryDateDisplay();
+}
+
+function onGlobalDateFilterChange() {
+  const mode = document.getElementById("globalDateFilterMode").value;
+  document.getElementById("globalFilterDate").style.display = mode === "DATE" ? "inline-block" : "none";
+  document.getElementById("globalFilterMonth").style.display = mode === "MONTH" ? "inline-block" : "none";
+  document.getElementById("globalFilterYear").style.display = (mode === "MONTH" || mode === "YEAR") ? "inline-block" : "none";
+  invalidateMetricsCache();
+  renderCategoryButtons();
+  refreshAllViews();
+}
+
+function resetGlobalDateFilter() {
+  document.getElementById("globalDateFilterMode").value = "ALL";
+  onGlobalDateFilterChange();
+}
+
+// Override refreshAllViews hook to always invalidate metrics cache when date filter inputs change
+const _origRefreshAllViews = refreshAllViews;
+refreshAllViews = function() {
+  invalidateMetricsCache();
+  renderCategoryButtons();
+  _origRefreshAllViews();
+};
+
+function addAnotherSameDateFromQce() {
+  document.getElementById("qceTxId").value = "";
+  const form = document.querySelector("#quickCellEditModal form");
+  if (form.reportValidity()) {
+    saveQuickCellEdit(new Event("submit"));
+  }
+}
+
+// ==================== UPDATED EXCEL EXPORT (WITH DATE/MONTH/YEAR + EXACT COLUMN ORDER) ====================
+function toggleExcelDateInputs() {
+  const mode = document.getElementById("excelDateMode").value;
+  document.getElementById("excelFilterDate").style.display = mode === "DATE" ? "inline-block" : "none";
+  document.getElementById("excelFilterMonth").style.display = mode === "MONTH" ? "inline-block" : "none";
+  document.getElementById("excelFilterYear").style.display = (mode === "MONTH" || mode === "YEAR") ? "inline-block" : "none";
+}
+
+const _origOpenExcelExportModal = openExcelExportModal;
+openExcelExportModal = function() {
+  _origOpenExcelExportModal();
+  const gMode = document.getElementById("globalDateFilterMode").value;
+  document.getElementById("excelDateMode").value = gMode;
+  document.getElementById("excelFilterDate").value = document.getElementById("globalFilterDate").value;
+  document.getElementById("excelFilterMonth").value = document.getElementById("globalFilterMonth").value;
+  document.getElementById("excelFilterYear").value = document.getElementById("globalFilterYear").value;
+  toggleExcelDateInputs();
+};
+
+runCustomExcelExport = function() {
+  if (typeof XLSX === "undefined") {
+    alert("Excel library load nahi hui hai, internet connection check karein.");
+    return;
+  }
+  const scope = document.querySelector('input[name="excelScope"]:checked').value;
+  let exportItems = [];
+  let exportCats = [];
+
+  if (scope === "ALL") {
+    exportItems = [...appData.items];
+    exportCats = appData.categoryDefs.map(c => c.name);
+  } else if (scope === "CATEGORY") {
+    exportCats = Array.from(document.querySelectorAll(".excel-cat-chk:checked")).map(c => c.value);
+    if (exportCats.length === 0) { alert("Kam se kam 1 category select karein."); return; }
+    exportItems = appData.items.filter(i => exportCats.includes(i.category));
+  } else {
+    exportItems = appData.items.filter(i => excelSelectedItemIds.has(i.id));
+    if (exportItems.length === 0) { alert("Kam se kam 1 item select karein."); return; }
+    exportCats = Array.from(new Set(exportItems.map(i => i.category)));
+  }
+
+  const exMode = document.getElementById("excelDateMode").value;
+  const exDate = document.getElementById("excelFilterDate").value;
+  const exMonth = document.getElementById("excelFilterMonth").value;
+  const exYear = document.getElementById("excelFilterYear").value.trim();
+
+  function matchExcelDate(d) {
+    if (exMode === "ALL") return true;
+    if (!d) return false;
+    if (exMode === "DATE") return !exDate || d === exDate;
+    if (exMode === "MONTH") return exYear ? d.startsWith(`${exYear}-${exMonth}`) : d.slice(5, 7) === exMonth;
+    if (exMode === "YEAR") return !exYear || d.startsWith(`${exYear}-`);
+    return true;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const exportItemIds = new Set(exportItems.map(i => i.id));
+  const cols = getStockActiveColumns();
+
+  if (document.getElementById("expSheetSummary").checked) {
+    const catRows = exportCats.map(catName => {
+      const fin = computeCategoryFinancials(catName);
+      return {
+        "Category": catName,
+        "Total Items": fin.count,
+        "Opening Value (Rs)": Number(fin.op.toFixed(2)),
+        "Purchase Total Amount (Rs)": Number(fin.pur.toFixed(2)),
+        "Issued Total Amount (Rs)": Number(fin.totalIssued.toFixed(2)),
+        "Balance Total Amount (Rs)": Number(fin.bal.toFixed(2))
+      };
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows), "Category Summary");
+  }
+
+  if (document.getElementById("expSheetStock").checked) {
+    const stockRows = exportItems.map((it, idx) => {
+      const m = computeItemMetrics(it.id);
+      const rowObj = {};
+      cols.forEach(c => {
+        const h = getColHeading(c);
+        if (c.key === "sno") rowObj[h] = idx + 1;
+        else if (c.key === "item") rowObj[h] = uiPrefs.separateCategory ? it.name : `${it.name} (${it.category})`;
+        else if (c.key === "category") rowObj[h] = it.category;
+        else if (c.key === "opening") rowObj[h] = `${m.openingQty} ${it.unit}`;
+        else if (c.key === "purchased") rowObj[h] = `${m.purchaseQty} ${it.unit} (Rs ${m.purchaseVal.toFixed(0)})`;
+        else if (c.key === "issued") rowObj[h] = `${m.issuedQty} ${it.unit} (Rs ${m.issuedVal.toFixed(0)})`;
+        else if (c.key === "breakage") rowObj[h] = `${m.breakageQty} ${it.unit}`;
+        else if (c.key === "closing") rowObj[h] = `${m.closingQty} ${it.unit}`;
+        else if (c.key === "avg") rowObj[h] = Number(m.avgUnitRate.toFixed(3));
+        else if (c.key === "balance") rowObj[h] = Number(m.closingVal.toFixed(2));
+        else if (c.key === "issuedTo") rowObj[h] = m.issuedToSummary || "-";
+        else if (c.key === "vendorBill") rowObj[h] = m.latestNote || "-";
+      });
+      return rowObj;
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stockRows), "Stock Details");
+  }
+
+  if (document.getElementById("expSheetLedger").checked) {
+    const txRows = appData.transactions
+      .filter(t => exportItemIds.has(t.itemId) && matchExcelDate(t.date))
+      .map(t => {
+        const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+        return {
+          "Date": formatDateDDMMYYYY(t.date),
+          "Entry Type": t.type,
+          "Item Name": uiPrefs.separateCategory ? item.name : `${item.name} (${item.category})`,
+          ...(uiPrefs.separateCategory ? { "Category": item.category } : {}),
+          "Quantity": `${t.qty} ${item.unit}`,
+          "Total Amount (Rs)": Number(t.amount),
+          "Issued Person Name / Room No": t.issuedTo || "-",
+          "Vender / Bill No.": t.note || "-"
+        };
+      });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txRows.length ? txRows : [{"Info": "No entries"}]), "Entries Ledger");
+  }
+
+  if (document.getElementById("expSheetIssued").checked) {
+    const recMap = {};
+    appData.transactions.forEach(t => {
+      if ((t.type === "ISSUE" || t.type === "BREAKAGE") && exportItemIds.has(t.itemId) && matchExcelDate(t.date)) {
+        const p = (t.issuedTo && t.issuedTo.trim()) ? t.issuedTo.trim() : "Unassigned";
+        if (!recMap[p]) recMap[p] = { count: 0, amt: 0, lastDate: t.date, notes: [] };
+        recMap[p].count++;
+        recMap[p].amt += Number(t.amount) || 0;
+        if (t.date > recMap[p].lastDate) recMap[p].lastDate = t.date;
+        if (t.note && t.note.trim()) recMap[p].notes.push(t.note.trim());
+      }
+    });
+    const issuedRows = Object.keys(recMap).map(p => ({
+      "Issued Person Name / Room No": p,
+      "Total Entries": recMap[p].count,
+      "Total Issued Amount (Rs)": Number(recMap[p].amt.toFixed(2)),
+      "Last Issued Date": formatDateDDMMYYYY(recMap[p].lastDate),
+      "Vender / Bill No.": Array.from(new Set(recMap[p].notes)).join(" | ")
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(issuedRows.length ? issuedRows : [{"Info": "No issue entries"}]), "Issued-To Report");
+  }
+
+  const today = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+  downloadWorkbook(wb, `Homestay_Inventory_${today}.xlsx`);
+  closeModal("excelExportModal");
+};
+
+// ==================== UPDATED PRINT PREVIEW STUDIO (CENTER H/V, CUSTOM MARGINS, AUTO-FIT, EXACT HEADINGS) ====================
+function onStudioMarginPresetChange() {
+  const val = document.getElementById("stMargins").value;
+  document.getElementById("stCustomMarginInputs").style.display = val === "custom" ? "inline-flex" : "none";
+  renderStudioPages();
+}
+
+function getStudioMarginsMm() {
+  const mode = document.getElementById("stMargins").value;
+  if (mode === "narrow") return { top: 6, bottom: 6, left: 6, right: 6 };
+  if (mode === "wide") return { top: 20, bottom: 20, left: 20, right: 20 };
+  if (mode === "custom") {
+    return {
+      top: parseFloat(document.getElementById("stMarginTop").value) || 0,
+      bottom: parseFloat(document.getElementById("stMarginBottom").value) || 0,
+      left: parseFloat(document.getElementById("stMarginLeft").value) || 0,
+      right: parseFloat(document.getElementById("stMarginRight").value) || 0
+    };
+  }
+  return { top: 12, bottom: 12, left: 12, right: 12 };
+}
+
+function autoFitStudioTable() {
+  document.getElementById("stFitMode").value = "fit_cols";
+  document.getElementById("stRowPad").value = "3";
+  document.getElementById("stColPad").value = "4";
+  document.getElementById("stCenterH").checked = true;
+  renderStudioPages();
+}
+
+openPrintPreviewStudio = function() {
+  const scopeTitle = selectedCategory === "ALL" ? "All Categories" : selectedCategory;
+  const fin = computeCategoryFinancials(selectedCategory);
+  const todayStr = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+
+  let headers = [];
+  let rows = [];
+  let subtitle = "";
+
+  if (currentSubTab === "stock") {
+    let list = getFilteredStockMetrics();
+    if (selectedStockIds.size > 0) {
+      list = list.filter(m => selectedStockIds.has(m.item.id));
+      subtitle = `Current Stock Report — Selected (${list.length} Items)`;
+    } else {
+      subtitle = `Current Stock Report (${list.length} Items)`;
+    }
+    const cols = getStockActiveColumns();
+    headers = cols.map(c => getColHeading(c));
+    rows = list.map((m, i) => cols.map(c => {
+      if (c.key === "sno") return String(i + 1);
+      if (c.key === "item") return uiPrefs.separateCategory ? m.item.name : `${m.item.name} (${m.item.category})`;
+      if (c.key === "category") return m.item.category;
+      if (c.key === "opening") return `${m.openingQty} ${m.item.unit}`;
+      if (c.key === "purchased") return `${m.purchaseQty} ${m.item.unit} (₹${m.purchaseVal.toFixed(0)})`;
+      if (c.key === "issued") return `${m.issuedQty} ${m.item.unit} (₹${m.issuedVal.toFixed(0)})`;
+      if (c.key === "breakage") return `${m.breakageQty} ${m.item.unit}`;
+      if (c.key === "closing") return formatQty(m.closingQty, m.item.unit);
+      if (c.key === "avg") return `₹${m.avgUnitRate.toFixed(2)}`;
+      if (c.key === "balance") return `₹${m.closingVal.toFixed(2)}`;
+      if (c.key === "issuedTo") return m.issuedToSummary || "-";
+      if (c.key === "vendorBill") return m.latestNote || "-";
+      return "-";
+    }));
+  } else if (currentSubTab === "available") {
+    const list = getAvailableStockMetrics();
+    subtitle = `Available Stock Report (${list.length} Items)`;
+    headers = ["S.No", uiPrefs.separateCategory ? "Item Name" : "Item Name (Category)", ...(uiPrefs.separateCategory ? ["Category"] : []), "Closing Stock", ...(uiPrefs.showAverage ? ["Average"] : []), "Balance (₹)", "Issued Person Name / Room No", "Vender / Bill No."];
+    rows = list.map((m, i) => [
+      String(i + 1),
+      uiPrefs.separateCategory ? m.item.name : `${m.item.name} (${m.item.category})`,
+      ...(uiPrefs.separateCategory ? [m.item.category] : []),
+      formatQty(m.closingQty, m.item.unit),
+      ...(uiPrefs.showAverage ? [`₹${m.avgUnitRate.toFixed(2)}`] : []),
+      `₹${m.closingVal.toFixed(2)}`,
+      m.issuedToSummary || "-",
+      m.latestNote || "-"
+    ]);
+  } else if (currentSubTab === "history") {
+    let txs = getFilteredTransactions();
+    if (selectedHistoryIds.size > 0) {
+      txs = txs.filter(t => selectedHistoryIds.has(t.id));
+      subtitle = `Entries Ledger — Selected (${txs.length} Entries)`;
+    } else {
+      subtitle = `Entries Ledger (${txs.length} Entries)`;
+    }
+    headers = ["S.No", "Date", "Type", uiPrefs.separateCategory ? "Item Name" : "Item Name (Category)", ...(uiPrefs.separateCategory ? ["Category"] : []), "Qty", "Amount (₹)", "Issued Person Name / Room No", "Vender / Bill No."];
+    rows = txs.map((t, i) => {
+      const item = appData.items.find(it => it.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+      return [
+        String(i + 1), formatDateDDMMYYYY(t.date), t.type,
+        uiPrefs.separateCategory ? item.name : `${item.name} (${item.category})`,
+        ...(uiPrefs.separateCategory ? [item.category] : []),
+        `${t.qty} ${item.unit}`, `₹${Number(t.amount).toFixed(2)}`, t.issuedTo || "-", t.note || "-"
+      ];
+    });
+  } else if (currentSubTab === "catsummary") {
+    subtitle = "Category-Wise Financial Summary";
+    headers = ["S.No", "Category", "Total Items", "Purchase Total (₹)", "Issued Total (₹)", "Balance Value (₹)"];
+    rows = appData.categoryDefs.map((cat, i) => {
+      const f = computeCategoryFinancials(cat.name);
+      return [String(i + 1), cat.name, String(f.count), `₹${f.pur.toFixed(2)}`, `₹${f.totalIssued.toFixed(2)}`, `₹${f.bal.toFixed(2)}`];
+    });
+  } else {
+    subtitle = "Issued-To Report (Kisko Saman Diya)";
+    headers = ["Issued Person Name / Room No", "Total Entries", "Total Issued (₹)", "Last Issued Date", "Recent Items"];
+    document.querySelectorAll("#issuedReportTableBody tr").forEach(tr => {
+      const cells = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+      if (cells.length === 5) rows.push(cells);
+    });
+  }
+
+  studioState = {
+    title: `Homestay Inventory — ${scopeTitle}`,
+    subtitle: `${subtitle} | Print Date: ${todayStr}`,
+    summaryText: `Purchase Total: ₹${fin.pur.toFixed(2)}  |  Issued Total: ₹${fin.totalIssued.toFixed(2)}  |  Balance Stock Value: ₹${fin.bal.toFixed(2)}`,
+    headers,
+    rows,
+    styles: {},
+    fontFamily: "Arial, sans-serif",
+    fontSize: 10,
+    borders: true,
+    wrap: false,
+    selectedCell: null
+  };
+  studioUndoStack = [];
+  studioRedoStack = [];
+  syncStudioRibbonUI();
+  document.getElementById("printPreviewStudio").style.display = "flex";
+  renderStudioPages();
+};
+
+renderStudioPages = function() {
+  const orientation = document.getElementById("stOrientation").value;
+  const paper = document.getElementById("stPaperSize").value;
+  const fitMode = document.getElementById("stFitMode").value;
+  const customScaleInput = document.getElementById("stCustomScale");
+  customScaleInput.style.display = fitMode === "custom" ? "inline-block" : "none";
+  const repeatHeader = document.getElementById("stRepeatHeader").checked;
+  const centerH = document.getElementById("stCenterH").checked;
+  const centerV = document.getElementById("stCenterV").checked;
+  const rowPad = parseInt(document.getElementById("stRowPad").value, 10) || 4;
+  const colPad = parseInt(document.getElementById("stColPad").value, 10) || 6;
+
+  const [pageW, pageH] = getPageDimensionsPx(paper, orientation);
+  const mm = getStudioMarginsMm();
+  const pxPerMm = 3.78;
+  const pTop = Math.round(mm.top * pxPerMm);
+  const pBottom = Math.round(mm.bottom * pxPerMm);
+  const pLeft = Math.round(mm.left * pxPerMm);
+  const pRight = Math.round(mm.right * pxPerMm);
+
+  const usableW = Math.max(200, pageW - pLeft - pRight);
+  const usableH = Math.max(200, pageH - pTop - pBottom);
+
+  const headerBlockHeight = 68;
+  const footerHeight = 22;
+  const theadHeight = Math.max(22, studioState.fontSize * 2.0 + rowPad * 2);
+  const rowHeight = Math.max(18, studioState.fontSize * (studioState.wrap ? 2.5 : 1.7) + rowPad * 2);
+
+  let scale = 1;
+  if (fitMode === "custom") {
+    scale = Math.max(0.3, Math.min(1.5, (parseFloat(customScaleInput.value) || 100) / 100));
+  } else if (fitMode === "fit_cols") {
+    const estTableW = studioState.headers.length * (studioState.fontSize * 6.5 + colPad * 2);
+    if (estTableW > usableW) scale = Math.max(0.35, usableW / estTableW);
+  } else if (fitMode === "fit_page") {
+    const estTableW = studioState.headers.length * (studioState.fontSize * 6.5 + colPad * 2);
+    const estTotalH = headerBlockHeight + theadHeight + studioState.rows.length * rowHeight + footerHeight;
+    scale = Math.max(0.3, Math.min(1, usableW / estTableW, usableH / estTotalH));
+  }
+
+  let pages = [];
+  if (fitMode === "fit_page" || studioState.rows.length === 0) {
+    pages.push({ start: 0, end: studioState.rows.length });
+  } else {
+    let idx = 0;
+    while (idx < studioState.rows.length) {
+      const availH = (idx === 0 ? usableH - headerBlockHeight - footerHeight : usableH - footerHeight) / scale;
+      const hdrCost = (idx === 0 || repeatHeader) ? theadHeight : 0;
+      const rowsFit = Math.max(1, Math.floor((availH - hdrCost) / rowHeight));
+      pages.push({ start: idx, end: Math.min(studioState.rows.length, idx + rowsFit) });
+      idx += rowsFit;
+    }
+  }
+
+  document.getElementById("studioPageCountBadge").textContent = `${pages.length} Page${pages.length > 1 ? "s" : ""} (${orientation === "portrait" ? "Portrait" : "Landscape"})`;
+
+  const workspace = document.getElementById("printStudioWorkspace");
+  const headHtml = `<thead><tr>${studioState.headers.map((h, c) => buildStyledCellTag("th", -1, c, h)).join("")}</tr></thead>`;
+
+  workspace.innerHTML = pages.map((pg, pIdx) => {
+    const sliceRows = studioState.rows.slice(pg.start, pg.end);
+    const bodyHtml = sliceRows.map((row, localIdx) => {
+      const r = pg.start + localIdx;
+      return `<tr>${row.map((val, c) => buildStyledCellTag("td", r, c, val)).join("")}</tr>`;
+    }).join("");
+
+    const topHeaderHtml = pIdx === 0 ? `
+      <div style="border-bottom:2px solid #1e3a8a; padding-bottom:5px; margin-bottom:6px;">
+        <div style="font-size:${studioState.fontSize + 5}pt; font-weight:bold; color:#1e3a8a;">${escapeHtml(studioState.title)}</div>
+        <div style="font-size:${Math.max(8, studioState.fontSize - 1)}pt; color:#475569;">${escapeHtml(studioState.subtitle)}</div>
+        <div style="font-size:${Math.max(8, studioState.fontSize - 1)}pt; margin-top:3px; font-weight:bold;">${escapeHtml(studioState.summaryText)}</div>
+      </div>
+    ` : "";
+
+    const justifyStyle = centerV ? "justify-content:center;" : "justify-content:flex-start;";
+    const alignStyle = centerH ? "align-items:center;" : "align-items:flex-start;";
+
+    return `
+      <div class="preview-page-badge">Page ${pIdx + 1} of ${pages.length} (${paper} ${orientation})</div>
+      <div class="preview-page-sheet" style="width:${pageW}px; min-height:${pageH}px; padding:${pTop}px ${pRight}px ${pBottom}px ${pLeft}px; font-family:${studioState.fontFamily}; font-size:${studioState.fontSize}pt; ${justifyStyle} ${alignStyle}">
+        <div style="zoom:${scale}; width:${centerH ? "auto" : "100%"}; max-width:100%;">
+          ${topHeaderHtml}
+          <table class="preview-sheet-table" style="font-family:${studioState.fontFamily}; font-size:${studioState.fontSize}pt; ${centerH ? 'margin:0 auto;' : ''}">
+            <style>.preview-sheet-table th, .preview-sheet-table td { padding: ${rowPad}px ${colPad}px !important; }</style>
+            ${(pIdx === 0 || repeatHeader) ? headHtml : ""}
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+        <div style="position:absolute; bottom:${Math.max(6, pBottom / 2)}px; right:${pRight}px; font-size:8pt; color:#64748b;">Page ${pIdx + 1} of ${pages.length}</div>
+      </div>
+    `;
+  }).join("");
+};
+
+executeStudioPrint = function() {
+  const orientation = document.getElementById("stOrientation").value;
+  const paper = document.getElementById("stPaperSize").value;
+  const mm = getStudioMarginsMm();
+  const centerH = document.getElementById("stCenterH").checked;
+  const centerV = document.getElementById("stCenterV").checked;
+  const rowPad = parseInt(document.getElementById("stRowPad").value, 10) || 4;
+  const colPad = parseInt(document.getElementById("stColPad").value, 10) || 6;
+
+  const headHtml = `<thead><tr>${studioState.headers.map((h, c) => buildStyledCellTag("th", -1, c, h)).join("")}</tr></thead>`;
+  const bodyHtml = studioState.rows.map((row, r) =>
+    `<tr>${row.map((val, c) => buildStyledCellTag("td", r, c, val)).join("")}</tr>`
+  ).join("");
+
+  const printWin = window.open("", "_blank");
+  printWin.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>${escapeHtml(studioState.title)}</title>
+      <style>
+        @page { size: ${paper} ${orientation}; margin: ${mm.top}mm ${mm.right}mm ${mm.bottom}mm ${mm.left}mm; }
+        body {
+          font-family: ${studioState.fontFamily}; font-size: ${studioState.fontSize}pt; color: #0f172a; margin: 0;
+          ${centerV ? 'display:flex; flex-direction:column; justify-content:center; min-height:95vh;' : ''}
+        }
+        .hdr { border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 10px; ${centerH ? 'text-align:center;' : ''} }
+        .hdr h2 { margin: 0; color: #1e3a8a; font-size: ${studioState.fontSize + 5}pt; }
+        .meta { font-size: ${Math.max(8, studioState.fontSize - 1)}pt; color: #475569; margin-top: 2px; }
+        table { width: ${centerH ? 'auto' : '100%'}; ${centerH ? 'margin:0 auto;' : ''} border-collapse: collapse; font-family: ${studioState.fontFamily}; font-size: ${studioState.fontSize}pt; }
+        th, td { padding: ${rowPad}px ${colPad}px; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+      </style>
+    </head>
+    <body>
+      <div class="hdr">
+        <h2>${escapeHtml(studioState.title)}</h2>
+        <div class="meta">${escapeHtml(studioState.subtitle)}</div>
+        <div class="meta"><b>${escapeHtml(studioState.summaryText)}</b></div>
+      </div>
+      <table>${headHtml}<tbody>${bodyHtml}</tbody></table>
+      <script>window.onload = function() { window.print(); };<\/script>
+    </body>
+    </html>
+  `);
+  printWin.document.close();
+};
 
 initApp();
 
