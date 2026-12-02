@@ -2034,7 +2034,28 @@ function initApp() {
   selectCategoryButton("ALL");
 }
 
+let _metricsCache = null;
+let _txsByItemCache = null;
+
+function invalidateMetricsCache() {
+  _metricsCache = null;
+  _txsByItemCache = null;
+}
+
+function getTxsByItemMap() {
+  if (_txsByItemCache) return _txsByItemCache;
+  const map = {};
+  for (let i = 0; i < appData.transactions.length; i++) {
+    const t = appData.transactions[i];
+    if (!map[t.itemId]) map[t.itemId] = [];
+    map[t.itemId].push(t);
+  }
+  _txsByItemCache = map;
+  return map;
+}
+
 function saveStorage() {
+  invalidateMetricsCache();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 }
 
@@ -2384,12 +2405,15 @@ function deleteQuickRecipient(idx) {
 
 // ==================== STOCK CALCULATION ENGINE ====================
 function computeItemMetrics(itemId) {
+  if (_metricsCache && _metricsCache[itemId]) return _metricsCache[itemId];
   const item = appData.items.find(i => i.id === itemId);
   if (!item) return null;
 
-  const txs = appData.transactions
-    .filter(t => t.itemId === itemId)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  const txMap = getTxsByItemMap();
+  const rawTxs = txMap[itemId] || [];
+  const txs = rawTxs.length > 1
+    ? [...rawTxs].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+    : rawTxs;
 
   let openingQty = 0, openingVal = 0;
   let purchaseQty = 0, purchaseVal = 0;
@@ -2454,7 +2478,7 @@ function computeItemMetrics(itemId) {
   const uniqueNotes = Array.from(new Set(notesArr));
   const latestNote = uniqueNotes.slice(-2).join(" | ");
 
-  return {
+  const result = {
     item,
     openingQty,
     openingVal,
@@ -2472,6 +2496,9 @@ function computeItemMetrics(itemId) {
     issuedToSummary,
     latestNote
   };
+  if (!_metricsCache) _metricsCache = {};
+  _metricsCache[itemId] = result;
+  return result;
 }
 
 function computeCategoryFinancials(catName) {
@@ -3686,11 +3713,11 @@ function refreshAllViews() {
   document.getElementById("statLowStock").textContent = scopedLow.length;
   document.getElementById("alertCount").textContent = allLow.length;
 
-  renderStockTable();
-  renderHistoryTable();
-  renderCategorySummaryTable();
-  renderIssuedReportTable();
-  renderAvailableStockView();
+  if (currentSubTab === "stock") renderStockTable();
+  else if (currentSubTab === "available") renderAvailableStockView();
+  else if (currentSubTab === "history") renderHistoryTable();
+  else if (currentSubTab === "catsummary") renderCategorySummaryTable();
+  else if (currentSubTab === "issuedreport") renderIssuedReportTable();
 }
 
 function toggleStockRowSelection(itemId, checked) {
@@ -5363,8 +5390,10 @@ function triggerPwaInstall() {
   }
 }
 
-setupPwaManifestAndIcon();
-registerPwaServiceWorker();
+setTimeout(() => {
+  setupPwaManifestAndIcon();
+  registerPwaServiceWorker();
+}, 300);
 </script>
 </body>
 </html>
