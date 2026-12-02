@@ -545,6 +545,169 @@
     border-radius: 6px;
     font-size: 0.85rem;
   }
+
+  /* Quick Recipient Chips */
+  .quick-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .quick-chip {
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    border-radius: 99px;
+    padding: 3px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .quick-chip:hover, .quick-chip.active-chip {
+    background: #1e3a8a;
+    color: #fff;
+    border-color: #1e3a8a;
+  }
+
+  /* Available Stock Group Header */
+  .avail-cat-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .avail-cat-header {
+    background: #eff6ff;
+    padding: 9px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--primary);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Print Preview Studio (Excel Style) */
+  .print-studio-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.85);
+    z-index: 900;
+    flex-direction: column;
+  }
+  .print-studio-topbar {
+    background: #1e293b;
+    color: #fff;
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .print-studio-ribbon {
+    background: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .ribbon-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 10px;
+    border-right: 1px solid #cbd5e1;
+    flex-wrap: wrap;
+  }
+  .ribbon-group:last-child { border-right: none; }
+  .ribbon-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-right: 2px;
+  }
+  .ribbon-btn {
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: #0f172a;
+  }
+  .ribbon-btn:hover { background: #e2e8f0; }
+  .ribbon-btn.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+  .ribbon-select, .ribbon-input {
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 0.76rem;
+    background: #fff;
+  }
+  .print-studio-workspace {
+    flex: 1;
+    overflow: auto;
+    background: #475569;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .preview-page-sheet {
+    background: #fff;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .preview-page-badge {
+    background: #0f172a;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-bottom: -12px;
+    z-index: 2;
+  }
+  .preview-sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+  .preview-sheet-table th, .preview-sheet-table td {
+    padding: 4px 6px;
+    white-space: nowrap;
+    cursor: cell;
+  }
+  .preview-sheet-table td.cell-selected, .preview-sheet-table th.cell-selected {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+  }
+  .note-pill {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 0.73rem;
+    display: inline-block;
+    max-width: 180px;
+    white-space: normal;
+  }
+
 </style>
 </head>
 <body>
@@ -553,11 +716,12 @@
   <h1>Homestay Inventory</h1>
   <div class="header-actions">
     <button class="btn-install-pwa" id="pwaInstallBtn" onclick="triggerPwaInstall()" title="Install as Android/Desktop App">Install App</button>
+    <button class="bell-btn" style="background:#0284c7;" onclick="openAvailableStockView()" title="View Available Stock">Available Stock</button>
     <button class="bell-btn" onclick="openLowStockModal()" title="Low Stock Alerts">
       Alerts <span class="badge" id="alertCount">0</span>
     </button>
-    <button class="btn-export" id="headerExportBtn" onclick="exportCurrentScopeExcel()">Export Excel</button>
-    <button class="btn-print" onclick="printCurrentView()">Printout</button>
+    <button class="btn-export" id="headerExportBtn" onclick="openExcelExportModal()">Export Excel</button>
+    <button class="btn-print" onclick="openPrintPreviewStudio()">Print Preview</button>
     <button class="bell-btn" onclick="exportJsonBackup()" title="Download JSON Backup for PC/Mobile Transfer">Backup JSON</button>
     <button class="bell-btn" onclick="document.getElementById('jsonRestoreInput').click()" title="Restore JSON Backup">Restore JSON</button>
     <input type="file" id="jsonRestoreInput" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(event)">
@@ -570,8 +734,9 @@
     <div class="nav-panel-header">
       <span class="nav-panel-title">Select Category / Section (Purchase | Issued | Balance)</span>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
+        <button class="btn btn-sm btn-success" onclick="openBulkPurchaseModal()">Bulk Purchase (Ek Sath)</button>
         <button class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">Bulk Issue (Ek Sath)</button>
-        <button class="btn btn-sm btn-info" onclick="openNewItemModal()">+ New Item</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
       </div>
@@ -585,8 +750,8 @@
       <span id="dashScopeLabel">Dashboard — All Categories Overview</span>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span style="font-size:0.75rem; opacity:0.9;" id="dashItemCountBadge">0 Items</span>
-        <button type="button" class="btn-sm" style="background:#22c55e; color:#fff; border:none; font-weight:700; cursor:pointer;" id="dashExportBtn" onclick="exportCurrentScopeExcel()">Excel Export (This View)</button>
-        <button type="button" class="btn-sm" style="background:#f59e0b; color:#fff; border:none; font-weight:700; cursor:pointer;" onclick="printCurrentView()">Print (This View)</button>
+        <button type="button" class="btn-sm" style="background:#22c55e; color:#fff; border:none; font-weight:700; cursor:pointer;" id="dashExportBtn" onclick="openExcelExportModal()">Excel Export</button>
+        <button type="button" class="btn-sm" style="background:#f59e0b; color:#fff; border:none; font-weight:700; cursor:pointer;" onclick="openPrintPreviewStudio()">Print Preview</button>
       </div>
     </div>
     <div class="summary-grid">
@@ -617,9 +782,11 @@
   <div class="card">
     <div class="card-header">
       <h2 id="formTitle">Stock Entry — All Categories</h2>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span style="font-size:0.78rem; color:var(--muted); font-weight:600;" id="formHintBadge">Showing items of selected category</span>
-        <button type="button" class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">+ Multiple Items Issue</button>
+        <button type="button" class="btn btn-sm btn-info" onclick="openNewItemModal()">+ New Item</button>
+        <button type="button" class="btn btn-sm btn-success" onclick="openBulkPurchaseModal()">+ Bulk Purchase</button>
+        <button type="button" class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">+ Bulk Issue</button>
       </div>
     </div>
 
@@ -642,7 +809,10 @@
         </div>
 
         <div class="form-group">
-          <label id="searchItemLabel">Search Item</label>
+          <label>
+            <span id="searchItemLabel">Search Item</span>
+            <span class="label-link" onclick="openNewItemModal()">+ New Item</span>
+          </label>
           <input type="text" id="itemSearch" placeholder="Type item name or letters..." autocomplete="off" oninput="handleSearchInput()" onfocus="handleSearchInput()" required>
           <input type="hidden" id="selectedItemId">
           <div class="suggestions" id="suggestionsBox"></div>
@@ -694,8 +864,9 @@
 
         <div class="form-group" id="issuedToManualGroup" style="display:none;">
           <label>Kisko Issue Kiya (Name / Guest / Room)</label>
-          <input type="text" id="txIssuedToInput" placeholder="Type name or select from dropdown..." autocomplete="off" oninput="handleRecipientInput()" onfocus="handleRecipientInput()">
+          <input type="text" id="txIssuedToInput" placeholder="Type name or tap quick chip below..." autocomplete="off" oninput="handleRecipientInput()" onfocus="handleRecipientInput()">
           <div class="suggestions" id="recipientSuggestionsBox"></div>
+          <div class="quick-chips-wrap" id="quickRecipientChips"></div>
         </div>
 
         <div class="form-group">
@@ -720,6 +891,7 @@
   <div class="card">
     <div class="sub-tabs">
       <button class="sub-tab active" id="subStockBtn" onclick="switchSubTab('stock')">Current Stock Summary</button>
+      <button class="sub-tab" id="subAvailableBtn" onclick="switchSubTab('available')">Available Stock</button>
       <button class="sub-tab" id="subHistoryBtn" onclick="switchSubTab('history')">Entry History (Edit / Delete)</button>
       <button class="sub-tab" id="subCatSummaryBtn" onclick="switchSubTab('catsummary')">Category-wise Totals</button>
       <button class="sub-tab" id="subIssuedReportBtn" onclick="switchSubTab('issuedreport')">Issued-To Report (Kisko Diya)</button>
@@ -729,17 +901,17 @@
     <div id="stockView">
       <div class="table-action-bar">
         <span style="font-size:0.78rem; color:#334155; font-weight:600;">
-          Tip: <b>Opening, Purchased (₹), Issued (₹), Break/Miss</b> par click karke seedha Qty, Amount (₹) aur Unit edit karein. Item par <b>Long Press</b> se Category badlein.
+          Tip: <b>Opening, Purchased (₹), Issued (₹), Break/Miss</b> par click karke seedha edit karein. <b>Item Name par 1 Click</b> se Category badlein.
         </span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(false)">Clear Selection</button>
-          <button type="button" class="btn-sm btn-success" id="stockExcelBtn" onclick="exportCurrentScopeExcel()">Export Excel</button>
-          <button type="button" class="btn-sm btn-warning" onclick="printCurrentView()">Print Selected / Filtered</button>
+          <button type="button" class="btn-sm btn-success" id="stockExcelBtn" onclick="openExcelExportModal()">Export Excel</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="filter-bar">
-        <input type="text" id="stockFilterSearch" placeholder="Filter by item name..." oninput="renderStockTable()">
+        <input type="text" id="stockFilterSearch" placeholder="Filter by item name, issued to, or note..." oninput="renderStockTable()">
         <select id="stockFilterStatus" onchange="renderStockTable()">
           <option value="ALL">All Stock Status</option>
           <option value="LOW">Low Stock Only</option>
@@ -751,11 +923,13 @@
           <thead>
             <tr>
               <th><input type="checkbox" id="chkAllStock" onchange="toggleSelectAllStock(this.checked)" title="Select All"></th>
-              <th>Item Name (Long Press = Move Cat)</th>
+              <th>Item Name (Click = Move Cat)</th>
               <th>Category</th>
               <th>Opening</th>
               <th>Purchased (₹)</th>
               <th>Issued (₹)</th>
+              <th>Kisko Issue Kiya</th>
+              <th>Note / Remark</th>
               <th id="thBreakage" style="display:none;">Break/Miss</th>
               <th>Closing Stock</th>
               <th>Avg Rate</th>
@@ -769,6 +943,29 @@
       </div>
     </div>
 
+    <!-- Available Stock View (1-Click All Available / Category-Wise Available) -->
+    <div id="availableStockView" style="display:none;">
+      <div class="table-action-bar">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span style="font-size:0.82rem; font-weight:700; color:var(--primary);">Available Stock Mode:</span>
+          <button type="button" class="btn-sm btn-primary" id="availModeAllBtn" onclick="setAvailableMode('ALL')">All Available Items</button>
+          <button type="button" class="btn-sm btn-secondary" id="availModeCatBtn" onclick="setAvailableMode('CATEGORY')">Category-Wise Available</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <input type="text" id="availFilterSearch" placeholder="Search available items, category, issued to, note..." oninput="renderAvailableStockView()">
+        <select id="availCatFilter" onchange="renderAvailableStockView()">
+          <option value="ALL">All Categories</option>
+        </select>
+      </div>
+      <div id="availableStockSummaryBar" style="background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-size:0.82rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
+      <div id="availableStockContainer"></div>
+    </div>
+
     <!-- Transaction History View -->
     <div id="historyView" style="display:none;">
       <div class="table-action-bar">
@@ -778,8 +975,8 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(false)">Clear</button>
-          <button type="button" class="btn-sm btn-success" onclick="exportCurrentScopeExcel()">Export Excel</button>
-          <button type="button" class="btn-sm btn-warning" onclick="printCurrentView()">Print Selected / Filtered</button>
+          <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="filter-bar">
@@ -822,8 +1019,8 @@
       <div class="table-action-bar">
         <span style="font-size:0.78rem; color:#334155; font-weight:600;">Har Category ka Purchase, Issued aur Balance Total</span>
         <div style="display:flex; gap:6px;">
-          <button type="button" class="btn-sm btn-success" onclick="exportAllCategoriesExcel()">Export All Categories Excel</button>
-          <button type="button" class="btn-sm btn-warning" onclick="printCurrentView()">Print Summary</button>
+          <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -847,7 +1044,7 @@
       <div class="table-action-bar">
         <span style="font-size:0.78rem; color:#334155; font-weight:600;">Staff / Room / Guest wise Issued Report</span>
         <div style="display:flex; gap:6px;">
-          <button type="button" class="btn-sm btn-warning" onclick="printCurrentView()">Print Issued Report</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="filter-bar">
@@ -886,11 +1083,11 @@
   </div>
 </div>
 
-<!-- Modal: Bulk Issue Multiple Items At Once -->
+<!-- Modal: Bulk Issue Multiple Items At Once (Item-Wise Global Search + Category-Wise) -->
 <div class="modal-backdrop" id="bulkIssueModal">
   <div class="modal modal-lg">
     <div class="modal-header">
-      <h3>Bulk Issue — Ek Sath Kai Items Issue Karein</h3>
+      <h3>Bulk Issue — Item-Wise ya Category-Wise Issue Karein</h3>
       <button class="close-btn" onclick="closeModal('bulkIssueModal')">&times;</button>
     </div>
     <div class="form-grid" style="margin-bottom:10px;">
@@ -906,7 +1103,8 @@
       </div>
       <div class="form-group">
         <label>Kisko Issue Kiya (Name / Room) *</label>
-        <input type="text" id="bulkIssuedToInput" placeholder="e.g. Kitchen / Room 101" required>
+        <input type="text" id="bulkIssuedToInput" placeholder="e.g. Ram / Rahul / Room 101" required>
+        <div class="quick-chips-wrap" id="bulkQuickRecipientChips"></div>
       </div>
       <div class="form-group">
         <label>Common Note (Optional)</label>
@@ -914,18 +1112,24 @@
       </div>
     </div>
 
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
+      <button type="button" class="btn-sm btn-primary" id="bulkIssModeItemBtn" onclick="setBulkIssueMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
+      <button type="button" class="btn-sm btn-secondary" id="bulkIssModeCatBtn" onclick="setBulkIssueMode('CAT_WISE')">Category Wise</button>
+    </div>
+
     <div class="filter-bar" style="margin-bottom:8px;">
       <select id="bulkCatFilter" onchange="renderBulkIssueList()">
-        <option value="ALL">All Categories</option>
+        <option value="ALL">All Categories (Item-Wise Search)</option>
       </select>
-      <input type="text" id="bulkSearchInput" placeholder="Search item name..." oninput="renderBulkIssueList()">
+      <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkIssueList()">
       <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" id="bulkOnlyInStock" checked onchange="renderBulkIssueList()"> Only In-Stock Items
       </label>
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem;">
-      <span>Selected Items: <strong id="bulkSelectedCount">0</strong></span>
+      <span>Selected Items: <strong id="bulkSelectedCount">0</strong> (Apni category se auto-minus honge)</span>
       <div style="display:flex; gap:6px; align-items:center;">
         <button type="button" class="btn-sm btn-secondary" onclick="fillAllAvailableInBulk()">Fill Full Available Qty for Checked</button>
         <button type="button" class="btn-sm btn-secondary" onclick="clearBulkSelection()">Uncheck All</button>
@@ -939,6 +1143,214 @@
       <button type="button" class="btn btn-primary" onclick="submitBulkIssue()">Save All Selected Issues</button>
     </div>
   </div>
+</div>
+
+<!-- Modal: Bulk Purchase Multiple Items At Once (Auto-Save to Item's Own Category) -->
+<div class="modal-backdrop" id="bulkPurchaseModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Bulk Purchase — Ek Sath Purchase Add Karein</h3>
+      <button class="close-btn" onclick="closeModal('bulkPurchaseModal')">&times;</button>
+    </div>
+    <div class="form-grid" style="margin-bottom:10px;">
+      <div class="form-group">
+        <label>Purchase Date *</label>
+        <input type="date" id="bulkPurDate" required>
+      </div>
+      <div class="form-group">
+        <label>Common Note / Bill No (Optional)</label>
+        <input type="text" id="bulkPurNote" placeholder="e.g. Sabzi Mandi / Vendor Bill #12">
+      </div>
+    </div>
+
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
+      <button type="button" class="btn-sm btn-primary" id="bulkPurModeItemBtn" onclick="setBulkPurchaseMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
+      <button type="button" class="btn-sm btn-secondary" id="bulkPurModeCatBtn" onclick="setBulkPurchaseMode('CAT_WISE')">Category Wise</button>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:8px;">
+      <select id="bulkPurCatFilter" onchange="renderBulkPurchaseList()">
+        <option value="ALL">All Categories (Auto-Detect Category)</option>
+      </select>
+      <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkPurchaseList()">
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#166534;">
+      <span>Selected Items: <strong id="bulkPurSelectedCount">0</strong> | Total Purchase: <strong id="bulkPurTotalAmt">₹0.00</strong> (Har item apni category me save hoga)</span>
+      <button type="button" class="btn-sm btn-secondary" onclick="clearBulkPurchaseSelection()">Uncheck All</button>
+    </div>
+
+    <div id="bulkPurchaseListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('bulkPurchaseModal')">Cancel</button>
+      <button type="button" class="btn btn-success" onclick="submitBulkPurchase()">Save All Purchases</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Custom Excel Export Selector -->
+<div class="modal-backdrop" id="excelExportModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Custom Excel Export (.xlsx)</h3>
+      <button class="close-btn" onclick="closeModal('excelExportModal')">&times;</button>
+    </div>
+    <div style="margin-bottom:10px;">
+      <label style="font-size:0.8rem; font-weight:700; display:block; margin-bottom:6px;">1. Export Scope Chunein:</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:5px; font-size:0.82rem; cursor:pointer; background:#f8fafc; padding:6px 10px; border:1px solid var(--border); border-radius:8px;">
+          <input type="radio" name="excelScope" value="ALL" checked onchange="toggleExcelScopeUI()"> All Items (All Categories)
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; font-size:0.82rem; cursor:pointer; background:#f8fafc; padding:6px 10px; border:1px solid var(--border); border-radius:8px;">
+          <input type="radio" name="excelScope" value="CATEGORY" onchange="toggleExcelScopeUI()"> Category Wise (Select Categories)
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; font-size:0.82rem; cursor:pointer; background:#f8fafc; padding:6px 10px; border:1px solid var(--border); border-radius:8px;">
+          <input type="radio" name="excelScope" value="ITEMS" onchange="toggleExcelScopeUI()"> Specific Items Select Karein
+        </label>
+      </div>
+    </div>
+
+    <div id="excelCatPickerBox" style="display:none; margin-bottom:10px; background:#f8fafc; padding:10px; border:1px solid var(--border); border-radius:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:0.78rem; font-weight:700;">Categories Select Karein:</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-sm btn-secondary" onclick="toggleAllExcelCats(true)">All</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="toggleAllExcelCats(false)">None</button>
+        </div>
+      </div>
+      <div id="excelCatCheckboxes" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; font-size:0.8rem;"></div>
+    </div>
+
+    <div id="excelItemPickerBox" style="display:none; margin-bottom:10px; background:#f8fafc; padding:10px; border:1px solid var(--border); border-radius:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
+        <input type="text" id="excelItemSearchInput" placeholder="Search items to export..." oninput="renderExcelItemPicker()" style="flex:1; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+        <button type="button" class="btn-sm btn-secondary" onclick="toggleAllExcelItems(true)">Select All</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="toggleAllExcelItems(false)">Clear</button>
+      </div>
+      <div id="excelItemCheckboxes" style="max-height:200px; overflow-y:auto; border:1px solid #e2e8f0; background:#fff; border-radius:6px; padding:6px; font-size:0.8rem;"></div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.8rem; font-weight:700; display:block; margin-bottom:6px;">2. Excel Sheets Include Karein:</label>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem;">
+        <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetSummary" checked> Category Summary</label>
+        <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetStock" checked> Stock Details (with Issued To & Note)</label>
+        <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetLedger" checked> Entries Ledger</label>
+        <label style="display:flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" id="expSheetIssued" checked> Issued-To Report</label>
+      </div>
+    </div>
+
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('excelExportModal')">Cancel</button>
+      <button type="button" class="btn btn-success" onclick="runCustomExcelExport()">Download Excel (.xlsx)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Excel-Style Print Preview & Formatting Studio -->
+<div class="print-studio-backdrop" id="printPreviewStudio">
+  <div class="print-studio-topbar">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <strong style="font-size:0.95rem;">Excel Printout Preview & Editor</strong>
+      <span id="studioPageCountBadge" style="background:#3b82f6; padding:2px 9px; border-radius:99px; font-size:0.75rem; font-weight:700;">1 Page</span>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-sm btn-warning" onclick="executeStudioPrint()">Print Now</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="closePrintPreviewStudio()">Close</button>
+    </div>
+  </div>
+
+  <!-- Home Tab & Page Setup Ribbon -->
+  <div class="print-studio-ribbon">
+    <div class="ribbon-group">
+      <button type="button" class="ribbon-btn" onclick="studioUndo()" id="btnStudioUndo" title="Undo">Undo</button>
+      <button type="button" class="ribbon-btn" onclick="studioRedo()" id="btnStudioRedo" title="Redo">Redo</button>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Font</span>
+      <select class="ribbon-select" id="stFontFamily" onchange="applyStudioStyle('fontFamily', this.value)">
+        <option value="Arial, sans-serif">Arial</option>
+        <option value="Calibri, sans-serif">Calibri</option>
+        <option value="'Segoe UI', sans-serif">Segoe UI</option>
+        <option value="'Times New Roman', serif">Times New Roman</option>
+        <option value="'Courier New', monospace">Courier New</option>
+      </select>
+      <select class="ribbon-select" id="stFontSize" onchange="applyStudioStyle('fontSize', this.value)">
+        <option value="8">8pt</option>
+        <option value="9">9pt</option>
+        <option value="10" selected>10pt</option>
+        <option value="11">11pt</option>
+        <option value="12">12pt</option>
+        <option value="14">14pt</option>
+        <option value="16">16pt</option>
+      </select>
+      <button type="button" class="ribbon-btn" id="stBtnBold" onclick="toggleStudioCellProp('bold')"><b>B</b></button>
+      <button type="button" class="ribbon-btn" id="stBtnItalic" onclick="toggleStudioCellProp('italic')"><i>I</i></button>
+      <button type="button" class="ribbon-btn" id="stBtnUnderline" onclick="toggleStudioCellProp('underline')"><u>U</u></button>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Color</span>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Text Color">A
+        <input type="color" id="stTextColor" value="#0f172a" onchange="applyStudioStyle('color', this.value)" style="width:24px; height:22px; padding:0; border:none; cursor:pointer;">
+      </label>
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Fill Color">Fill
+        <input type="color" id="stFillColor" value="#ffffff" onchange="applyStudioStyle('bg', this.value)" style="width:24px; height:22px; padding:0; border:none; cursor:pointer;">
+      </label>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Align</span>
+      <button type="button" class="ribbon-btn" onclick="applyStudioStyle('align', 'left')">Left</button>
+      <button type="button" class="ribbon-btn" onclick="applyStudioStyle('align', 'center')">Center</button>
+      <button type="button" class="ribbon-btn" onclick="applyStudioStyle('align', 'right')">Right</button>
+      <button type="button" class="ribbon-btn active" id="stBtnBorders" onclick="toggleStudioGlobalOpt('borders')">Borders</button>
+      <button type="button" class="ribbon-btn" id="stBtnWrap" onclick="toggleStudioGlobalOpt('wrap')">Wrap Text</button>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Apply To:</span>
+      <select class="ribbon-select" id="stApplyTarget">
+        <option value="CELL">Selected Cell</option>
+        <option value="ROW">Selected Row</option>
+        <option value="COL">Selected Column</option>
+        <option value="ALL">Entire Table</option>
+      </select>
+    </div>
+
+    <div class="ribbon-group">
+      <span class="ribbon-label">Page Setup</span>
+      <select class="ribbon-select" id="stOrientation" onchange="renderStudioPages()">
+        <option value="portrait">Portrait</option>
+        <option value="landscape">Landscape</option>
+      </select>
+      <select class="ribbon-select" id="stPaperSize" onchange="renderStudioPages()">
+        <option value="A4">A4</option>
+        <option value="Letter">Letter</option>
+        <option value="Legal">Legal</option>
+      </select>
+      <select class="ribbon-select" id="stMargins" onchange="renderStudioPages()">
+        <option value="normal">Margins: Normal (12mm)</option>
+        <option value="narrow">Margins: Narrow (6mm)</option>
+        <option value="wide">Margins: Wide (20mm)</option>
+      </select>
+      <select class="ribbon-select" id="stFitMode" onchange="renderStudioPages()">
+        <option value="actual">Actual Size (100%)</option>
+        <option value="fit_cols">Fit All Columns on 1 Page</option>
+        <option value="fit_page">Fit Sheet on 1 Page</option>
+        <option value="custom">Custom Scale %</option>
+      </select>
+      <input type="number" class="ribbon-input" id="stCustomScale" value="100" min="40" max="150" step="5" style="width:55px; display:none;" onchange="renderStudioPages()" title="Scale %">
+      <label style="font-size:0.74rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
+        <input type="checkbox" id="stRepeatHeader" checked onchange="renderStudioPages()"> Repeat Header
+      </label>
+    </div>
+  </div>
+
+  <div class="print-studio-workspace" id="printStudioWorkspace"></div>
 </div>
 
 <!-- Modal: Manage Editable Issued-To Dropdown List -->
@@ -1130,6 +1542,7 @@ const DEFAULT_CATEGORY_DEFS = [
   { name: "Vegetables Items", type: "consumable" },
   { name: "Fruits Items", type: "consumable" },
   { name: "Grocery", type: "consumable" },
+  { name: "Spices", type: "consumable" },
   { name: "Pulse", type: "consumable" },
   { name: "Dairy", type: "consumable" },
   { name: "Bakery", type: "consumable" },
@@ -1238,6 +1651,55 @@ const RAW_SEED_ITEMS = [
   ["Pulse", "Dhuli Moong", "gm"],
   ["Pulse", "Sabut Moong", "gm"],
   ["Pulse", "Moong Chilka", "gm"],
+  ["Pulse", "Chana Dal", "gm"],
+  ["Pulse", "Urad Dal Dhuli", "gm"],
+  ["Pulse", "Urad Dal Chilka", "gm"],
+  ["Pulse", "Sabut Urad (Kali Dal)", "gm"],
+  ["Pulse", "Sabut Masoor (Kali Masoor)", "gm"],
+  ["Pulse", "Kabuli Chana", "gm"],
+  ["Pulse", "Kala Chana", "gm"],
+  ["Pulse", "Rajma Red", "gm"],
+  ["Pulse", "Rajma Chitra", "gm"],
+  ["Pulse", "Lobia (Black Eyed Peas)", "gm"],
+  ["Pulse", "Dry White Matar", "gm"],
+  ["Pulse", "Dry Green Matar", "gm"],
+  ["Pulse", "Soyabean Badi", "gm"],
+  ["Pulse", "Soyabean Granules", "gm"],
+  ["Pulse", "Moth Dal", "gm"],
+  ["Pulse", "Kulthi Dal", "gm"],
+  ["Pulse", "Panchmel Dal", "gm"],
+
+  // Spices
+  ["Spices", "Sambhar Masala", "gm"],
+  ["Spices", "Rajma Masala", "gm"],
+  ["Spices", "Biryani Masala", "gm"],
+  ["Spices", "Tandoori Masala", "gm"],
+  ["Spices", "Chhole Masala", "gm"],
+  ["Spices", "Maggi Masala-ae-Magic", "pcs"],
+  ["Spices", "Kasuri Methi", "gm"],
+  ["Spices", "Javitri (Mace)", "gm"],
+  ["Spices", "Jaiphal (Nutmeg)", "gm"],
+  ["Spices", "Peeli Sarson (Yellow Mustard)", "gm"],
+  ["Spices", "Kalonji (Nigella Seeds)", "gm"],
+  ["Spices", "White Til (Sesame)", "gm"],
+  ["Spices", "Black Til (Sesame)", "gm"],
+  ["Spices", "White Pepper Powder", "gm"],
+  ["Spices", "Oregano", "gm"],
+  ["Spices", "Chilli Flakes", "gm"],
+  ["Spices", "Mixed Herbs", "gm"],
+  ["Spices", "Thyme", "gm"],
+  ["Spices", "Rosemary", "gm"],
+  ["Spices", "Dried Basil", "gm"],
+  ["Spices", "Paprika", "gm"],
+  ["Spices", "Saffron (Kesar)", "gm"],
+  ["Spices", "Tamarind (Imli)", "gm"],
+  ["Spices", "Kokum", "gm"],
+  ["Spices", "Black Salt (Kala Namak)", "gm"],
+  ["Spices", "Rock Salt (Sendha Namak)", "gm"],
+  ["Spices", "Baking Powder", "gm"],
+  ["Spices", "Baking Soda", "gm"],
+  ["Spices", "Citric Acid (Nimbu Sat)", "gm"],
+  ["Spices", "Ajinomoto", "gm"],
 
   // Bakery
   ["Bakery", "Bread", "pcs"],
@@ -1348,6 +1810,52 @@ const RAW_SEED_ITEMS = [
   ["Grocery", "Kingfisher Ultra Beer Can", "pcs"],
   ["Grocery", "Hoegaarden Btl", "pcs"],
   ["Grocery", "Medusa Lite Beer", "pcs"],
+  ["Grocery", "Atta (Wheat Flour)", "gm"],
+  ["Grocery", "Maida (Refined Flour)", "gm"],
+  ["Grocery", "Besan (Gram Flour)", "gm"],
+  ["Grocery", "Suji / Rava (Semolina)", "gm"],
+  ["Grocery", "Basmati Rice", "gm"],
+  ["Grocery", "Normal / Steam Rice", "gm"],
+  ["Grocery", "Poha (Flattened Rice)", "gm"],
+  ["Grocery", "Dalia (Broken Wheat)", "gm"],
+  ["Grocery", "Sabudana (Sago)", "gm"],
+  ["Grocery", "Vermicelli (Sevai)", "gm"],
+  ["Grocery", "Pasta (Penne)", "gm"],
+  ["Grocery", "Macaroni", "gm"],
+  ["Grocery", "Hakka Noodles", "gm"],
+  ["Grocery", "Maggi Noodles", "pcs"],
+  ["Grocery", "Oats", "gm"],
+  ["Grocery", "Sugar (Chini)", "gm"],
+  ["Grocery", "Jaggery (Gud)", "gm"],
+  ["Grocery", "Honey", "gm"],
+  ["Grocery", "Iodized Salt", "gm"],
+  ["Grocery", "Tomato Ketchup", "gm"],
+  ["Grocery", "Dark Soy Sauce", "ml"],
+  ["Grocery", "Red Chilli Sauce", "ml"],
+  ["Grocery", "Green Chilli Sauce", "ml"],
+  ["Grocery", "White Vinegar (Sirka)", "ml"],
+  ["Grocery", "Peanut Butter", "gm"],
+  ["Grocery", "Mixed Fruit Jam", "gm"],
+  ["Grocery", "Chocolate Syrup", "ml"],
+  ["Grocery", "Custard Powder", "gm"],
+  ["Grocery", "Cornflour", "gm"],
+  ["Grocery", "Cocoa Powder", "gm"],
+  ["Grocery", "Olive Oil", "ml"],
+  ["Grocery", "Papad", "pcs"],
+  ["Grocery", "Mango Pickle (Achar)", "gm"],
+  ["Grocery", "Mixed Pickle", "gm"],
+  ["Grocery", "Almonds (Badam)", "gm"],
+  ["Grocery", "Cashew (Kaju)", "gm"],
+  ["Grocery", "Raisins (Kishmish)", "gm"],
+  ["Grocery", "Walnut (Akhrot)", "gm"],
+  ["Grocery", "Pistachio (Pista)", "gm"],
+  ["Grocery", "Makhana (Fox Nuts)", "gm"],
+  ["Grocery", "Green Tea", "pcs"],
+  ["Grocery", "Black Tea (Chai Patti)", "gm"],
+  ["Grocery", "Instant Coffee Jar", "gm"],
+  ["Grocery", "Milk Powder", "gm"],
+  ["Grocery", "Biscuits Assorted", "pcs"],
+  ["Grocery", "Namkeen / Bhujia", "gm"],
 
   // Housekeeping
   ["Housekeeping", "Dish Wash Liquid", "ml"],
@@ -1515,6 +2023,8 @@ function initApp() {
       minAlert: getDefaultAlertLimit(row[1], row[2])
     }));
     saveStorage();
+  } else {
+    mergeMissingSeedItems();
   }
 
   document.getElementById("txDate").value = new Date().toISOString().split("T")[0];
@@ -1737,6 +2247,32 @@ function populateRecipientDropdowns() {
     filterSel.innerHTML += `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`;
   });
   if (curFilter) filterSel.value = curFilter;
+  renderQuickRecipientChips();
+}
+
+function renderQuickRecipientChips() {
+  const names = getAllKnownRecipients();
+  const mainWrap = document.getElementById("quickRecipientChips");
+  if (mainWrap) {
+    mainWrap.innerHTML = names.slice(0, 15).map(n =>
+      `<button type="button" class="quick-chip" onclick="selectRecipientName('${escapeHtml(n)}')">${escapeHtml(n)}</button>`
+    ).join("");
+  }
+  const bulkWrap = document.getElementById("bulkQuickRecipientChips");
+  if (bulkWrap) {
+    bulkWrap.innerHTML = names.slice(0, 15).map(n =>
+      `<button type="button" class="quick-chip" onclick="document.getElementById('bulkIssuedToInput').value='${escapeHtml(n)}'">${escapeHtml(n)}</button>`
+    ).join("");
+  }
+}
+
+function rememberRecipient(name) {
+  const clean = (name || "").trim();
+  if (!clean) return;
+  if (!appData.recipients) appData.recipients = [];
+  if (!appData.recipients.some(r => r.toLowerCase() === clean.toLowerCase())) {
+    appData.recipients.push(clean);
+  }
 }
 
 function syncIssuedToFromDropdown() {
@@ -1820,6 +2356,7 @@ function addQuickRecipient(e) {
   }
   appData.recipients.push(val);
   inp.value = "";
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -1830,6 +2367,7 @@ function editQuickRecipient(idx) {
   const updated = prompt("Naam edit karein:", oldName);
   if (!updated || !updated.trim()) return;
   appData.recipients[idx] = updated.trim();
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -1838,6 +2376,7 @@ function editQuickRecipient(idx) {
 function deleteQuickRecipient(idx) {
   if (!confirm(`"${appData.recipients[idx]}" ko dropdown list se hatayein?`)) return;
   appData.recipients.splice(idx, 1);
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -1898,6 +2437,23 @@ function computeItemMetrics(itemId) {
   const hasActivity = txs.length > 0;
   const isLow = hasActivity && runningQty <= Number(item.minAlert);
 
+  const recCounts = {};
+  const notesArr = [];
+  txs.forEach(t => {
+    if ((t.type === "ISSUE" || t.type === "BREAKAGE") && t.issuedTo && t.issuedTo.trim()) {
+      const r = t.issuedTo.trim();
+      recCounts[r] = (recCounts[r] || 0) + 1;
+    }
+    if (t.note && t.note.trim()) {
+      notesArr.push(t.note.trim());
+    }
+  });
+  const issuedToSummary = Object.keys(recCounts)
+    .map(r => recCounts[r] > 1 ? `${r} (${recCounts[r]})` : r)
+    .join(", ");
+  const uniqueNotes = Array.from(new Set(notesArr));
+  const latestNote = uniqueNotes.slice(-2).join(" | ");
+
   return {
     item,
     openingQty,
@@ -1912,7 +2468,9 @@ function computeItemMetrics(itemId) {
     closingVal: runningVal,
     avgUnitRate,
     hasActivity,
-    isLow
+    isLow,
+    issuedToSummary,
+    latestNote
   };
 }
 
@@ -2015,11 +2573,13 @@ function selectCategoryButton(catName) {
 function switchSubTab(sub) {
   currentSubTab = sub;
   document.getElementById("subStockBtn").classList.toggle("active", sub === "stock");
+  document.getElementById("subAvailableBtn").classList.toggle("active", sub === "available");
   document.getElementById("subHistoryBtn").classList.toggle("active", sub === "history");
   document.getElementById("subCatSummaryBtn").classList.toggle("active", sub === "catsummary");
   document.getElementById("subIssuedReportBtn").classList.toggle("active", sub === "issuedreport");
 
   document.getElementById("stockView").style.display = sub === "stock" ? "block" : "none";
+  document.getElementById("availableStockView").style.display = sub === "available" ? "block" : "none";
   document.getElementById("historyView").style.display = sub === "history" ? "block" : "none";
   document.getElementById("catSummaryView").style.display = sub === "catsummary" ? "block" : "none";
   document.getElementById("issuedReportView").style.display = sub === "issuedreport" ? "block" : "none";
@@ -2255,6 +2815,7 @@ function saveQuickCellEdit(e) {
     });
   }
 
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   closeModal("quickCellEditModal");
@@ -2276,9 +2837,8 @@ function openBulkIssueModal() {
   appData.categoryDefs.forEach(c => {
     catSel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
   });
-  if (selectedCategory !== "ALL") {
-    catSel.value = selectedCategory;
-  }
+  catSel.value = "ALL";
+  setBulkIssueMode("ITEM_WISE");
 
   renderBulkIssueList();
   document.getElementById("bulkIssueModal").style.display = "flex";
@@ -2294,7 +2854,7 @@ function renderBulkIssueList() {
     .map(i => computeItemMetrics(i.id))
     .filter(m => {
       if (onlyInStock && m.closingQty <= 0 && !(m.item.id in bulkCheckedMap)) return false;
-      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q)) return false;
+      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q) && !(m.issuedToSummary || "").toLowerCase().includes(q) && !(m.latestNote || "").toLowerCase().includes(q)) return false;
       return true;
     })
     .sort((a, b) => (b.closingQty > 0 ? 1 : 0) - (a.closingQty > 0 ? 1 : 0) || a.item.name.localeCompare(b.item.name));
@@ -2433,6 +2993,7 @@ function submitBulkIssue() {
     savedCount++;
   });
 
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   closeModal("bulkIssueModal");
@@ -2639,6 +3200,7 @@ function saveTransaction(e) {
     });
   }
 
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderCategoryButtons();
@@ -2673,6 +3235,7 @@ function deleteTransaction(txId) {
   if (!confirm("Kya aap is entry ko delete karna chahte hain? Stock apne aap recalculate ho jayega.")) return;
   appData.transactions = appData.transactions.filter(t => t.id !== txId);
   selectedHistoryIds.delete(txId);
+  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderCategoryButtons();
@@ -3127,6 +3690,7 @@ function refreshAllViews() {
   renderHistoryTable();
   renderCategorySummaryTable();
   renderIssuedReportTable();
+  renderAvailableStockView();
 }
 
 function toggleStockRowSelection(itemId, checked) {
@@ -3158,16 +3722,9 @@ function renderStockTable() {
       <tr class="${m.isLow ? 'low-stock' : ''} ${isSel ? 'row-selected' : ''}">
         <td><input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleStockRowSelection('${m.item.id}', this.checked)"></td>
         <td>
-          <span class="long-press-item"
-            title="Long press to change category"
-            oncontextmenu="event.preventDefault(); openChangeCategoryModal('${m.item.id}'); return false;"
-            onmousedown="startItemLongPress('${m.item.id}')"
-            onmouseup="cancelItemLongPress()"
-            onmouseleave="cancelItemLongPress()"
-            ontouchstart="startItemLongPress('${m.item.id}')"
-            ontouchend="cancelItemLongPress()"
-            ontouchmove="cancelItemLongPress()"
-            ontouchcancel="cancelItemLongPress()">
+          <span class="editable-cell"
+            title="Click to move category"
+            onclick="openChangeCategoryModal('${m.item.id}')">
             <strong>${m.item.name}</strong>
           </span>
         </td>
@@ -3175,6 +3732,8 @@ function renderStockTable() {
         <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'OPENING')" title="Click to Edit Opening Qty, Amount & Unit">${m.openingQty} ${m.item.unit}</span></td>
         <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'PURCHASE')" title="Click to Add / Edit Purchase Qty, Amount (₹) & Unit">${m.purchaseQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.purchaseVal.toFixed(0)})</span></span></td>
         <td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'ISSUE')" title="Click to Add / Edit Issued Qty, Amount (₹) & Unit">${m.issuedQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.issuedVal.toFixed(0)})</span></span></td>
+        <td>${m.issuedToSummary ? `<span class="issued-badge">${escapeHtml(m.issuedToSummary)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>
+        <td>${m.latestNote ? `<span class="note-pill">${escapeHtml(m.latestNote)}</span>` : `<span style="color:#94a3b8;">-</span>`}</td>
         ${showBreakage ? `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'BREAKAGE')" title="Click to Add / Edit Breakage Qty & Unit">${m.breakageQty} ${m.item.unit}</span></td>` : ""}
         <td><span class="editable-cell" onclick="editMasterItem('${m.item.id}')" title="Click to Edit Item Stock, Rs & Unit"><strong>${formatQty(m.closingQty, m.item.unit)}</strong></span></td>
         <td>₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}</td>
@@ -3306,7 +3865,7 @@ function renderIssuedReportTable() {
           <td><strong>${escapeHtml(person)}</strong></td>
           <td>${info.count} entries</td>
           <td><strong>₹${info.totalAmt.toFixed(2)}</strong></td>
-          <td>${info.lastDate}</td>
+          <td>${formatDateDDMMYYYY(info.lastDate)}</td>
           <td style="white-space:normal; max-width:320px;">${info.recentItems.join(", ")}</td>
         </tr>
       `;
@@ -3743,6 +4302,950 @@ function importJsonBackup(event) {
     event.target.value = "";
   };
   reader.readAsText(file);
+}
+
+// ==================== DATE FORMATTER (DD-MM-YYYY) & SEED MERGE ====================
+function formatDateDDMMYYYY(isoDate) {
+  if (!isoDate || typeof isoDate !== "string") return "-";
+  const parts = isoDate.split("-");
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return isoDate;
+}
+
+function mergeMissingSeedItems() {
+  let changed = false;
+  DEFAULT_CATEGORY_DEFS.forEach(def => {
+    if (!appData.categoryDefs.some(c => c.name.toLowerCase() === def.name.toLowerCase())) {
+      const groceryIdx = appData.categoryDefs.findIndex(c => c.name === "Grocery");
+      if (def.name === "Spices" && groceryIdx !== -1) {
+        appData.categoryDefs.splice(groceryIdx + 1, 0, { ...def });
+      } else {
+        appData.categoryDefs.push({ ...def });
+      }
+      changed = true;
+    }
+  });
+
+  const existingNames = new Set(appData.items.map(i => i.name.trim().toLowerCase()));
+  let seedIdx = appData.items.length + 1;
+  RAW_SEED_ITEMS.forEach(row => {
+    const [cat, name, unit] = row;
+    if (!existingNames.has(name.trim().toLowerCase())) {
+      appData.items.push({
+        id: "itm_seed_" + (seedIdx++) + "_" + Math.floor(Math.random() * 1000),
+        category: cat,
+        name: name,
+        unit: unit,
+        minAlert: getDefaultAlertLimit(name, unit)
+      });
+      existingNames.add(name.trim().toLowerCase());
+      changed = true;
+    }
+  });
+  if (changed) saveStorage();
+}
+
+// ==================== AVAILABLE STOCK VIEW (1-CLICK ALL / CATEGORY-WISE) ====================
+let availableStockMode = "ALL";
+
+function openAvailableStockView() {
+  switchSubTab("available");
+  document.getElementById("availableStockView").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function setAvailableMode(mode) {
+  availableStockMode = mode;
+  document.getElementById("availModeAllBtn").className = mode === "ALL" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  document.getElementById("availModeCatBtn").className = mode === "CATEGORY" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  renderAvailableStockView();
+}
+
+function getAvailableStockMetrics() {
+  const q = (document.getElementById("availFilterSearch")?.value || "").trim().toLowerCase();
+  const catSel = document.getElementById("availCatFilter")?.value || "ALL";
+  return appData.items
+    .map(i => computeItemMetrics(i.id))
+    .filter(m => {
+      if (!m || m.closingQty <= 0) return false;
+      if (selectedCategory !== "ALL" && m.item.category !== selectedCategory) return false;
+      if (catSel !== "ALL" && m.item.category !== catSel) return false;
+      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q)
+          && !(m.issuedToSummary || "").toLowerCase().includes(q) && !(m.latestNote || "").toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.item.category.localeCompare(b.item.category) || a.item.name.localeCompare(b.item.name));
+}
+
+function renderAvailableStockView() {
+  const catFilterEl = document.getElementById("availCatFilter");
+  if (catFilterEl) {
+    const prev = catFilterEl.value;
+    catFilterEl.innerHTML = `<option value="ALL">All Categories</option>` +
+      appData.categoryDefs.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join("");
+    if (prev && Array.from(catFilterEl.options).some(o => o.value === prev)) catFilterEl.value = prev;
+  }
+
+  const rows = getAvailableStockMetrics();
+  const totalVal = rows.reduce((s, m) => s + m.closingVal, 0);
+  const summaryBar = document.getElementById("availableStockSummaryBar");
+  if (summaryBar) {
+    summaryBar.innerHTML = `
+      <span>Available Items: <strong>${rows.length}</strong></span>
+      <span>Total Available Stock Value: <strong>₹${totalVal.toFixed(2)}</strong></span>
+    `;
+  }
+
+  const container = document.getElementById("availableStockContainer");
+  if (!container) return;
+
+  if (rows.length === 0) {
+    container.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:8px;">Abhi koi available stock (> 0) nahi mila.</div>`;
+    return;
+  }
+
+  if (availableStockMode === "ALL") {
+    container.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Item Name</th>
+              <th>Category</th>
+              <th>Available Stock</th>
+              <th>Avg Rate</th>
+              <th>Balance Value (₹)</th>
+              <th>Kisko Issue Kiya</th>
+              <th>Note / Remark</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((m, idx) => `
+              <tr class="${m.isLow ? 'low-stock' : ''}">
+                <td>${idx + 1}</td>
+                <td><strong>${escapeHtml(m.item.name)}</strong></td>
+                <td>${escapeHtml(m.item.category)}</td>
+                <td><strong>${formatQty(m.closingQty, m.item.unit)}</strong></td>
+                <td>₹${m.avgUnitRate.toFixed(2)}/${escapeHtml(m.item.unit)}</td>
+                <td><strong>₹${m.closingVal.toFixed(2)}</strong></td>
+                <td>${m.issuedToSummary ? `<span class="issued-badge">${escapeHtml(m.issuedToSummary)}</span>` : "-"}</td>
+                <td>${m.latestNote ? `<span class="note-pill">${escapeHtml(m.latestNote)}</span>` : "-"}</td>
+                <td>${m.isLow ? '<span class="status-pill pill-low">LOW</span>' : '<span class="status-pill pill-ok">OK</span>'}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    const groups = {};
+    rows.forEach(m => {
+      if (!groups[m.item.category]) groups[m.item.category] = [];
+      groups[m.item.category].push(m);
+    });
+    container.innerHTML = Object.keys(groups).map(cat => {
+      const list = groups[cat];
+      const catVal = list.reduce((s, m) => s + m.closingVal, 0);
+      return `
+        <div class="avail-cat-card">
+          <div class="avail-cat-header">
+            <span>${escapeHtml(cat)} (${list.length} items)</span>
+            <span>Value: ₹${catVal.toFixed(2)}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Item Name</th>
+                  <th>Available Stock</th>
+                  <th>Avg Rate</th>
+                  <th>Balance Value (₹)</th>
+                  <th>Kisko Issue Kiya</th>
+                  <th>Note / Remark</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.map((m, idx) => `
+                  <tr class="${m.isLow ? 'low-stock' : ''}">
+                    <td>${idx + 1}</td>
+                    <td><strong>${escapeHtml(m.item.name)}</strong></td>
+                    <td><strong>${formatQty(m.closingQty, m.item.unit)}</strong></td>
+                    <td>₹${m.avgUnitRate.toFixed(2)}/${escapeHtml(m.item.unit)}</td>
+                    <td><strong>₹${m.closingVal.toFixed(2)}</strong></td>
+                    <td>${m.issuedToSummary ? `<span class="issued-badge">${escapeHtml(m.issuedToSummary)}</span>` : "-"}</td>
+                    <td>${m.latestNote ? `<span class="note-pill">${escapeHtml(m.latestNote)}</span>` : "-"}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+// ==================== BULK ISSUE MODE TOGGLE ====================
+function setBulkIssueMode(mode) {
+  const catSel = document.getElementById("bulkCatFilter");
+  document.getElementById("bulkIssModeItemBtn").className = mode === "ITEM_WISE" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  document.getElementById("bulkIssModeCatBtn").className = mode === "CAT_WISE" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  if (mode === "ITEM_WISE") {
+    catSel.value = "ALL";
+  } else if (selectedCategory !== "ALL") {
+    catSel.value = selectedCategory;
+  }
+  renderBulkIssueList();
+}
+
+// ==================== BULK PURCHASE (ITEM-WISE + CATEGORY-WISE, AUTO-CATEGORY SAVE) ====================
+let bulkPurchaseMap = {}; // { itemId: { qty, unit, amount } }
+
+function openBulkPurchaseModal() {
+  bulkPurchaseMap = {};
+  document.getElementById("bulkPurDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("bulkPurNote").value = "";
+  document.getElementById("bulkPurSearchInput").value = "";
+
+  const catSel = document.getElementById("bulkPurCatFilter");
+  catSel.innerHTML = `<option value="ALL">All Categories (Auto-Detect Category)</option>`;
+  appData.categoryDefs.forEach(c => {
+    catSel.innerHTML += `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`;
+  });
+  setBulkPurchaseMode("ITEM_WISE");
+  document.getElementById("bulkPurchaseModal").style.display = "flex";
+}
+
+function setBulkPurchaseMode(mode) {
+  const catSel = document.getElementById("bulkPurCatFilter");
+  document.getElementById("bulkPurModeItemBtn").className = mode === "ITEM_WISE" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  document.getElementById("bulkPurModeCatBtn").className = mode === "CAT_WISE" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  if (mode === "ITEM_WISE") {
+    catSel.value = "ALL";
+  } else if (selectedCategory !== "ALL") {
+    catSel.value = selectedCategory;
+  }
+  renderBulkPurchaseList();
+}
+
+function renderBulkPurchaseList() {
+  const catFilter = document.getElementById("bulkPurCatFilter").value;
+  const q = document.getElementById("bulkPurSearchInput").value.trim().toLowerCase();
+
+  const items = appData.items
+    .filter(i => catFilter === "ALL" || i.category === catFilter)
+    .filter(i => !q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const aSel = a.id in bulkPurchaseMap ? 1 : 0;
+      const bSel = b.id in bulkPurchaseMap ? 1 : 0;
+      return (bSel - aSel) || a.name.localeCompare(b.name);
+    });
+
+  const container = document.getElementById("bulkPurchaseListContainer");
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Koi item nahi mila.</div>`;
+    updateBulkPurchaseSummary();
+    return;
+  }
+
+  container.innerHTML = items.slice(0, 120).map(item => {
+    const m = computeItemMetrics(item.id);
+    const isChecked = item.id in bulkPurchaseMap;
+    const entry = isChecked ? bulkPurchaseMap[item.id] : { qty: "", unit: item.unit, amount: "" };
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${u}" ${u === entry.unit ? "selected" : ""}>${u}</option>`).join("");
+
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkPurchaseItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <div style="font-size:0.72rem; color:#64748b;">Current Stock: ${formatQty(m ? m.closingQty : 0, item.unit)}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" step="any" min="0.01" placeholder="Qty"
+            value="${entry.qty}" oninput="updateBulkPurchaseField('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;"
+            onchange="updateBulkPurchaseField('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">
+            ${unitOpts}
+          </select>
+          <input type="number" class="bulk-qty-input" step="any" min="0" placeholder="Total ₹"
+            value="${entry.amount}" oninput="updateBulkPurchaseField('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  updateBulkPurchaseSummary();
+}
+
+function toggleBulkPurchaseItem(itemId, checked, baseUnit) {
+  if (checked) {
+    if (!bulkPurchaseMap[itemId]) bulkPurchaseMap[itemId] = { qty: 1, unit: baseUnit, amount: 0 };
+  } else {
+    delete bulkPurchaseMap[itemId];
+  }
+  updateBulkPurchaseSummary();
+}
+
+function updateBulkPurchaseField(itemId, field, val, baseUnit) {
+  if (!bulkPurchaseMap[itemId]) {
+    bulkPurchaseMap[itemId] = { qty: "", unit: baseUnit, amount: "" };
+  }
+  bulkPurchaseMap[itemId][field] = field === "unit" ? val : (val === "" ? "" : parseFloat(val));
+  if (field !== "unit" && !bulkPurchaseMap[itemId].qty && !bulkPurchaseMap[itemId].amount) {
+    delete bulkPurchaseMap[itemId];
+  }
+  updateBulkPurchaseSummary();
+}
+
+function clearBulkPurchaseSelection() {
+  bulkPurchaseMap = {};
+  renderBulkPurchaseList();
+}
+
+function updateBulkPurchaseSummary() {
+  const ids = Object.keys(bulkPurchaseMap);
+  let totalAmt = 0;
+  ids.forEach(id => { totalAmt += Number(bulkPurchaseMap[id].amount) || 0; });
+  document.getElementById("bulkPurSelectedCount").textContent = ids.length;
+  document.getElementById("bulkPurTotalAmt").textContent = "₹" + totalAmt.toFixed(2);
+}
+
+function submitBulkPurchase() {
+  const date = document.getElementById("bulkPurDate").value;
+  const note = document.getElementById("bulkPurNote").value.trim();
+  const ids = Object.keys(bulkPurchaseMap);
+  if (ids.length === 0) {
+    alert("Kam se kam 1 item select karke Qty daalein.");
+    return;
+  }
+  let savedCount = 0;
+  const now = Date.now();
+  ids.forEach((itemId, idx) => {
+    const entry = bulkPurchaseMap[itemId];
+    const rawQty = parseFloat(entry.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const item = appData.items.find(i => i.id === itemId);
+    if (!item) return;
+    const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
+    const amount = parseFloat(entry.amount) || 0;
+    appData.transactions.push({
+      id: "tx_" + (now + idx),
+      createdAt: now + idx,
+      date,
+      type: "PURCHASE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: "",
+      note
+    });
+    savedCount++;
+  });
+  if (savedCount === 0) {
+    alert("Kripya valid Quantity (> 0) enter karein.");
+    return;
+  }
+  saveStorage();
+  closeModal("bulkPurchaseModal");
+  renderCategoryButtons();
+  refreshAllViews();
+  alert(`${savedCount} purchase items apni-apni category me save ho gaye hain!`);
+}
+
+// ==================== FIXED MOBILE EXCEL EXPORT & SELECTOR MODAL ====================
+let excelSelectedItemIds = new Set();
+
+function downloadWorkbook(wb, filename) {
+  const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 2000);
+}
+
+function openExcelExportModal() {
+  const catContainer = document.getElementById("excelCatCheckboxes");
+  catContainer.innerHTML = appData.categoryDefs.map(c => {
+    const checked = selectedCategory === "ALL" || selectedCategory === c.name ? "checked" : "";
+    return `<label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="excel-cat-chk" value="${escapeHtml(c.name)}" ${checked}> ${escapeHtml(c.name)}</label>`;
+  }).join("");
+
+  if (selectedStockIds.size > 0) {
+    excelSelectedItemIds = new Set(selectedStockIds);
+  } else {
+    excelSelectedItemIds = new Set(appData.items.filter(i => selectedCategory === "ALL" || i.category === selectedCategory).map(i => i.id));
+  }
+
+  if (selectedCategory !== "ALL") {
+    document.querySelector('input[name="excelScope"][value="CATEGORY"]').checked = true;
+  } else {
+    document.querySelector('input[name="excelScope"][value="ALL"]').checked = true;
+  }
+  toggleExcelScopeUI();
+  renderExcelItemPicker();
+  document.getElementById("excelExportModal").style.display = "flex";
+}
+
+function toggleExcelScopeUI() {
+  const scope = document.querySelector('input[name="excelScope"]:checked').value;
+  document.getElementById("excelCatPickerBox").style.display = scope === "CATEGORY" ? "block" : "none";
+  document.getElementById("excelItemPickerBox").style.display = scope === "ITEMS" ? "block" : "none";
+}
+
+function toggleAllExcelCats(flag) {
+  document.querySelectorAll(".excel-cat-chk").forEach(ch => { ch.checked = flag; });
+}
+
+function toggleAllExcelItems(flag) {
+  const q = (document.getElementById("excelItemSearchInput").value || "").trim().toLowerCase();
+  appData.items.forEach(i => {
+    if (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)) {
+      if (flag) excelSelectedItemIds.add(i.id);
+      else excelSelectedItemIds.delete(i.id);
+    }
+  });
+  renderExcelItemPicker();
+}
+
+function renderExcelItemPicker() {
+  const q = (document.getElementById("excelItemSearchInput").value || "").trim().toLowerCase();
+  const list = appData.items.filter(i => !q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q));
+  document.getElementById("excelItemCheckboxes").innerHTML = list.map(i => `
+    <label style="display:flex; align-items:center; gap:6px; padding:3px 4px; border-bottom:1px solid #f1f5f9; cursor:pointer;">
+      <input type="checkbox" ${excelSelectedItemIds.has(i.id) ? "checked" : ""} onchange="if(this.checked){excelSelectedItemIds.add('${i.id}')}else{excelSelectedItemIds.delete('${i.id}')}">
+      <span><strong>${escapeHtml(i.name)}</strong> <span style="color:#64748b;">(${escapeHtml(i.category)})</span></span>
+    </label>
+  `).join("");
+}
+
+function runCustomExcelExport() {
+  if (typeof XLSX === "undefined") {
+    alert("Excel library load nahi hui hai, internet connection check karein.");
+    return;
+  }
+  const scope = document.querySelector('input[name="excelScope"]:checked').value;
+  let exportItems = [];
+  let exportCats = [];
+
+  if (scope === "ALL") {
+    exportItems = [...appData.items];
+    exportCats = appData.categoryDefs.map(c => c.name);
+  } else if (scope === "CATEGORY") {
+    exportCats = Array.from(document.querySelectorAll(".excel-cat-chk:checked")).map(c => c.value);
+    if (exportCats.length === 0) { alert("Kam se kam 1 category select karein."); return; }
+    exportItems = appData.items.filter(i => exportCats.includes(i.category));
+  } else {
+    exportItems = appData.items.filter(i => excelSelectedItemIds.has(i.id));
+    if (exportItems.length === 0) { alert("Kam se kam 1 item select karein."); return; }
+    exportCats = Array.from(new Set(exportItems.map(i => i.category)));
+  }
+
+  const wb = XLSX.utils.book_new();
+  const exportItemIds = new Set(exportItems.map(i => i.id));
+
+  if (document.getElementById("expSheetSummary").checked) {
+    const catRows = exportCats.map(catName => {
+      const fin = computeCategoryFinancials(catName);
+      return {
+        "Category": catName,
+        "Total Items": fin.count,
+        "Opening Value (Rs)": Number(fin.op.toFixed(2)),
+        "Purchase Total Amount (Rs)": Number(fin.pur.toFixed(2)),
+        "Issued Total Amount (Rs)": Number(fin.totalIssued.toFixed(2)),
+        "Balance Total Amount (Rs)": Number(fin.bal.toFixed(2))
+      };
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows), "Category Summary");
+  }
+
+  if (document.getElementById("expSheetStock").checked) {
+    const stockRows = exportItems.map(i => {
+      const m = computeItemMetrics(i.id);
+      return {
+        "Category": i.category,
+        "Item Name": i.name,
+        "Unit": i.unit,
+        "Opening Stock": m.openingQty,
+        "Purchased Qty": m.purchaseQty,
+        "Purchase Amount (Rs)": Number(m.purchaseVal.toFixed(2)),
+        "Issued Qty": m.issuedQty,
+        "Issued Amount (Rs)": Number(m.issuedVal.toFixed(2)),
+        "Kisko Issue Kiya": m.issuedToSummary || "-",
+        "Note / Remark": m.latestNote || "-",
+        "Breakage / Missing": m.breakageQty,
+        "Closing Stock": m.closingQty,
+        "Avg Rate/Unit (Rs)": Number(m.avgUnitRate.toFixed(3)),
+        "Balance Amount (Rs)": Number(m.closingVal.toFixed(2)),
+        "Alert Limit": i.minAlert,
+        "Status": m.isLow ? "LOW STOCK" : "OK"
+      };
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stockRows), "Stock Details");
+  }
+
+  if (document.getElementById("expSheetLedger").checked) {
+    const txRows = appData.transactions
+      .filter(t => exportItemIds.has(t.itemId))
+      .map(t => {
+        const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+        return {
+          "Date": formatDateDDMMYYYY(t.date),
+          "Category": item.category,
+          "Entry Type": t.type,
+          "Item Name": item.name,
+          "Quantity": t.qty,
+          "Unit": item.unit,
+          "Total Amount (Rs)": Number(t.amount),
+          "Kisko Issue Kiya": t.issuedTo || "-",
+          "Note / Remark": t.note || ""
+        };
+      });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txRows.length ? txRows : [{"Info": "No entries"}]), "Entries Ledger");
+  }
+
+  if (document.getElementById("expSheetIssued").checked) {
+    const recMap = {};
+    appData.transactions.forEach(t => {
+      if ((t.type === "ISSUE" || t.type === "BREAKAGE") && exportItemIds.has(t.itemId)) {
+        const p = (t.issuedTo && t.issuedTo.trim()) ? t.issuedTo.trim() : "Unassigned";
+        if (!recMap[p]) recMap[p] = { count: 0, amt: 0, lastDate: t.date, notes: [] };
+        recMap[p].count++;
+        recMap[p].amt += Number(t.amount) || 0;
+        if (t.date > recMap[p].lastDate) recMap[p].lastDate = t.date;
+        if (t.note && t.note.trim()) recMap[p].notes.push(t.note.trim());
+      }
+    });
+    const issuedRows = Object.keys(recMap).map(p => ({
+      "Kisko Issue Kiya": p,
+      "Total Entries": recMap[p].count,
+      "Total Issued Amount (Rs)": Number(recMap[p].amt.toFixed(2)),
+      "Last Issued Date": formatDateDDMMYYYY(recMap[p].lastDate),
+      "Notes": Array.from(new Set(recMap[p].notes)).join(" | ")
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(issuedRows.length ? issuedRows : [{"Info": "No issue entries"}]), "Issued-To Report");
+  }
+
+  const today = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+  downloadWorkbook(wb, `Homestay_Inventory_${today}.xlsx`);
+  closeModal("excelExportModal");
+}
+
+// ==================== EXCEL-STYLE PRINT PREVIEW & EDITOR STUDIO ====================
+let studioState = {
+  title: "",
+  subtitle: "",
+  summaryText: "",
+  headers: [],
+  rows: [],
+  styles: {}, // key "r_c" -> { bold, italic, underline, color, bg, align }
+  fontFamily: "Arial, sans-serif",
+  fontSize: 10,
+  borders: true,
+  wrap: false,
+  selectedCell: null // { r, c } (-1 for header)
+};
+let studioUndoStack = [];
+let studioRedoStack = [];
+
+function pushStudioUndo() {
+  studioUndoStack.push(JSON.stringify({
+    headers: studioState.headers,
+    rows: studioState.rows,
+    styles: studioState.styles,
+    fontFamily: studioState.fontFamily,
+    fontSize: studioState.fontSize,
+    borders: studioState.borders,
+    wrap: studioState.wrap
+  }));
+  if (studioUndoStack.length > 40) studioUndoStack.shift();
+  studioRedoStack = [];
+}
+
+function studioUndo() {
+  if (studioUndoStack.length === 0) return;
+  studioRedoStack.push(JSON.stringify({
+    headers: studioState.headers,
+    rows: studioState.rows,
+    styles: studioState.styles,
+    fontFamily: studioState.fontFamily,
+    fontSize: studioState.fontSize,
+    borders: studioState.borders,
+    wrap: studioState.wrap
+  }));
+  const prev = JSON.parse(studioUndoStack.pop());
+  Object.assign(studioState, prev);
+  syncStudioRibbonUI();
+  renderStudioPages();
+}
+
+function studioRedo() {
+  if (studioRedoStack.length === 0) return;
+  studioUndoStack.push(JSON.stringify({
+    headers: studioState.headers,
+    rows: studioState.rows,
+    styles: studioState.styles,
+    fontFamily: studioState.fontFamily,
+    fontSize: studioState.fontSize,
+    borders: studioState.borders,
+    wrap: studioState.wrap
+  }));
+  const next = JSON.parse(studioRedoStack.pop());
+  Object.assign(studioState, next);
+  syncStudioRibbonUI();
+  renderStudioPages();
+}
+
+function syncStudioRibbonUI() {
+  document.getElementById("stFontFamily").value = studioState.fontFamily;
+  document.getElementById("stFontSize").value = String(studioState.fontSize);
+  document.getElementById("stBtnBorders").classList.toggle("active", studioState.borders);
+  document.getElementById("stBtnWrap").classList.toggle("active", studioState.wrap);
+}
+
+function openPrintPreviewStudio() {
+  const scopeTitle = selectedCategory === "ALL" ? "All Categories" : selectedCategory;
+  const fin = computeCategoryFinancials(selectedCategory);
+  const todayStr = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+
+  let headers = [];
+  let rows = [];
+  let subtitle = "";
+
+  if (currentSubTab === "stock") {
+    let list = getFilteredStockMetrics();
+    if (selectedStockIds.size > 0) {
+      list = list.filter(m => selectedStockIds.has(m.item.id));
+      subtitle = `Current Stock Report — Selected (${list.length} Items)`;
+    } else {
+      subtitle = `Current Stock Report (${list.length} Items)`;
+    }
+    headers = ["#", "Item Name", "Category", "Opening", "Purchased", "Issued", "Kisko Issue Kiya", "Note / Remark", "Closing Stock", "Avg Rate", "Balance (₹)", "Status"];
+    rows = list.map((m, i) => [
+      String(i + 1), m.item.name, m.item.category,
+      `${m.openingQty} ${m.item.unit}`,
+      `${m.purchaseQty} ${m.item.unit} (₹${m.purchaseVal.toFixed(0)})`,
+      `${m.issuedQty} ${m.item.unit} (₹${m.issuedVal.toFixed(0)})`,
+      m.issuedToSummary || "-",
+      m.latestNote || "-",
+      formatQty(m.closingQty, m.item.unit),
+      `₹${m.avgUnitRate.toFixed(2)}`,
+      `₹${m.closingVal.toFixed(2)}`,
+      m.isLow ? "LOW" : "OK"
+    ]);
+  } else if (currentSubTab === "available") {
+    const list = getAvailableStockMetrics();
+    subtitle = `Available Stock Report (${list.length} Items)`;
+    headers = ["#", "Item Name", "Category", "Available Stock", "Avg Rate", "Balance (₹)", "Kisko Issue Kiya", "Note / Remark"];
+    rows = list.map((m, i) => [
+      String(i + 1), m.item.name, m.item.category,
+      formatQty(m.closingQty, m.item.unit),
+      `₹${m.avgUnitRate.toFixed(2)}`,
+      `₹${m.closingVal.toFixed(2)}`,
+      m.issuedToSummary || "-",
+      m.latestNote || "-"
+    ]);
+  } else if (currentSubTab === "history") {
+    let txs = getFilteredTransactions();
+    if (selectedHistoryIds.size > 0) {
+      txs = txs.filter(t => selectedHistoryIds.has(t.id));
+      subtitle = `Entries Ledger — Selected (${txs.length} Entries)`;
+    } else {
+      subtitle = `Entries Ledger (${txs.length} Entries)`;
+    }
+    headers = ["#", "Date", "Type", "Item Name", "Category", "Qty", "Amount (₹)", "Kisko Issue Kiya", "Note / Remark"];
+    rows = txs.map((t, i) => {
+      const item = appData.items.find(it => it.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+      return [
+        String(i + 1), formatDateDDMMYYYY(t.date), t.type, item.name, item.category,
+        `${t.qty} ${item.unit}`, `₹${Number(t.amount).toFixed(2)}`, t.issuedTo || "-", t.note || "-"
+      ];
+    });
+  } else if (currentSubTab === "catsummary") {
+    subtitle = "Category-Wise Financial Summary";
+    headers = ["#", "Category", "Total Items", "Purchase Total (₹)", "Issued Total (₹)", "Balance Value (₹)"];
+    rows = appData.categoryDefs.map((cat, i) => {
+      const f = computeCategoryFinancials(cat.name);
+      return [String(i + 1), cat.name, String(f.count), `₹${f.pur.toFixed(2)}`, `₹${f.totalIssued.toFixed(2)}`, `₹${f.bal.toFixed(2)}`];
+    });
+  } else {
+    subtitle = "Issued-To Report (Kisko Saman Diya)";
+    headers = ["Kisko Issue Kiya", "Total Entries", "Total Issued (₹)", "Last Issued Date", "Recent Items"];
+    const tableRows = document.querySelectorAll("#issuedReportTableBody tr");
+    tableRows.forEach(tr => {
+      const cells = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+      if (cells.length === 5) rows.push(cells);
+    });
+  }
+
+  studioState = {
+    title: `Homestay Inventory — ${scopeTitle}`,
+    subtitle: `${subtitle} | Print Date: ${todayStr}`,
+    summaryText: `Purchase Total: ₹${fin.pur.toFixed(2)}  |  Issued Total: ₹${fin.totalIssued.toFixed(2)}  |  Balance Stock Value: ₹${fin.bal.toFixed(2)}`,
+    headers,
+    rows,
+    styles: {},
+    fontFamily: "Arial, sans-serif",
+    fontSize: 10,
+    borders: true,
+    wrap: false,
+    selectedCell: null
+  };
+  studioUndoStack = [];
+  studioRedoStack = [];
+  syncStudioRibbonUI();
+  document.getElementById("printPreviewStudio").style.display = "flex";
+  renderStudioPages();
+}
+
+function closePrintPreviewStudio() {
+  document.getElementById("printPreviewStudio").style.display = "none";
+}
+
+function getTargetCellsList() {
+  const target = document.getElementById("stApplyTarget").value;
+  const sel = studioState.selectedCell;
+  const keys = [];
+  const totalCols = studioState.headers.length;
+  const totalRows = studioState.rows.length;
+
+  if (target === "ALL" || !sel) {
+    for (let c = 0; c < totalCols; c++) keys.push(`-1_${c}`);
+    for (let r = 0; r < totalRows; r++) for (let c = 0; c < totalCols; c++) keys.push(`${r}_${c}`);
+  } else if (target === "CELL") {
+    keys.push(`${sel.r}_${sel.c}`);
+  } else if (target === "ROW") {
+    for (let c = 0; c < totalCols; c++) keys.push(`${sel.r}_${c}`);
+  } else if (target === "COL") {
+    keys.push(`-1_${sel.c}`);
+    for (let r = 0; r < totalRows; r++) keys.push(`${r}_${sel.c}`);
+  }
+  return keys;
+}
+
+function applyStudioStyle(prop, val) {
+  pushStudioUndo();
+  if (prop === "fontFamily") {
+    studioState.fontFamily = val;
+  } else if (prop === "fontSize") {
+    studioState.fontSize = parseInt(val, 10) || 10;
+  } else {
+    getTargetCellsList().forEach(k => {
+      if (!studioState.styles[k]) studioState.styles[k] = {};
+      studioState.styles[k][prop] = val;
+    });
+  }
+  renderStudioPages();
+}
+
+function toggleStudioCellProp(prop) {
+  pushStudioUndo();
+  const keys = getTargetCellsList();
+  const firstStyle = studioState.styles[keys[0]] || {};
+  const newVal = !firstStyle[prop];
+  keys.forEach(k => {
+    if (!studioState.styles[k]) studioState.styles[k] = {};
+    studioState.styles[k][prop] = newVal;
+  });
+  renderStudioPages();
+}
+
+function toggleStudioGlobalOpt(opt) {
+  pushStudioUndo();
+  studioState[opt] = !studioState[opt];
+  syncStudioRibbonUI();
+  renderStudioPages();
+}
+
+function selectStudioCell(r, c) {
+  studioState.selectedCell = { r, c };
+  renderStudioPages();
+}
+
+function editStudioCell(r, c) {
+  const curVal = r === -1 ? studioState.headers[c] : studioState.rows[r][c];
+  const updated = prompt("Cell value edit karein:", curVal);
+  if (updated === null) return;
+  pushStudioUndo();
+  if (r === -1) studioState.headers[c] = updated;
+  else studioState.rows[r][c] = updated;
+  renderStudioPages();
+}
+
+function getPageDimensionsPx(paper, orientation) {
+  // 96 DPI approximation for crisp preview: A4 = 210x297mm -> 794x1123px
+  const sizes = {
+    A4: [794, 1123],
+    Letter: [816, 1056],
+    Legal: [816, 1344]
+  };
+  let [w, h] = sizes[paper] || sizes.A4;
+  return orientation === "landscape" ? [h, w] : [w, h];
+}
+
+function getMarginPx(marginMode) {
+  if (marginMode === "narrow") return 22;  // ~6mm
+  if (marginMode === "wide") return 75;    // ~20mm
+  return 45;                               // ~12mm Normal
+}
+
+function buildStyledCellTag(tag, r, c, text) {
+  const st = studioState.styles[`${r}_${c}`] || {};
+  const isSel = studioState.selectedCell && studioState.selectedCell.r === r && studioState.selectedCell.c === c;
+  const borderCss = studioState.borders ? "border:1px solid #94a3b8;" : "border:1px solid transparent;";
+  const bg = st.bg || (r === -1 ? "#e2e8f0" : "#ffffff");
+  const color = st.color || "#0f172a";
+  const fw = st.bold ? "bold" : (r === -1 ? "bold" : "normal");
+  const fs = st.italic ? "italic" : "normal";
+  const td = st.underline ? "underline" : "none";
+  const align = st.align || "left";
+  const ws = studioState.wrap ? "normal" : "nowrap";
+
+  return `<${tag} class="${isSel ? 'cell-selected' : ''}"
+    onclick="selectStudioCell(${r}, ${c})"
+    ondblclick="editStudioCell(${r}, ${c})"
+    style="${borderCss} background:${bg}; color:${color}; font-weight:${fw}; font-style:${fs}; text-decoration:${td}; text-align:${align}; white-space:${ws};">${escapeHtml(text)}</${tag}>`;
+}
+
+function renderStudioPages() {
+  const orientation = document.getElementById("stOrientation").value;
+  const paper = document.getElementById("stPaperSize").value;
+  const marginMode = document.getElementById("stMargins").value;
+  const fitMode = document.getElementById("stFitMode").value;
+  const customScaleInput = document.getElementById("stCustomScale");
+  customScaleInput.style.display = fitMode === "custom" ? "inline-block" : "none";
+  const repeatHeader = document.getElementById("stRepeatHeader").checked;
+
+  const [pageW, pageH] = getPageDimensionsPx(paper, orientation);
+  const pad = getMarginPx(marginMode);
+  const usableW = pageW - pad * 2;
+  const usableH = pageH - pad * 2;
+
+  const headerBlockHeight = 72;
+  const footerHeight = 24;
+  const theadHeight = Math.max(24, studioState.fontSize * 2.4);
+  const rowHeight = Math.max(20, (studioState.fontSize * (studioState.wrap ? 2.8 : 2.1)));
+
+  let scale = 1;
+  if (fitMode === "custom") {
+    scale = Math.max(0.4, Math.min(1.5, (parseFloat(customScaleInput.value) || 100) / 100));
+  } else if (fitMode === "fit_cols") {
+    const estTableW = studioState.headers.length * (studioState.fontSize * 7.5);
+    if (estTableW > usableW) scale = Math.max(0.45, usableW / estTableW);
+  } else if (fitMode === "fit_page") {
+    const estTableW = studioState.headers.length * (studioState.fontSize * 7.5);
+    const estTotalH = headerBlockHeight + theadHeight + studioState.rows.length * rowHeight + footerHeight;
+    scale = Math.min(1, usableW / estTableW, usableH / estTotalH);
+    scale = Math.max(0.35, scale);
+  }
+
+  let pages = [];
+  if (fitMode === "fit_page" || studioState.rows.length === 0) {
+    pages.push({ start: 0, end: studioState.rows.length });
+  } else {
+    let idx = 0;
+    while (idx < studioState.rows.length) {
+      const availH = (idx === 0 ? usableH - headerBlockHeight - footerHeight : usableH - footerHeight) / scale;
+      const hdrCost = (idx === 0 || repeatHeader) ? theadHeight : 0;
+      const rowsFit = Math.max(1, Math.floor((availH - hdrCost) / rowHeight));
+      pages.push({ start: idx, end: Math.min(studioState.rows.length, idx + rowsFit) });
+      idx += rowsFit;
+    }
+  }
+
+  document.getElementById("studioPageCountBadge").textContent = `${pages.length} Page${pages.length > 1 ? "s" : ""} (${orientation === "portrait" ? "Portrait" : "Landscape"})`;
+
+  const workspace = document.getElementById("printStudioWorkspace");
+  const headHtml = `<thead><tr>${studioState.headers.map((h, c) => buildStyledCellTag("th", -1, c, h)).join("")}</tr></thead>`;
+
+  workspace.innerHTML = pages.map((pg, pIdx) => {
+    const sliceRows = studioState.rows.slice(pg.start, pg.end);
+    const bodyHtml = sliceRows.map((row, localIdx) => {
+      const r = pg.start + localIdx;
+      return `<tr>${row.map((val, c) => buildStyledCellTag("td", r, c, val)).join("")}</tr>`;
+    }).join("");
+
+    const topHeaderHtml = pIdx === 0 ? `
+      <div style="border-bottom:2px solid #1e3a8a; padding-bottom:5px; margin-bottom:6px;">
+        <div style="font-size:${studioState.fontSize + 5}pt; font-weight:bold; color:#1e3a8a;">${escapeHtml(studioState.title)}</div>
+        <div style="font-size:${Math.max(8, studioState.fontSize - 1)}pt; color:#475569;">${escapeHtml(studioState.subtitle)}</div>
+        <div style="font-size:${Math.max(8, studioState.fontSize - 1)}pt; margin-top:3px; font-weight:bold;">${escapeHtml(studioState.summaryText)}</div>
+      </div>
+    ` : "";
+
+    return `
+      <div class="preview-page-badge">Page ${pIdx + 1} of ${pages.length} (${paper} ${orientation})</div>
+      <div class="preview-page-sheet" style="width:${pageW}px; min-height:${pageH}px; padding:${pad}px; font-family:${studioState.fontFamily}; font-size:${studioState.fontSize}pt;">
+        <div style="transform:scale(${scale}); transform-origin:top left; width:${(100 / scale).toFixed(2)}%;">
+          ${topHeaderHtml}
+          <table class="preview-sheet-table" style="font-family:${studioState.fontFamily}; font-size:${studioState.fontSize}pt;">
+            ${(pIdx === 0 || repeatHeader) ? headHtml : ""}
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+        <div style="position:absolute; bottom:${Math.max(8, pad / 2)}px; right:${pad}px; font-size:8pt; color:#64748b;">Page ${pIdx + 1} of ${pages.length}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function executeStudioPrint() {
+  const orientation = document.getElementById("stOrientation").value;
+  const paper = document.getElementById("stPaperSize").value;
+  const marginMode = document.getElementById("stMargins").value;
+  const marginMm = marginMode === "narrow" ? "6mm" : (marginMode === "wide" ? "20mm" : "12mm");
+
+  const headHtml = `<thead><tr>${studioState.headers.map((h, c) => buildStyledCellTag("th", -1, c, h)).join("")}</tr></thead>`;
+  const bodyHtml = studioState.rows.map((row, r) =>
+    `<tr>${row.map((val, c) => buildStyledCellTag("td", r, c, val)).join("")}</tr>`
+  ).join("");
+
+  const printWin = window.open("", "_blank");
+  printWin.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>${escapeHtml(studioState.title)}</title>
+      <style>
+        @page { size: ${paper} ${orientation}; margin: ${marginMm}; }
+        body { font-family: ${studioState.fontFamily}; font-size: ${studioState.fontSize}pt; color: #0f172a; margin: 0; }
+        .hdr { border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 10px; }
+        .hdr h2 { margin: 0; color: #1e3a8a; font-size: ${studioState.fontSize + 5}pt; }
+        .meta { font-size: ${Math.max(8, studioState.fontSize - 1)}pt; color: #475569; margin-top: 2px; }
+        table { width: 100%; border-collapse: collapse; font-family: ${studioState.fontFamily}; font-size: ${studioState.fontSize}pt; }
+        th, td { padding: 4px 6px; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+      </style>
+    </head>
+    <body>
+      <div class="hdr">
+        <h2>${escapeHtml(studioState.title)}</h2>
+        <div class="meta">${escapeHtml(studioState.subtitle)}</div>
+        <div class="meta"><b>${escapeHtml(studioState.summaryText)}</b></div>
+      </div>
+      <table>${headHtml}<tbody>${bodyHtml}</tbody></table>
+      <script>window.onload = function() { window.print(); };<\/script>
+    </body>
+    </html>
+  `);
+  printWin.document.close();
 }
 
 initApp();
