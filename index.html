@@ -1222,6 +1222,221 @@
 </div>
 
 
+<div class="modal-backdrop" id="changeCatModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Change Item Category</h3>
+      <button class="close-btn" onclick="closeModal('changeCatModal')">&times;</button>
+    </div>
+    <p style="font-size:0.84rem; margin-top:0;">
+      Item: <strong id="moveItemNameLabel" style="color:var(--primary);"></strong><br>
+      <span style="font-size:0.76rem; color:var(--muted);">Current Category: <b id="moveItemOldCatLabel"></b> — Jis category me move karna hai us par click karein:</span>
+    </p>
+    <div class="cat-move-grid" id="moveCategoryGrid"></div>
+  </div>
+</div>
+<div class="full-entry-page" id="recipientsModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">Manage Issued-To Dropdown List</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <p style="font-size:0.78rem; color:var(--muted); margin-top:0;">
+      Jinhe baar-baar saman issue hota hai (jaise Kitchen, Housekeeping Staff, Rooms) unhe yahan add/edit/delete karein.
+    </p>
+    <form onsubmit="addQuickRecipient(event)" style="display:flex; gap:6px; margin-bottom:12px;">
+      <input type="text" id="newRecipientInput" placeholder="e.g. Chef Ramesh / Room 101" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:8px;" required>
+      <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+    </form>
+    <div id="recipientsManageList"></div>
+    <div class="btn-row"><button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button></div>
+</div>
+<div class="full-entry-page" id="itemModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 id="itemModalTitle" style="margin:0;">Add New Item</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <form onsubmit="saveMasterItem(event)">
+      <input type="hidden" id="editMasterItemId">
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Select Category Button *</label>
+        <select id="newItemCategory" onchange="onNewItemCatChange()" required></select>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Item Name *</label>
+        <input type="text" id="newItemName" placeholder="e.g. Arhar Dal or Chicken Breast" required>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>
+          <span>Measurement Unit *</span>
+          <span class="label-link" onclick="openManageUnitsModal()">+ Add / Edit Units</span>
+        </label>
+        <select id="newItemUnit" onchange="setDefaultAlertThreshold()" required></select>
+      </div>
+      <div class="form-grid" style="margin-bottom:10px;">
+        <div class="form-group">
+          <label id="editItemStockQtyLabel">Opening / Stock Qty (Optional)</label>
+          <input type="number" id="newItemStockQty" step="any" min="0" placeholder="e.g. 1000 or 5">
+        </div>
+        <div class="form-group">
+          <label id="editItemStockAmtLabel">Stock Value / Amount (₹)</label>
+          <input type="number" id="newItemStockAmt" step="any" min="0" placeholder="e.g. 250">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Low Stock Alert Limit</label>
+        <input type="number" id="newItemMinAlert" step="any" min="0" value="5" required>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Save Item</button>
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      </div>
+    </form>
+</div>
+<div class="full-entry-page" id="quickCellEditModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 id="qceTitle" style="margin:0;">Edit Stock / Entry Details</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <p id="qceSubtitle" style="font-size:0.82rem; color:#334155; margin-top:0; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid var(--border);"></p>
+    <form onsubmit="saveQuickCellEdit(event)">
+      <input type="hidden" id="qceItemId">
+      <input type="hidden" id="qceFieldType">
+      <input type="hidden" id="qceTxId">
+
+      <div class="form-group" style="margin-bottom:10px;" id="qceDateGroup">
+        <label>Date</label>
+        <input type="date" id="qceDate" required>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:10px;">
+        <div class="form-group">
+          <label id="qceQtyLabel">Quantity *</label>
+          <input type="number" id="qceQty" step="any" min="0" placeholder="Enter qty" oninput="updateQuickCellPreview()" required>
+        </div>
+        <div class="form-group">
+          <label>
+            <span>Unit *</span>
+            <span class="label-link" onclick="openManageUnitsModal()">+ Add More</span>
+          </label>
+          <select id="qceUnit" onchange="updateQuickCellPreview()"></select>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;" id="qceAmountGroup">
+        <label id="qceAmountLabel">Amount (₹) *</label>
+        <input type="number" id="qceAmount" step="any" min="0" placeholder="Enter total ₹" oninput="updateQuickCellPreview()">
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;" id="qceIssuedToGroup">
+        <label>Kisko Issue Kiya (Name / Room)</label>
+        <input type="text" id="qceIssuedTo" placeholder="e.g. Kitchen / Room 101">
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Vender / Bill No.</label>
+        <input type="text" id="qceNote" placeholder="Optional note">
+      </div>
+
+      <div class="calc-preview" id="qceCalcPreview" style="margin-bottom:12px;"></div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="button" class="btn btn-success" onclick="addAnotherSameDateFromQce()">+ Add New Entry (Same Date)</button>
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      </div>
+    </form>
+</div>
+<div class="full-entry-page" id="manageUnitsModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">Manage Measurement Units</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <p style="font-size:0.78rem; color:var(--muted); margin-top:0;">
+      Yahan naye units add ya edit karein. (Note: <b>kg</b> aur <b>gm</b>, tatha <b>ltr</b> aur <b>ml</b> apne aap 1000 ke hisab se convert hote hain.)
+    </p>
+    <form onsubmit="addCustomUnit(event)" style="display:flex; gap:6px; margin-bottom:12px;">
+      <input type="text" id="newCustomUnitInput" placeholder="e.g. box, tray, dozen, ltr" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:8px;" required>
+      <button type="submit" class="btn btn-primary btn-sm">+ Add Unit</button>
+    </form>
+    <div id="unitsManageList" style="max-height:360px; overflow-y:auto;"></div>
+    <div class="btn-row"><button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button></div>
+</div>
+<div class="full-entry-page" id="categoryModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 id="catModalTitle" style="margin:0;">Manage Categories (Add / Edit / Delete)</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <form onsubmit="saveCategoryForm(event)" style="background:#f8fafc; padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">
+      <input type="hidden" id="editCatIndex" value="">
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Category Type</label>
+        <select id="newCatType" required>
+          <option value="consumable">Daily Consumable (Kitchen / Housekeeping / Toiletry)</option>
+          <option value="asset">Fixed Asset (Breakage / Missing Tracking Enabled)</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label id="catNameInputLabel">New Category Name *</label>
+        <input type="text" id="newCatName" placeholder="e.g. Spices / Dry Fruits / Bedding" required>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button type="submit" class="btn btn-primary btn-sm" id="saveCatBtn">+ Add Category Button</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="cancelEditCatBtn" style="display:none;" onclick="resetCategoryForm()">Cancel Edit</button>
+      </div>
+    </form>
+    <div style="font-size:0.78rem; font-weight:700; color:var(--muted); margin-bottom:6px; text-transform:uppercase;">Existing Categories (Edit / Remove)</div>
+    <div id="categoriesManageList" style="max-height:360px; overflow-y:auto;"></div>
+    <div class="btn-row"><button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button></div>
+</div>
+<div class="full-entry-page" id="highlightColorsModal">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">Row Highlight Colors (Purchase / Issued)</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+      Purchase aur Issued items ko alag-alag colour se highlight karne ke liye apni pasand ka colour chunein:
+    </p>
+    <div class="form-grid" style="margin-bottom:14px;">
+      <div class="form-group">
+        <label>Purchase Highlight Colour</label>
+        <input type="color" id="colorPurchaseInput" value="#dcfce7" style="height:42px; padding:3px; cursor:pointer;">
+      </div>
+      <div class="form-group">
+        <label>Issued Highlight Colour</label>
+        <input type="color" id="colorIssuedInput" value="#e0f2fe" style="height:42px; padding:3px; cursor:pointer;">
+      </div>
+    </div>
+    <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; margin-bottom:12px; cursor:pointer;">
+      <input type="checkbox" id="colorEnableCheckbox" checked> Highlight Colors Enable Rakhein
+    </label>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" onclick="saveHighlightColors()">Save Colors</button>
+      <button type="button" class="btn btn-secondary" onclick="resetHighlightColors()">Reset Default</button>
+      <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+    </div>
+</div>
+
   <!-- Ledger & History Card -->
   <div class="card" id="ledgerCard">
     <div class="sub-tabs">
@@ -1429,19 +1644,7 @@
 </div>
 
 <!-- Modal: Long Press Change Category -->
-<div class="modal-backdrop" id="changeCatModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3>Change Item Category</h3>
-      <button class="close-btn" onclick="closeModal('changeCatModal')">&times;</button>
-    </div>
-    <p style="font-size:0.84rem; margin-top:0;">
-      Item: <strong id="moveItemNameLabel" style="color:var(--primary);"></strong><br>
-      <span style="font-size:0.76rem; color:var(--muted);">Current Category: <b id="moveItemOldCatLabel"></b> — Jis category me move karna hai us par click karein:</span>
-    </p>
-    <div class="cat-move-grid" id="moveCategoryGrid"></div>
-  </div>
-</div>
+
 
 <!-- Modal: Bulk Issue Multiple Items At Once (Item-Wise Global Search + Category-Wise) -->
 <!-- Modal: Custom Excel Export Selector -->
@@ -1654,206 +1857,23 @@
 </div>
 
 <!-- Modal: Manage Editable Issued-To Dropdown List -->
-<div class="modal-backdrop" id="recipientsModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3>Manage Issued-To Dropdown List</h3>
-      <button class="close-btn" onclick="closeModal('recipientsModal')">&times;</button>
-    </div>
-    <p style="font-size:0.78rem; color:var(--muted); margin-top:0;">
-      Jinhe baar-baar saman issue hota hai (jaise Kitchen, Housekeeping Staff, Rooms) unhe yahan add/edit/delete karein.
-    </p>
-    <form onsubmit="addQuickRecipient(event)" style="display:flex; gap:6px; margin-bottom:12px;">
-      <input type="text" id="newRecipientInput" placeholder="e.g. Chef Ramesh / Room 101" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:8px;" required>
-      <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
-    </form>
-    <div id="recipientsManageList"></div>
-  </div>
-</div>
+
 
 <!-- Modal: Add / Edit Master Item -->
-<div class="modal-backdrop" id="itemModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3 id="itemModalTitle">Add New Item</h3>
-      <button class="close-btn" onclick="closeModal('itemModal')">&times;</button>
-    </div>
-    <form onsubmit="saveMasterItem(event)">
-      <input type="hidden" id="editMasterItemId">
-      <div class="form-group" style="margin-bottom:10px;">
-        <label>Select Category Button *</label>
-        <select id="newItemCategory" onchange="onNewItemCatChange()" required></select>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label>Item Name *</label>
-        <input type="text" id="newItemName" placeholder="e.g. Arhar Dal or Chicken Breast" required>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label>
-          <span>Measurement Unit *</span>
-          <span class="label-link" onclick="openManageUnitsModal()">+ Add / Edit Units</span>
-        </label>
-        <select id="newItemUnit" onchange="setDefaultAlertThreshold()" required></select>
-      </div>
-      <div class="form-grid" style="margin-bottom:10px;">
-        <div class="form-group">
-          <label id="editItemStockQtyLabel">Opening / Stock Qty (Optional)</label>
-          <input type="number" id="newItemStockQty" step="any" min="0" placeholder="e.g. 1000 or 5">
-        </div>
-        <div class="form-group">
-          <label id="editItemStockAmtLabel">Stock Value / Amount (₹)</label>
-          <input type="number" id="newItemStockAmt" step="any" min="0" placeholder="e.g. 250">
-        </div>
-      </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label>Low Stock Alert Limit</label>
-        <input type="number" id="newItemMinAlert" step="any" min="0" value="5" required>
-      </div>
-      <div class="btn-row">
-        <button type="submit" class="btn btn-primary">Save Item</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('itemModal')">Cancel</button>
-      </div>
-    </form>
-  </div>
-</div>
+
 
 <!-- Modal: Quick Inline Cell Editor (Opening / Purchase / Issue / Breakage Qty, Amount & Unit) -->
-<div class="modal-backdrop" id="quickCellEditModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3 id="qceTitle">Edit Stock / Entry Details</h3>
-      <button class="close-btn" onclick="closeModal('quickCellEditModal')">&times;</button>
-    </div>
-    <p id="qceSubtitle" style="font-size:0.82rem; color:#334155; margin-top:0; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid var(--border);"></p>
-    <form onsubmit="saveQuickCellEdit(event)">
-      <input type="hidden" id="qceItemId">
-      <input type="hidden" id="qceFieldType">
-      <input type="hidden" id="qceTxId">
 
-      <div class="form-group" style="margin-bottom:10px;" id="qceDateGroup">
-        <label>Date</label>
-        <input type="date" id="qceDate" required>
-      </div>
-
-      <div class="form-grid" style="margin-bottom:10px;">
-        <div class="form-group">
-          <label id="qceQtyLabel">Quantity *</label>
-          <input type="number" id="qceQty" step="any" min="0" placeholder="Enter qty" oninput="updateQuickCellPreview()" required>
-        </div>
-        <div class="form-group">
-          <label>
-            <span>Unit *</span>
-            <span class="label-link" onclick="openManageUnitsModal()">+ Add More</span>
-          </label>
-          <select id="qceUnit" onchange="updateQuickCellPreview()"></select>
-        </div>
-      </div>
-
-      <div class="form-group" style="margin-bottom:10px;" id="qceAmountGroup">
-        <label id="qceAmountLabel">Amount (₹) *</label>
-        <input type="number" id="qceAmount" step="any" min="0" placeholder="Enter total ₹" oninput="updateQuickCellPreview()">
-      </div>
-
-      <div class="form-group" style="margin-bottom:10px;" id="qceIssuedToGroup">
-        <label>Kisko Issue Kiya (Name / Room)</label>
-        <input type="text" id="qceIssuedTo" placeholder="e.g. Kitchen / Room 101">
-      </div>
-
-      <div class="form-group" style="margin-bottom:10px;">
-        <label>Vender / Bill No.</label>
-        <input type="text" id="qceNote" placeholder="Optional note">
-      </div>
-
-      <div class="calc-preview" id="qceCalcPreview" style="margin-bottom:12px;"></div>
-
-      <div class="btn-row">
-        <button type="submit" class="btn btn-primary">Save Changes</button>
-        <button type="button" class="btn btn-success" onclick="addAnotherSameDateFromQce()">+ Add New Entry (Same Date)</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('quickCellEditModal')">Cancel</button>
-      </div>
-    </form>
-  </div>
-</div>
 
 <!-- Modal: Manage Measurement Units (btls, can, pc, pcs, pkt, kg, gm, ml + Add More) -->
-<div class="modal-backdrop" id="manageUnitsModal" style="z-index:600;">
-  <div class="modal">
-    <div class="modal-header">
-      <h3>Manage Measurement Units</h3>
-      <button class="close-btn" onclick="closeModal('manageUnitsModal')">&times;</button>
-    </div>
-    <p style="font-size:0.78rem; color:var(--muted); margin-top:0;">
-      Yahan naye units add ya edit karein. (Note: <b>kg</b> aur <b>gm</b>, tatha <b>ltr</b> aur <b>ml</b> apne aap 1000 ke hisab se convert hote hain.)
-    </p>
-    <form onsubmit="addCustomUnit(event)" style="display:flex; gap:6px; margin-bottom:12px;">
-      <input type="text" id="newCustomUnitInput" placeholder="e.g. box, tray, dozen, ltr" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:8px;" required>
-      <button type="submit" class="btn btn-primary btn-sm">+ Add Unit</button>
-    </form>
-    <div id="unitsManageList" style="max-height:260px; overflow-y:auto;"></div>
-  </div>
-</div>
+
 
 <!-- Modal: Manage Categories (Add / Edit / Delete) -->
-<div class="modal-backdrop" id="categoryModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3 id="catModalTitle">Manage Categories (Add / Edit / Delete)</h3>
-      <button class="close-btn" onclick="closeModal('categoryModal')">&times;</button>
-    </div>
-    <form onsubmit="saveCategoryForm(event)" style="background:#f8fafc; padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">
-      <input type="hidden" id="editCatIndex" value="">
-      <div class="form-group" style="margin-bottom:8px;">
-        <label>Category Type</label>
-        <select id="newCatType" required>
-          <option value="consumable">Daily Consumable (Kitchen / Housekeeping / Toiletry)</option>
-          <option value="asset">Fixed Asset (Breakage / Missing Tracking Enabled)</option>
-        </select>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label id="catNameInputLabel">New Category Name *</label>
-        <input type="text" id="newCatName" placeholder="e.g. Spices / Dry Fruits / Bedding" required>
-      </div>
-      <div class="btn-row" style="margin-top:0;">
-        <button type="submit" class="btn btn-primary btn-sm" id="saveCatBtn">+ Add Category Button</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="cancelEditCatBtn" style="display:none;" onclick="resetCategoryForm()">Cancel Edit</button>
-      </div>
-    </form>
-    <div style="font-size:0.78rem; font-weight:700; color:var(--muted); margin-bottom:6px; text-transform:uppercase;">Existing Categories (Edit / Remove)</div>
-    <div id="categoriesManageList" style="max-height:280px; overflow-y:auto;"></div>
-  </div>
-</div>
+
 
 
 <!-- Modal: Custom Purchase & Issued Highlight Colors -->
-<div class="modal-backdrop" id="highlightColorsModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3>Row Highlight Colors (Purchase / Issued)</h3>
-      <button class="close-btn" onclick="closeModal('highlightColorsModal')">&times;</button>
-    </div>
-    <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
-      Purchase aur Issued items ko alag-alag colour se highlight karne ke liye apni pasand ka colour chunein:
-    </p>
-    <div class="form-grid" style="margin-bottom:14px;">
-      <div class="form-group">
-        <label>Purchase Highlight Colour</label>
-        <input type="color" id="colorPurchaseInput" value="#dcfce7" style="height:42px; padding:3px; cursor:pointer;">
-      </div>
-      <div class="form-group">
-        <label>Issued Highlight Colour</label>
-        <input type="color" id="colorIssuedInput" value="#e0f2fe" style="height:42px; padding:3px; cursor:pointer;">
-      </div>
-    </div>
-    <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; margin-bottom:12px; cursor:pointer;">
-      <input type="checkbox" id="colorEnableCheckbox" checked> Highlight Colors Enable Rakhein
-    </label>
-    <div class="btn-row">
-      <button type="button" class="btn btn-primary" onclick="saveHighlightColors()">Save Colors</button>
-      <button type="button" class="btn btn-secondary" onclick="resetHighlightColors()">Reset Default</button>
-      <button type="button" class="btn btn-secondary" onclick="closeModal('highlightColorsModal')">Cancel</button>
-    </div>
-  </div>
-</div>
+
 
 <!-- Modal: Low Stock Alerts -->
 <div class="modal-backdrop" id="lowStockModal">
@@ -6575,7 +6595,8 @@ function getAtAGlanceData() {
       item: `${it.name} (${it.category})`,
       qty: qu.qStr,
       unit: qu.uStr,
-      issuedTo: t.issuedTo || "-"
+      issuedTo: t.issuedTo || "-",
+      amount: Number((t.amount || 0).toFixed(2))
     };
   });
 
@@ -6606,12 +6627,12 @@ function renderAtAGlanceView() {
     subHeaders += `<th class="aag-sub-pur">S.No.</th><th class="aag-sub-pur">Date</th><th class="aag-sub-pur">Items</th><th class="aag-sub-pur">Qty.</th><th class="aag-sub-pur">Unit</th><th class="aag-sub-pur">Price</th>`;
   }
   if (showIss) {
-    topGroupHeaders += `<th colspan="6" class="aag-grp-iss">Outward Stock (${data.outwardRows.length} entries)</th>`;
-    subHeaders += `<th class="aag-sub-iss">S.No.</th><th class="aag-sub-iss">Date</th><th class="aag-sub-iss">Items</th><th class="aag-sub-iss">Qty.</th><th class="aag-sub-iss">Units</th><th class="aag-sub-iss">Issued</th>`;
+    topGroupHeaders += `<th colspan="7" class="aag-grp-iss">Outward Stock (${data.outwardRows.length} entries)</th>`;
+    subHeaders += `<th class="aag-sub-iss">S.No.</th><th class="aag-sub-iss">Date</th><th class="aag-sub-iss">Items</th><th class="aag-sub-iss">Qty.</th><th class="aag-sub-iss">Units</th><th class="aag-sub-iss">Issued</th><th class="aag-sub-iss">Amount (₹)</th>`;
   }
   if (showBal) {
-    topGroupHeaders += `<th colspan="4" class="aag-grp-bal">Balance Stock</th>`;
-    subHeaders += `<th class="aag-sub-bal">S.No.</th><th class="aag-sub-bal">Items</th><th class="aag-sub-bal">Bal. Qty.</th><th class="aag-sub-bal">Units</th>`;
+    topGroupHeaders += `<th colspan="5" class="aag-grp-bal">Balance Stock</th>`;
+    subHeaders += `<th class="aag-sub-bal">S.No.</th><th class="aag-sub-bal">Items</th><th class="aag-sub-bal">Bal. Qty.</th><th class="aag-sub-bal">Units</th><th class="aag-sub-bal">Amount (₹)</th>`;
   }
 
   const maxLen = Math.max(
@@ -6644,18 +6665,18 @@ function renderAtAGlanceView() {
     if (showIss) {
       const u = data.outwardRows[i];
       if (u) {
-        tds += `<td class="aag-sub-iss">${u.sno}</td><td class="aag-sub-iss">${u.date}</td><td class="aag-sub-iss"><b>${escapeHtml(u.item)}</b></td><td style="background:#fef08a;font-weight:700;">${u.qty}</td><td class="aag-sub-iss">${escapeHtml(u.unit)}</td><td class="aag-sub-iss">${escapeHtml(u.issuedTo)}</td>`;
+        tds += `<td class="aag-sub-iss">${u.sno}</td><td class="aag-sub-iss">${u.date}</td><td class="aag-sub-iss"><b>${escapeHtml(u.item)}</b></td><td style="background:#fef08a;font-weight:700;">${u.qty}</td><td class="aag-sub-iss">${escapeHtml(u.unit)}</td><td class="aag-sub-iss">${escapeHtml(u.issuedTo)}</td><td class="aag-sub-iss"><b>₹${u.amount.toFixed(2)}</b></td>`;
       } else {
-        tds += `<td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td>`;
+        tds += `<td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td>`;
       }
     }
     if (showBal) {
       const b = data.balanceRows[i];
       if (b) {
         const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
-        tds += `<td class="aag-sub-bal">${b.sno}</td><td class="aag-sub-bal"><b>${escapeHtml(b.item)}</b></td><td style="${bBg}">${b.qty}</td><td class="aag-sub-bal">${escapeHtml(b.unit)}</td>`;
+        tds += `<td class="aag-sub-bal">${b.sno}</td><td class="aag-sub-bal"><b>${escapeHtml(b.item)}</b></td><td style="${bBg}">${b.qty}</td><td class="aag-sub-bal">${escapeHtml(b.unit)}</td><td class="aag-sub-bal"><b>₹${b.val.toFixed(2)}</b></td>`;
       } else {
-        tds += `<td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td>`;
+        tds += `<td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td>`;
       }
     }
     bodyRows += `<tr>${tds}</tr>`;
@@ -6703,16 +6724,16 @@ function exportAtAGlanceExcel() {
     colPtr += 6;
   }
   if (showIss) {
-    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 5 } });
-    row1.push("Outward Stock", "", "", "", "", "");
-    row2.push("S.No.", "Date", "Items", "Qty.", "Units", "Issued");
-    colPtr += 6;
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 6 } });
+    row1.push("Outward Stock", "", "", "", "", "", "");
+    row2.push("S.No.", "Date", "Items", "Qty.", "Units", "Issued", "Amount");
+    colPtr += 7;
   }
   if (showBal) {
-    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 3 } });
-    row1.push("Balance Stock", "", "", "");
-    row2.push("S.No.", "Items", "Bal. Qty.", "Units");
-    colPtr += 4;
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 4 } });
+    row1.push("Balance Stock", "", "", "", "");
+    row2.push("S.No.", "Items", "Bal. Qty.", "Units", "Amount");
+    colPtr += 5;
   }
 
   const aoa = [row1, row2];
@@ -6737,13 +6758,13 @@ function exportAtAGlanceExcel() {
     }
     if (showIss) {
       const u = data.outwardRows[i];
-      if (u) r.push(u.sno, u.date, u.item, Number(u.qty), u.unit, u.issuedTo);
-      else r.push("", "", "", "", "", "");
+      if (u) r.push(u.sno, u.date, u.item, Number(u.qty), u.unit, u.issuedTo, u.amount);
+      else r.push("", "", "", "", "", "", "");
     }
     if (showBal) {
       const b = data.balanceRows[i];
-      if (b) r.push(b.sno, b.item, Number(b.qty), b.unit);
-      else r.push("", "", "", "");
+      if (b) r.push(b.sno, b.item, Number(b.qty), b.unit, b.val);
+      else r.push("", "", "", "", "");
     }
     aoa.push(r);
   }
@@ -6789,8 +6810,8 @@ openPrintPreviewStudio = function() {
     const headers = [];
     if (showOpen) headers.push("Op. S.No", "Opening Items", "Op. Qty", "Op. Unit");
     if (showPur)  headers.push("Pur. S.No", "Pur. Date", "Purchase Items", "Pur. Qty", "Pur. Unit", "Price (₹)");
-    if (showIss)  headers.push("Iss. S.No", "Iss. Date", "Outward Items", "Iss. Qty", "Iss. Unit", "Issued To");
-    if (showBal)  headers.push("Bal. S.No", "Balance Items", "Bal. Qty", "Bal. Unit");
+    if (showIss)  headers.push("Iss. S.No", "Iss. Date", "Outward Items", "Iss. Qty", "Iss. Unit", "Issued To", "Iss. Amount (₹)");
+    if (showBal)  headers.push("Bal. S.No", "Balance Items", "Bal. Qty", "Bal. Unit", "Bal. Amount (₹)");
 
     const maxLen = Math.max(
       showOpen ? data.openingRows.length : 0,
@@ -6812,11 +6833,11 @@ openPrintPreviewStudio = function() {
       }
       if (showIss) {
         const u = data.outwardRows[i];
-        if (u) r.push(String(u.sno), u.date, u.item, u.qty, u.unit, u.issuedTo); else r.push("", "", "", "", "", "");
+        if (u) r.push(String(u.sno), u.date, u.item, u.qty, u.unit, u.issuedTo, `₹${u.amount.toFixed(2)}`); else r.push("", "", "", "", "", "", "");
       }
       if (showBal) {
         const b = data.balanceRows[i];
-        if (b) r.push(String(b.sno), b.item, b.qty, b.unit); else r.push("", "", "", "");
+        if (b) r.push(String(b.sno), b.item, b.qty, b.unit, `₹${b.val.toFixed(2)}`); else r.push("", "", "", "", "");
       }
       rows.push(r);
     }
@@ -6916,6 +6937,91 @@ function startRowResize(e, rowIdx) {
   document.addEventListener("touchmove", onMove, { passive: false });
   document.addEventListener("touchend", onUp);
 }
+
+// ==================== FULL-PAGE FORM SWITCHER (ZERO POP-UPS FOR ENTRIES/EDITS) ====================
+const FULL_PAGE_IDS = [
+  "bulkIssuePage", "bulkPurchasePage", "itemModal", "quickCellEditModal",
+  "recipientsModal", "manageUnitsModal", "categoryModal", "highlightColorsModal"
+];
+
+function openFullPagePanel(panelId) {
+  hideDashboardForEntry();
+  FULL_PAGE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active-page");
+  });
+  const target = document.getElementById(panelId);
+  if (target) target.classList.add("active-page");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+const _origBackDash = backToDashboardView;
+backToDashboardView = function() {
+  FULL_PAGE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active-page");
+  });
+  _origBackDash();
+};
+
+closeModal = function(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (FULL_PAGE_IDS.includes(id)) {
+    backToDashboardView();
+  } else {
+    el.style.display = "none";
+  }
+};
+
+const _origOpenNewItem = openNewItemModal;
+openNewItemModal = function(prefillName = "") {
+  _origOpenNewItem(prefillName);
+  document.getElementById("itemModal").style.display = "";
+  openFullPagePanel("itemModal");
+};
+
+const _origEditMasterItem = editMasterItem;
+editMasterItem = function(itemId) {
+  _origEditMasterItem(itemId);
+  document.getElementById("itemModal").style.display = "";
+  openFullPagePanel("itemModal");
+};
+
+const _origOpenQuickCellEdit = openQuickCellEdit;
+openQuickCellEdit = function(itemId, fieldType) {
+  _origOpenQuickCellEdit(itemId, fieldType);
+  document.getElementById("quickCellEditModal").style.display = "";
+  openFullPagePanel("quickCellEditModal");
+};
+
+const _origOpenRecipients = openRecipientsModal;
+openRecipientsModal = function() {
+  _origOpenRecipients();
+  document.getElementById("recipientsModal").style.display = "";
+  openFullPagePanel("recipientsModal");
+};
+
+const _origOpenManageUnits = openManageUnitsModal;
+openManageUnitsModal = function() {
+  _origOpenManageUnits();
+  document.getElementById("manageUnitsModal").style.display = "";
+  openFullPagePanel("manageUnitsModal");
+};
+
+const _origOpenManageCats = openManageCategoriesModal;
+openManageCategoriesModal = function() {
+  _origOpenManageCats();
+  document.getElementById("categoryModal").style.display = "";
+  openFullPagePanel("categoryModal");
+};
+
+const _origOpenHighlightColors = openHighlightColorsModal;
+openHighlightColorsModal = function() {
+  _origOpenHighlightColors();
+  document.getElementById("highlightColorsModal").style.display = "";
+  openFullPagePanel("highlightColorsModal");
+};
 
 initApp();
 
