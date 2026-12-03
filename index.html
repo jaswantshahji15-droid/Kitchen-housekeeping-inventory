@@ -770,6 +770,86 @@
     flex-direction: column;
   }
 
+
+  .entry-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+    align-items: center;
+  }
+  .btn-back-dash {
+    background: #1e293b;
+    color: #fff;
+    border: none;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .full-entry-page {
+    display: none;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .full-entry-page.active-page {
+    display: block;
+  }
+
+  /* At-a-Glance Master Sheet (Excel 4-block layout) */
+  .aag-table th, .aag-table td {
+    border: 1px solid #94a3b8;
+    padding: 5px 7px;
+    font-size: 0.78rem;
+  }
+  .aag-grp-open { background: #dbeafe !important; color: #1e3a8a !important; text-align: center !important; }
+  .aag-grp-pur  { background: #dcfce7 !important; color: #166534 !important; text-align: center !important; }
+  .aag-grp-iss  { background: #ffedd5 !important; color: #9a3412 !important; text-align: center !important; }
+  .aag-grp-bal  { background: #fee2e2 !important; color: #991b1b !important; text-align: center !important; }
+  .aag-sub-open { background: #eff6ff !important; }
+  .aag-sub-pur  { background: #f0fdf4 !important; }
+  .aag-sub-iss  { background: #fff7ed !important; }
+  .aag-sub-bal  { background: #fef2f2 !important; }
+
+  /* Excel-like Column & Row Resize Handles in Print Preview */
+  .preview-sheet-table th {
+    position: relative;
+  }
+  .col-resizer {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 7px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 5;
+    touch-action: none;
+  }
+  .col-resizer:hover, .col-resizer.resizing {
+    background: rgba(37, 99, 235, 0.45);
+  }
+  .row-resizer {
+    position: absolute;
+    left: 0;
+    bottom: -3px;
+    width: 100%;
+    height: 6px;
+    cursor: row-resize;
+    z-index: 5;
+    touch-action: none;
+  }
+  .row-resizer:hover, .row-resizer.resizing {
+    background: rgba(37, 99, 235, 0.45);
+  }
+
 </style>
 </head>
 <body>
@@ -792,13 +872,16 @@
 
 <div class="container">
   <!-- Category & Section Buttons Panel -->
-  <div class="nav-panel">
+  <div class="nav-panel" id="navPanelCard">
     <div class="nav-panel-header">
       <span class="nav-panel-title">Select Category / Section (Purchase | Issued | Balance)</span>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn btn-sm btn-success" onclick="openDirectEntryForm('PURCHASE')">+ Purchase Entry</button>
+        <button class="btn btn-sm btn-warning" onclick="openDirectEntryForm('ISSUE')">- Issue Entry</button>
+        <button class="btn btn-sm btn-info" onclick="openDirectEntryForm('OPENING')">Opening Entry</button>
+        <button class="btn btn-sm btn-success" onclick="openBulkPurchasePage()">Bulk Purchase</button>
+        <button class="btn btn-sm btn-warning" onclick="openBulkIssuePage()">Bulk Issue</button>
         <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
-        <button class="btn btn-sm btn-success" onclick="openBulkPurchaseModal()">Bulk Purchase (Ek Sath)</button>
-        <button class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">Bulk Issue (Ek Sath)</button>
         <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
@@ -808,15 +891,22 @@
   </div>
 
   <!-- Global Date / Month / Year Filter Bar (Unlimited Years) -->
-  <div class="date-filter-bar">
+  <div class="date-filter-bar" id="dateFilterCard">
     <label>Data Filter:</label>
     <select id="globalDateFilterMode" onchange="onGlobalDateFilterChange()">
       <option value="ALL">All Dates (Sabhi Entries)</option>
-      <option value="DATE">Date Wise (dd-mm-yyyy)</option>
+      <option value="DATE">Single Date (dd-mm-yyyy)</option>
+      <option value="RANGE">Date Range (From → To)</option>
       <option value="MONTH">Month &amp; Year Wise</option>
       <option value="YEAR">Full Year Wise</option>
     </select>
     <input type="date" id="globalFilterDate" style="display:none;" onchange="refreshAllViews()">
+    <span id="globalRangeInputs" style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
+      <span style="font-size:0.75rem; font-weight:700;">From:</span>
+      <input type="date" id="globalFilterFromDate" onchange="refreshAllViews()">
+      <span style="font-size:0.75rem; font-weight:700;">To:</span>
+      <input type="date" id="globalFilterToDate" onchange="refreshAllViews()">
+    </span>
     <select id="globalFilterMonth" style="display:none;" onchange="refreshAllViews()">
       <option value="01">January (01)</option>
       <option value="02">February (02)</option>
@@ -837,7 +927,7 @@
   </div>
 
   <!-- Dashboard Summary Strip: Purchase Total Amount | Issued Total Amount | Balance Total Amount -->
-  <div class="dashboard-strip">
+  <div class="dashboard-strip" id="dashboardCard">
     <div class="dash-top-row">
       <span id="dashScopeLabel">Dashboard — All Categories Overview</span>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -870,15 +960,18 @@
     </div>
   </div>
 
-  <!-- Entry Form Card -->
-  <div class="card">
+  <!-- Entry Form Card (Full Direct Form View with Back to Dashboard Button) -->
+  <div class="card" id="singleEntryCard">
     <div class="card-header">
-      <h2 id="formTitle">Stock Entry — All Categories</h2>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" id="btnEntryBackDash" onclick="backToDashboardView()" style="display:none;">← Dashboard</button>
+        <h2 id="formTitle">Stock Entry — All Categories</h2>
+      </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span style="font-size:0.78rem; color:var(--muted); font-weight:600;" id="formHintBadge">Showing items of selected category</span>
         <button type="button" class="btn btn-sm btn-info" onclick="openNewItemModal()">+ New Item</button>
-        <button type="button" class="btn btn-sm btn-success" onclick="openBulkPurchaseModal()">+ Bulk Purchase</button>
-        <button type="button" class="btn btn-sm btn-warning" onclick="openBulkIssueModal()">+ Bulk Issue</button>
+        <button type="button" class="btn btn-sm btn-success" onclick="openBulkPurchasePage()">+ Bulk Purchase</button>
+        <button type="button" class="btn btn-sm btn-warning" onclick="openBulkIssuePage()">+ Bulk Issue</button>
       </div>
     </div>
 
@@ -983,13 +1076,129 @@
     </form>
   </div>
 
+<div class="full-entry-page" id="bulkIssuePage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">Bulk Issue — Item-Wise ya Category-Wise Issue Karein</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <div class="form-grid" style="margin-bottom:10px;">
+      <div class="form-group">
+        <label>Issue Date *</label>
+        <input type="date" id="bulkDate" required>
+      </div>
+      <div class="form-group">
+        <label>Issued To (Dropdown)</label>
+        <select id="bulkIssuedToSelect" onchange="document.getElementById('bulkIssuedToInput').value = this.value">
+          <option value="">-- Select Staff / Room --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Kisko Issue Kiya (Name / Room) *</label>
+        <input type="text" id="bulkIssuedToInput" placeholder="e.g. Ram / Rahul / Room 101" required>
+        <div class="quick-chips-wrap" id="bulkQuickRecipientChips"></div>
+      </div>
+      <div class="form-group">
+        <label>Vender / Bill No. (Optional)</label>
+        <input type="text" id="bulkNote" placeholder="e.g. Morning kitchen issue">
+      </div>
+    </div>
+
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
+      <button type="button" class="btn-sm btn-primary" id="bulkIssModeItemBtn" onclick="setBulkIssueMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
+      <button type="button" class="btn-sm btn-secondary" id="bulkIssModeCatBtn" onclick="setBulkIssueMode('CAT_WISE')">Category Wise</button>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:8px;">
+      <select id="bulkCatFilter" onchange="renderBulkIssueList()">
+        <option value="ALL">All Categories (Item-Wise Search)</option>
+      </select>
+      <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkIssueList()">
+      <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+        <input type="checkbox" id="bulkOnlyInStock" checked onchange="renderBulkIssueList()"> Only In-Stock Items
+      </label>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem;">
+      <span>Selected Items: <strong id="bulkSelectedCount">0</strong> (Apni category se auto-minus honge)</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn-sm btn-secondary" onclick="fillAllAvailableInBulk()">Fill Full Available Qty for Checked</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="clearBulkSelection()">Uncheck All</button>
+      </div>
+    </div>
+
+    <div id="bulkItemsListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="submitBulkIssue()">Save All Selected Issues</button>
+      </div>
+    </div>
+</div>
+
+<!-- Modal: Bulk Purchase Multiple Items At Once (Auto-Save to Item's Own Category) -->
+<div class="full-entry-page" id="bulkPurchasePage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">Bulk Purchase — Ek Sath Purchase Add Karein</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <div class="form-grid" style="margin-bottom:10px;">
+      <div class="form-group">
+        <label>Purchase Date *</label>
+        <input type="date" id="bulkPurDate" required>
+      </div>
+      <div class="form-group">
+        <label>Vender / Bill No. (Optional)</label>
+        <input type="text" id="bulkPurNote" placeholder="e.g. Sabzi Mandi / Vendor Bill #12">
+      </div>
+    </div>
+
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
+      <button type="button" class="btn-sm btn-primary" id="bulkPurModeItemBtn" onclick="setBulkPurchaseMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
+      <button type="button" class="btn-sm btn-secondary" id="bulkPurModeCatBtn" onclick="setBulkPurchaseMode('CAT_WISE')">Category Wise</button>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:8px;">
+      <select id="bulkPurCatFilter" onchange="renderBulkPurchaseList()">
+        <option value="ALL">All Categories (Auto-Detect Category)</option>
+      </select>
+      <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkPurchaseList()">
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#166534;">
+      <span>Selected Items: <strong id="bulkPurSelectedCount">0</strong> | Total Purchase: <strong id="bulkPurTotalAmt">₹0.00</strong> (Har item apni category me save hoga)</span>
+      <button type="button" class="btn-sm btn-secondary" onclick="clearBulkPurchaseSelection()">Uncheck All</button>
+    </div>
+
+    <div id="bulkPurchaseListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn btn-success" onclick="submitBulkPurchase()">Save All Purchases</button>
+      </div>
+    </div>
+</div>
+
+
   <!-- Ledger & History Card -->
-  <div class="card">
+  <div class="card" id="ledgerCard">
     <div class="sub-tabs">
       <button class="sub-tab active" id="subStockBtn" onclick="switchSubTab('stock')">Current Stock Summary</button>
       <button class="sub-tab" id="subAvailableBtn" onclick="switchSubTab('available')">Available Stock</button>
       <button class="sub-tab" id="subHistoryBtn" onclick="switchSubTab('history')">Entry History (Edit / Delete)</button>
       <button class="sub-tab" id="subCatSummaryBtn" onclick="switchSubTab('catsummary')">Category-wise Totals</button>
+      <button class="sub-tab" id="subAtAGlanceBtn" onclick="switchSubTab('ataglance')">At-a-Glance Sheet (4-in-1)</button>
       <button class="sub-tab" id="subIssuedReportBtn" onclick="switchSubTab('issuedreport')">Issued-To Report (Kisko Diya)</button>
     </div>
 
@@ -1046,6 +1255,34 @@
       </div>
       <div id="availableStockSummaryBar" style="background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-size:0.82rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
       <div id="availableStockContainer"></div>
+    </div>
+
+
+    <!-- At-a-Glance Master Sheet (Excel Style: Opening | Purchase | Outward/Issued | Balance) -->
+    <div id="atAGlanceView" style="display:none;">
+      <div class="table-action-bar">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; font-weight:700; color:var(--primary);">Section Filter:</span>
+          <select id="aagSectionFilter" onchange="renderAtAGlanceView()" style="padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+            <option value="ALL">All 4 Sections (Opening + Purchase + Issued + Balance)</option>
+            <option value="OPENING">Only Opening Stock</option>
+            <option value="PURCHASE">Only Purchase Stock</option>
+            <option value="ISSUED">Only Outward / Issued Stock</option>
+            <option value="BALANCE">Only Balance Stock</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-success" onclick="exportAtAGlanceExcel()">Export Excel (This Sheet)</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <input type="text" id="aagSearchInput" placeholder="Search item, category, issued to..." oninput="renderAtAGlanceView()">
+        <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Active Items (Qty &gt; 0)
+        </label>
+      </div>
+      <div class="table-wrap" id="atAGlanceContainer"></div>
     </div>
 
     <!-- Transaction History View -->
@@ -1166,112 +1403,6 @@
 </div>
 
 <!-- Modal: Bulk Issue Multiple Items At Once (Item-Wise Global Search + Category-Wise) -->
-<div class="modal-backdrop" id="bulkIssueModal">
-  <div class="modal modal-lg">
-    <div class="modal-header">
-      <h3>Bulk Issue — Item-Wise ya Category-Wise Issue Karein</h3>
-      <button class="close-btn" onclick="closeModal('bulkIssueModal')">&times;</button>
-    </div>
-    <div class="form-grid" style="margin-bottom:10px;">
-      <div class="form-group">
-        <label>Issue Date *</label>
-        <input type="date" id="bulkDate" required>
-      </div>
-      <div class="form-group">
-        <label>Issued To (Dropdown)</label>
-        <select id="bulkIssuedToSelect" onchange="document.getElementById('bulkIssuedToInput').value = this.value">
-          <option value="">-- Select Staff / Room --</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Kisko Issue Kiya (Name / Room) *</label>
-        <input type="text" id="bulkIssuedToInput" placeholder="e.g. Ram / Rahul / Room 101" required>
-        <div class="quick-chips-wrap" id="bulkQuickRecipientChips"></div>
-      </div>
-      <div class="form-group">
-        <label>Vender / Bill No. (Optional)</label>
-        <input type="text" id="bulkNote" placeholder="e.g. Morning kitchen issue">
-      </div>
-    </div>
-
-    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
-      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
-      <button type="button" class="btn-sm btn-primary" id="bulkIssModeItemBtn" onclick="setBulkIssueMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
-      <button type="button" class="btn-sm btn-secondary" id="bulkIssModeCatBtn" onclick="setBulkIssueMode('CAT_WISE')">Category Wise</button>
-    </div>
-
-    <div class="filter-bar" style="margin-bottom:8px;">
-      <select id="bulkCatFilter" onchange="renderBulkIssueList()">
-        <option value="ALL">All Categories (Item-Wise Search)</option>
-      </select>
-      <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkIssueList()">
-      <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
-        <input type="checkbox" id="bulkOnlyInStock" checked onchange="renderBulkIssueList()"> Only In-Stock Items
-      </label>
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem;">
-      <span>Selected Items: <strong id="bulkSelectedCount">0</strong> (Apni category se auto-minus honge)</span>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button type="button" class="btn-sm btn-secondary" onclick="fillAllAvailableInBulk()">Fill Full Available Qty for Checked</button>
-        <button type="button" class="btn-sm btn-secondary" onclick="clearBulkSelection()">Uncheck All</button>
-      </div>
-    </div>
-
-    <div id="bulkItemsListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
-
-    <div class="btn-row" style="justify-content:flex-end;">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('bulkIssueModal')">Cancel</button>
-      <button type="button" class="btn btn-primary" onclick="submitBulkIssue()">Save All Selected Issues</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal: Bulk Purchase Multiple Items At Once (Auto-Save to Item's Own Category) -->
-<div class="modal-backdrop" id="bulkPurchaseModal">
-  <div class="modal modal-lg">
-    <div class="modal-header">
-      <h3>Bulk Purchase — Ek Sath Purchase Add Karein</h3>
-      <button class="close-btn" onclick="closeModal('bulkPurchaseModal')">&times;</button>
-    </div>
-    <div class="form-grid" style="margin-bottom:10px;">
-      <div class="form-group">
-        <label>Purchase Date *</label>
-        <input type="date" id="bulkPurDate" required>
-      </div>
-      <div class="form-group">
-        <label>Vender / Bill No. (Optional)</label>
-        <input type="text" id="bulkPurNote" placeholder="e.g. Sabzi Mandi / Vendor Bill #12">
-      </div>
-    </div>
-
-    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
-      <span style="font-size:0.78rem; font-weight:700; color:#334155;">Mode:</span>
-      <button type="button" class="btn-sm btn-primary" id="bulkPurModeItemBtn" onclick="setBulkPurchaseMode('ITEM_WISE')">Item Name Wise (All Categories)</button>
-      <button type="button" class="btn-sm btn-secondary" id="bulkPurModeCatBtn" onclick="setBulkPurchaseMode('CAT_WISE')">Category Wise</button>
-    </div>
-
-    <div class="filter-bar" style="margin-bottom:8px;">
-      <select id="bulkPurCatFilter" onchange="renderBulkPurchaseList()">
-        <option value="ALL">All Categories (Auto-Detect Category)</option>
-      </select>
-      <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkPurchaseList()">
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#166534;">
-      <span>Selected Items: <strong id="bulkPurSelectedCount">0</strong> | Total Purchase: <strong id="bulkPurTotalAmt">₹0.00</strong> (Har item apni category me save hoga)</span>
-      <button type="button" class="btn-sm btn-secondary" onclick="clearBulkPurchaseSelection()">Uncheck All</button>
-    </div>
-
-    <div id="bulkPurchaseListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
-
-    <div class="btn-row" style="justify-content:flex-end;">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('bulkPurchaseModal')">Cancel</button>
-      <button type="button" class="btn btn-success" onclick="submitBulkPurchase()">Save All Purchases</button>
-    </div>
-  </div>
-</div>
-
 <!-- Modal: Custom Excel Export Selector -->
 <div class="modal-backdrop" id="excelExportModal">
   <div class="modal modal-lg">
@@ -1319,11 +1450,16 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select id="excelDateMode" onchange="toggleExcelDateInputs()" style="padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
           <option value="ALL">All Dates</option>
-          <option value="DATE">Specific Date (dd-mm-yyyy)</option>
+          <option value="DATE">Single Date (dd-mm-yyyy)</option>
+          <option value="RANGE">Date Range (From → To)</option>
           <option value="MONTH">Month &amp; Year Wise</option>
           <option value="YEAR">Full Year Wise</option>
         </select>
         <input type="date" id="excelFilterDate" style="display:none; padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
+        <span id="excelRangeInputs" style="display:none; gap:5px; align-items:center; font-size:0.78rem;">
+          From: <input type="date" id="excelFilterFromDate" style="padding:4px 6px; border:1px solid var(--border); border-radius:6px;">
+          To: <input type="date" id="excelFilterToDate" style="padding:4px 6px; border:1px solid var(--border); border-radius:6px;">
+        </span>
         <select id="excelFilterMonth" style="display:none; padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.8rem;">
           <option value="01">Jan (01)</option><option value="02">Feb (02)</option><option value="03">Mar (03)</option>
           <option value="04">Apr (04)</option><option value="05">May (05)</option><option value="06">Jun (06)</option>
@@ -1454,12 +1590,13 @@
       </select>
       <input type="number" class="ribbon-input" id="stCustomScale" value="100" min="30" max="150" step="5" style="width:52px; display:none;" onchange="renderStudioPages()" title="Scale %">
       <button type="button" class="ribbon-btn" onclick="autoFitStudioTable()" title="Auto-fit columns and width cleanly">Auto-Fit</button>
-      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Row Padding / Height">Row:
-        <input type="number" id="stRowPad" value="4" min="1" max="16" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px;" title="Drag Row Height">Row H:
+        <input type="range" id="stRowPad" value="4" min="1" max="18" style="width:65px; cursor:pointer;" oninput="renderStudioPages()">
       </label>
-      <label style="font-size:0.72rem; display:flex; align-items:center; gap:2px;" title="Column Padding / Width">Col:
-        <input type="number" id="stColPad" value="6" min="2" max="24" style="width:38px;" class="ribbon-input" onchange="renderStudioPages()">
+      <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px;" title="Drag Column Width">Col W:
+        <input type="range" id="stColPad" value="6" min="1" max="24" style="width:65px; cursor:pointer;" oninput="renderStudioPages()">
       </label>
+      <button type="button" class="ribbon-btn" onclick="resetStudioColRowSizes()" title="Reset column & row drag sizes">Reset Sizes</button>
       <label style="font-size:0.72rem; display:flex; align-items:center; gap:3px; cursor:pointer;">
         <input type="checkbox" id="stCenterH" onchange="renderStudioPages()"> Center H
       </label>
@@ -3834,13 +3971,16 @@ function closeModal(id) {
 // ==================== DASHBOARD & TABLE RENDERING ====================
 function formatQty(qty, unit) {
   const q = Number(qty) || 0;
-  if (unit === "gm" && q >= 1000) {
-    return `${q} gm (${(q / 1000).toFixed(2)} kg)`;
+  const u = (unit || "").toLowerCase();
+  if (u === "gm") {
+    if (q >= 1000) return `${parseFloat((q / 1000).toFixed(3))} kg`;
+    return `${parseFloat(q.toFixed(2))} gm`;
   }
-  if (unit === "ml" && q >= 1000) {
-    return `${q} ml (${(q / 1000).toFixed(2)} ltr)`;
+  if (u === "ml") {
+    if (q >= 1000) return `${parseFloat((q / 1000).toFixed(3))} ltr`;
+    return `${parseFloat(q.toFixed(2))} ml`;
   }
-  return `${Number.isInteger(q) ? q : q.toFixed(2)} ${unit}`;
+  return `${parseFloat(q.toFixed(2))} ${unit}`;
 }
 
 function getFilteredStockMetrics() {
@@ -3996,10 +4136,10 @@ function renderStockTable() {
         return `<td><span class="editable-cell" title="Click to move category" onclick="openChangeCategoryModal('${m.item.id}')"><strong>${escapeHtml(m.item.name)}</strong></span>${catInline}</td>`;
       }
       if (c.key === "category") return `<td>${escapeHtml(m.item.category)}</td>`;
-      if (c.key === "opening") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'OPENING')">${m.openingQty} ${m.item.unit}</span></td>`;
-      if (c.key === "purchased") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'PURCHASE')">${m.purchaseQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.purchaseVal.toFixed(0)})</span></span></td>`;
-      if (c.key === "issued") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'ISSUE')">${m.issuedQty} ${m.item.unit} <span style="color:var(--muted);">(₹${m.issuedVal.toFixed(0)})</span></span></td>`;
-      if (c.key === "breakage") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'BREAKAGE')">${m.breakageQty} ${m.item.unit}</span></td>`;
+      if (c.key === "opening") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'OPENING')">${formatQty(m.openingQty, m.item.unit)}</span></td>`;
+      if (c.key === "purchased") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'PURCHASE')">${formatQty(m.purchaseQty, m.item.unit)} <span style="color:var(--muted);">(₹${m.purchaseVal.toFixed(0)})</span></span></td>`;
+      if (c.key === "issued") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'ISSUE')">${formatQty(m.issuedQty, m.item.unit)} <span style="color:var(--muted);">(₹${m.issuedVal.toFixed(0)})</span></span></td>`;
+      if (c.key === "breakage") return `<td><span class="editable-cell" onclick="openQuickCellEdit('${m.item.id}', 'BREAKAGE')">${formatQty(m.breakageQty, m.item.unit)}</span></td>`;
       if (c.key === "closing") return `<td><span class="editable-cell" onclick="editMasterItem('${m.item.id}')"><strong>${formatQty(m.closingQty, m.item.unit)}</strong></span></td>`;
       if (c.key === "avg") return `<td>₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}</td>`;
       if (c.key === "balance") return `<td><strong>₹${m.closingVal.toFixed(2)}</strong></td>`;
@@ -4326,9 +4466,9 @@ function printCurrentView() {
           <td>${idx + 1}</td>
           <td>${escapeHtml(m.item.name)}</td>
           <td>${escapeHtml(m.item.category)}</td>
-          <td>${m.openingQty} ${m.item.unit}</td>
-          <td>${m.purchaseQty} ${m.item.unit} (₹${m.purchaseVal.toFixed(0)})</td>
-          <td>${m.issuedQty} ${m.item.unit} (₹${m.issuedVal.toFixed(0)})</td>
+          <td>${formatQty(m.openingQty, m.item.unit)}</td>
+          <td>${formatQty(m.purchaseQty, m.item.unit)} (₹${m.purchaseVal.toFixed(0)})</td>
+          <td>${formatQty(m.issuedQty, m.item.unit)} (₹${m.issuedVal.toFixed(0)})</td>
           <td><b>${formatQty(m.closingQty, m.item.unit)}</b></td>
           <td>₹${m.avgUnitRate.toFixed(2)}</td>
           <td><b>₹${m.closingVal.toFixed(2)}</b></td>
@@ -5215,9 +5355,9 @@ function openPrintPreviewStudio() {
     headers = ["#", "Item Name", "Category", "Opening", "Purchased", "Issued", "Kisko Issue Kiya", "Note / Remark", "Closing Stock", "Avg Rate", "Balance (₹)", "Status"];
     rows = list.map((m, i) => [
       String(i + 1), m.item.name, m.item.category,
-      `${m.openingQty} ${m.item.unit}`,
-      `${m.purchaseQty} ${m.item.unit} (₹${m.purchaseVal.toFixed(0)})`,
-      `${m.issuedQty} ${m.item.unit} (₹${m.issuedVal.toFixed(0)})`,
+      `${formatQty(m.openingQty, m.item.unit)}`,
+      `${formatQty(m.purchaseQty, m.item.unit)} (₹${m.purchaseVal.toFixed(0)})`,
+      `${formatQty(m.issuedQty, m.item.unit)} (₹${m.issuedVal.toFixed(0)})`,
       m.issuedToSummary || "-",
       m.latestNote || "-",
       formatQty(m.closingQty, m.item.unit),
@@ -5858,10 +5998,10 @@ openPrintPreviewStudio = function() {
       if (c.key === "sno") return String(i + 1);
       if (c.key === "item") return uiPrefs.separateCategory ? m.item.name : `${m.item.name} (${m.item.category})`;
       if (c.key === "category") return m.item.category;
-      if (c.key === "opening") return `${m.openingQty} ${m.item.unit}`;
-      if (c.key === "purchased") return `${m.purchaseQty} ${m.item.unit} (₹${m.purchaseVal.toFixed(0)})`;
-      if (c.key === "issued") return `${m.issuedQty} ${m.item.unit} (₹${m.issuedVal.toFixed(0)})`;
-      if (c.key === "breakage") return `${m.breakageQty} ${m.item.unit}`;
+      if (c.key === "opening") return `${formatQty(m.openingQty, m.item.unit)}`;
+      if (c.key === "purchased") return `${formatQty(m.purchaseQty, m.item.unit)} (₹${m.purchaseVal.toFixed(0)})`;
+      if (c.key === "issued") return `${formatQty(m.issuedQty, m.item.unit)} (₹${m.issuedVal.toFixed(0)})`;
+      if (c.key === "breakage") return `${formatQty(m.breakageQty, m.item.unit)}`;
       if (c.key === "closing") return formatQty(m.closingQty, m.item.unit);
       if (c.key === "avg") return `₹${m.avgUnitRate.toFixed(2)}`;
       if (c.key === "balance") return `₹${m.closingVal.toFixed(2)}`;
@@ -6079,6 +6219,444 @@ executeStudioPrint = function() {
   `);
   printWin.document.close();
 };
+
+// ==================== DIRECT FULL-PAGE ENTRY FORMS (NO POP-UPS) & BACK TO DASHBOARD ====================
+function hideDashboardForEntry() {
+  document.getElementById("navPanelCard").style.display = "none";
+  document.getElementById("dateFilterCard").style.display = "none";
+  document.getElementById("dashboardCard").style.display = "none";
+  document.getElementById("ledgerCard").style.display = "none";
+  document.getElementById("singleEntryCard").style.display = "none";
+  document.getElementById("bulkIssuePage").classList.remove("active-page");
+  document.getElementById("bulkPurchasePage").classList.remove("active-page");
+}
+
+function backToDashboardView() {
+  document.getElementById("navPanelCard").style.display = "block";
+  document.getElementById("dateFilterCard").style.display = "flex";
+  document.getElementById("dashboardCard").style.display = "block";
+  document.getElementById("ledgerCard").style.display = "block";
+  document.getElementById("singleEntryCard").style.display = "block";
+  document.getElementById("btnEntryBackDash").style.display = "none";
+  document.getElementById("bulkIssuePage").classList.remove("active-page");
+  document.getElementById("bulkPurchasePage").classList.remove("active-page");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openDirectEntryForm(entryType) {
+  hideDashboardForEntry();
+  document.getElementById("singleEntryCard").style.display = "block";
+  document.getElementById("btnEntryBackDash").style.display = "inline-flex";
+  document.getElementById("txType").value = entryType;
+  updateFormUI();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.getElementById("itemSearch").focus();
+}
+
+function openBulkPurchasePage() {
+  bulkPurchaseMap = {};
+  document.getElementById("bulkPurDate").value = document.getElementById("txDate").value || new Date().toISOString().split("T")[0];
+  document.getElementById("bulkPurNote").value = "";
+  document.getElementById("bulkPurSearchInput").value = "";
+
+  const catSel = document.getElementById("bulkPurCatFilter");
+  catSel.innerHTML = `<option value="ALL">All Categories (Auto-Detect Category)</option>`;
+  appData.categoryDefs.forEach(c => {
+    catSel.innerHTML += `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`;
+  });
+  setBulkPurchaseMode("ITEM_WISE");
+
+  hideDashboardForEntry();
+  document.getElementById("bulkPurchasePage").classList.add("active-page");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openBulkIssuePage() {
+  bulkCheckedMap = {};
+  document.getElementById("bulkDate").value = document.getElementById("txDate").value || new Date().toISOString().split("T")[0];
+  document.getElementById("bulkIssuedToSelect").value = "";
+  document.getElementById("bulkIssuedToInput").value = "";
+  document.getElementById("bulkNote").value = "";
+  document.getElementById("bulkSearchInput").value = "";
+
+  const catSel = document.getElementById("bulkCatFilter");
+  catSel.innerHTML = `<option value="ALL">All Categories</option>`;
+  appData.categoryDefs.forEach(c => {
+    catSel.innerHTML += `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`;
+  });
+  catSel.value = "ALL";
+  setBulkIssueMode("ITEM_WISE");
+
+  hideDashboardForEntry();
+  document.getElementById("bulkIssuePage").classList.add("active-page");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// Keep old names aliased so existing callers work seamlessly
+openBulkPurchaseModal = openBulkPurchasePage;
+openBulkIssueModal = openBulkIssuePage;
+
+// Hook submitBulkPurchase & submitBulkIssue to return to dashboard cleanly after saving
+const _origSubmitBulkPur = submitBulkPurchase;
+submitBulkPurchase = function() {
+  const before = appData.transactions.length;
+  _origSubmitBulkPur();
+  if (appData.transactions.length > before) backToDashboardView();
+};
+
+const _origSubmitBulkIss = submitBulkIssue;
+submitBulkIssue = function() {
+  const before = appData.transactions.length;
+  _origSubmitBulkIss();
+  if (appData.transactions.length > before) backToDashboardView();
+};
+
+// ==================== DATE RANGE (FROM -> TO) SUPPORT ====================
+const _origTxMatch = txMatchesGlobalDateFilter;
+txMatchesGlobalDateFilter = function(txDate) {
+  const modeEl = document.getElementById("globalDateFilterMode");
+  if (modeEl && modeEl.value === "RANGE") {
+    if (!txDate) return false;
+    const f = document.getElementById("globalFilterFromDate").value;
+    const t = document.getElementById("globalFilterToDate").value;
+    if (f && txDate < f) return false;
+    if (t && txDate > t) return false;
+    return true;
+  }
+  return _origTxMatch(txDate);
+};
+
+const _origOnGlobalChange = onGlobalDateFilterChange;
+onGlobalDateFilterChange = function() {
+  const mode = document.getElementById("globalDateFilterMode").value;
+  document.getElementById("globalRangeInputs").style.display = mode === "RANGE" ? "inline-flex" : "none";
+  _origOnGlobalChange();
+};
+
+const _origToggleExcelDateInputs = toggleExcelDateInputs;
+toggleExcelDateInputs = function() {
+  const mode = document.getElementById("excelDateMode").value;
+  document.getElementById("excelRangeInputs").style.display = mode === "RANGE" ? "inline-flex" : "none";
+  _origToggleExcelDateInputs();
+};
+
+// Also support RANGE inside runCustomExcelExport by patching matchExcelDate cleanly
+const _prevRunCustomExcelExport = runCustomExcelExport;
+runCustomExcelExport = function() {
+  const exMode = document.getElementById("excelDateMode").value;
+  if (exMode !== "RANGE") {
+    _prevRunCustomExcelExport();
+    return;
+  }
+  if (typeof XLSX === "undefined") { alert("Excel library load nahi hui hai."); return; }
+  const f = document.getElementById("excelFilterFromDate").value;
+  const t = document.getElementById("excelFilterToDate").value;
+  // Temporarily sync global range filter so metrics & ledger match From -> To range
+  const prevGMode = document.getElementById("globalDateFilterMode").value;
+  const prevGF = document.getElementById("globalFilterFromDate").value;
+  const prevGT = document.getElementById("globalFilterToDate").value;
+
+  document.getElementById("globalDateFilterMode").value = "RANGE";
+  document.getElementById("globalFilterFromDate").value = f;
+  document.getElementById("globalFilterToDate").value = t;
+  invalidateMetricsCache();
+
+  // Temporarily set excelDateMode to ALL so _prevRunCustomExcelExport uses the date-filtered txs or we filter manually
+  const txFilterBackup = appData.transactions;
+  appData.transactions = appData.transactions.filter(tx => (!f || tx.date >= f) && (!t || tx.date <= t));
+  document.getElementById("excelDateMode").value = "ALL";
+  try {
+    _prevRunCustomExcelExport();
+  } finally {
+    appData.transactions = txFilterBackup;
+    document.getElementById("excelDateMode").value = "RANGE";
+    document.getElementById("globalDateFilterMode").value = prevGMode;
+    document.getElementById("globalFilterFromDate").value = prevGF;
+    document.getElementById("globalFilterToDate").value = prevGT;
+    invalidateMetricsCache();
+  }
+};
+
+// ==================== AT-A-GLANCE MASTER SHEET (4-BLOCK EXCEL VIEW + SECTION FILTER) ====================
+const _origSwitchSubTab = switchSubTab;
+switchSubTab = function(sub) {
+  document.getElementById("subAtAGlanceBtn").classList.toggle("active", sub === "ataglance");
+  document.getElementById("atAGlanceView").style.display = sub === "ataglance" ? "block" : "none";
+  _origSwitchSubTab(sub);
+  if (sub === "ataglance") renderAtAGlanceView();
+};
+
+const _origRefreshV2 = refreshAllViews;
+refreshAllViews = function() {
+  _origRefreshV2();
+  if (currentSubTab === "ataglance") renderAtAGlanceView();
+};
+
+function getAtAGlanceData() {
+  const q = (document.getElementById("aagSearchInput")?.value || "").trim().toLowerCase();
+  const onlyActive = document.getElementById("aagOnlyActive")?.checked || false;
+  const txMap = getTxsByItemMap();
+
+  return appData.items
+    .filter(it => selectedCategory === "ALL" || it.category === selectedCategory)
+    .map(it => {
+      const m = computeItemMetrics(it.id);
+      const txs = (txMap[it.id] || []).slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      const lastPur = txs.find(t => t.type === "PURCHASE");
+      const lastIss = txs.find(t => t.type === "ISSUE" || t.type === "BREAKAGE");
+      return {
+        item: it,
+        m,
+        purDate: lastPur ? formatDateDDMMYYYY(lastPur.date) : "-",
+        issDate: lastIss ? formatDateDDMMYYYY(lastIss.date) : "-"
+      };
+    })
+    .filter(row => {
+      if (onlyActive && row.m.openingQty <= 0 && row.m.purchaseQty <= 0 && row.m.issuedQty <= 0 && row.m.closingQty <= 0) return false;
+      if (q && !row.item.name.toLowerCase().includes(q) && !row.item.category.toLowerCase().includes(q) && !(row.m.issuedToSummary || "").toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => (b.m.hasActivity - a.m.hasActivity) || a.item.name.localeCompare(b.item.name));
+}
+
+function renderAtAGlanceView() {
+  const sec = document.getElementById("aagSectionFilter").value;
+  const rows = getAtAGlanceData();
+  const container = document.getElementById("atAGlanceContainer");
+  if (!container) return;
+
+  const showOpen = sec === "ALL" || sec === "OPENING";
+  const showPur  = sec === "ALL" || sec === "PURCHASE";
+  const showIss  = sec === "ALL" || sec === "ISSUED";
+  const showBal  = sec === "ALL" || sec === "BALANCE";
+
+  let topGroupHeaders = "";
+  let subHeaders = "";
+
+  if (showOpen) {
+    topGroupHeaders += `<th colspan="3" class="aag-grp-open">OPENING STOCK</th>`;
+    subHeaders += `<th class="aag-sub-open">S.No</th><th class="aag-sub-open">Items</th><th class="aag-sub-open">Opening Qty</th>`;
+  }
+  if (showPur) {
+    topGroupHeaders += `<th colspan="4" class="aag-grp-pur">PURCHASE STOCK</th>`;
+    subHeaders += `<th class="aag-sub-pur">Date</th><th class="aag-sub-pur">Items</th><th class="aag-sub-pur">Pur. Qty</th><th class="aag-sub-pur">Price (₹)</th>`;
+  }
+  if (showIss) {
+    topGroupHeaders += `<th colspan="4" class="aag-grp-iss">OUTWARD / ISSUED STOCK</th>`;
+    subHeaders += `<th class="aag-sub-iss">Date</th><th class="aag-sub-iss">Items</th><th class="aag-sub-iss">Iss. Qty</th><th class="aag-sub-iss">Issued To</th>`;
+  }
+  if (showBal) {
+    topGroupHeaders += `<th colspan="3" class="aag-grp-bal">BALANCE STOCK</th>`;
+    subHeaders += `<th class="aag-sub-bal">Items</th><th class="aag-sub-bal">Bal. Qty</th><th class="aag-sub-bal">Value (₹)</th>`;
+  }
+
+  const bodyRows = rows.map((r, idx) => {
+    const it = r.item;
+    const m = r.m;
+    const itemLabel = uiPrefs.separateCategory ? `${escapeHtml(it.name)} (${escapeHtml(it.category)})` : `${escapeHtml(it.name)} <span style="color:#64748b;font-size:0.7rem;">[${escapeHtml(it.category)}]</span>`;
+    let tds = "";
+    if (showOpen) {
+      tds += `<td class="aag-sub-open">${idx + 1}</td><td class="aag-sub-open"><b>${itemLabel}</b></td><td class="aag-sub-open">${formatQty(m.openingQty, it.unit)}</td>`;
+    }
+    if (showPur) {
+      tds += `<td class="aag-sub-pur">${r.purDate}</td><td class="aag-sub-pur">${escapeHtml(it.name)}</td><td class="aag-sub-pur">${formatQty(m.purchaseQty, it.unit)}</td><td class="aag-sub-pur">₹${m.purchaseVal.toFixed(2)}</td>`;
+    }
+    if (showIss) {
+      tds += `<td class="aag-sub-iss">${r.issDate}</td><td class="aag-sub-iss">${escapeHtml(it.name)}</td><td class="aag-sub-iss">${formatQty(m.issuedQty, it.unit)}</td><td class="aag-sub-iss">${escapeHtml(m.issuedToSummary || "-")}</td>`;
+    }
+    if (showBal) {
+      const balBg = m.closingQty <= 0 ? "background:#fee2e2;color:#991b1b;font-weight:700;" : "background:#dcfce7;color:#166534;font-weight:700;";
+      tds += `<td class="aag-sub-bal"><b>${escapeHtml(it.name)}</b></td><td style="${balBg}">${formatQty(m.closingQty, it.unit)}</td><td class="aag-sub-bal">₹${m.closingVal.toFixed(2)}</td>`;
+    }
+    return `<tr>${tds}</tr>`;
+  }).join("");
+
+  container.innerHTML = `
+    <table class="aag-table">
+      <thead>
+        <tr>${topGroupHeaders}</tr>
+        <tr>${subHeaders}</tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  `;
+}
+
+function exportAtAGlanceExcel() {
+  if (typeof XLSX === "undefined") { alert("Excel library load nahi hui hai."); return; }
+  const sec = document.getElementById("aagSectionFilter").value;
+  const rows = getAtAGlanceData();
+  const showOpen = sec === "ALL" || sec === "OPENING";
+  const showPur  = sec === "ALL" || sec === "PURCHASE";
+  const showIss  = sec === "ALL" || sec === "ISSUED";
+  const showBal  = sec === "ALL" || sec === "BALANCE";
+
+  const sheetRows = rows.map((r, idx) => {
+    const obj = {};
+    obj["S.No"] = idx + 1;
+    obj["Item Name"] = `${r.item.name} (${r.item.category})`;
+    if (showOpen) obj["Opening Qty"] = formatQty(r.m.openingQty, r.item.unit);
+    if (showPur) {
+      obj["Purchase Date"] = r.purDate;
+      obj["Purchase Qty"] = formatQty(r.m.purchaseQty, r.item.unit);
+      obj["Purchase Price (Rs)"] = Number(r.m.purchaseVal.toFixed(2));
+    }
+    if (showIss) {
+      obj["Issued Date"] = r.issDate;
+      obj["Issued Qty"] = formatQty(r.m.issuedQty, r.item.unit);
+      obj["Issued Person / Room"] = r.m.issuedToSummary || "-";
+    }
+    if (showBal) {
+      obj["Balance Qty"] = formatQty(r.m.closingQty, r.item.unit);
+      obj["Balance Value (Rs)"] = Number(r.m.closingVal.toFixed(2));
+    }
+    return obj;
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheetRows), `AtAGlance_${sec}`);
+  const today = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+  downloadWorkbook(wb, `Homestay_AtAGlance_${sec}_${today}.xlsx`);
+}
+
+// ==================== PRINT PREVIEW: AT-A-GLANCE SUPPORT + EXCEL-STYLE DRAG COLUMN/ROW RESIZE ====================
+let studioColWidths = {}; // { colIdx: px }
+let studioRowHeights = {}; // { rowIdx: px }
+
+function resetStudioColRowSizes() {
+  studioColWidths = {};
+  studioRowHeights = {};
+  document.getElementById("stRowPad").value = "4";
+  document.getElementById("stColPad").value = "6";
+  renderStudioPages();
+}
+
+const _prevOpenPrintStudio = openPrintPreviewStudio;
+openPrintPreviewStudio = function() {
+  studioColWidths = {};
+  studioRowHeights = {};
+  if (currentSubTab === "ataglance") {
+    const scopeTitle = selectedCategory === "ALL" ? "All Categories" : selectedCategory;
+    const fin = computeCategoryFinancials(selectedCategory);
+    const todayStr = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+    const sec = document.getElementById("aagSectionFilter").value;
+    const list = getAtAGlanceData();
+
+    const showOpen = sec === "ALL" || sec === "OPENING";
+    const showPur  = sec === "ALL" || sec === "PURCHASE";
+    const showIss  = sec === "ALL" || sec === "ISSUED";
+    const showBal  = sec === "ALL" || sec === "BALANCE";
+
+    const headers = ["S.No", "Item Name (Category)"];
+    if (showOpen) headers.push("Opening Qty");
+    if (showPur)  headers.push("Pur. Date", "Pur. Qty", "Pur. Price (₹)");
+    if (showIss)  headers.push("Iss. Date", "Iss. Qty", "Issued To");
+    if (showBal)  headers.push("Bal. Qty", "Bal. Value (₹)");
+
+    const rows = list.map((r, idx) => {
+      const arr = [String(idx + 1), `${r.item.name} (${r.item.category})`];
+      if (showOpen) arr.push(formatQty(r.m.openingQty, r.item.unit));
+      if (showPur)  arr.push(r.purDate, formatQty(r.m.purchaseQty, r.item.unit), `₹${r.m.purchaseVal.toFixed(2)}`);
+      if (showIss)  arr.push(r.issDate, formatQty(r.m.issuedQty, r.item.unit), r.m.issuedToSummary || "-");
+      if (showBal)  arr.push(formatQty(r.m.closingQty, r.item.unit), `₹${r.m.closingVal.toFixed(2)}`);
+      return arr;
+    });
+
+    studioState = {
+      title: `Homestay Inventory — At-a-Glance (${scopeTitle})`,
+      subtitle: `Section: ${sec} | Print Date: ${todayStr}`,
+      summaryText: `Purchase Total: ₹${fin.pur.toFixed(2)}  |  Issued Total: ₹${fin.totalIssued.toFixed(2)}  |  Balance Stock Value: ₹${fin.bal.toFixed(2)}`,
+      headers,
+      rows,
+      styles: {},
+      fontFamily: "Arial, sans-serif",
+      fontSize: 9,
+      borders: true,
+      wrap: true,
+      selectedCell: null
+    };
+    studioUndoStack = [];
+    studioRedoStack = [];
+    syncStudioRibbonUI();
+    document.getElementById("printPreviewStudio").style.display = "flex";
+    renderStudioPages();
+    return;
+  }
+  _prevOpenPrintStudio();
+};
+
+const _origBuildStyledCellTag = buildStyledCellTag;
+buildStyledCellTag = function(tag, r, c, text) {
+  const st = studioState.styles[`${r}_${c}`] || {};
+  const isSel = studioState.selectedCell && studioState.selectedCell.r === r && studioState.selectedCell.c === c;
+  const borderCss = studioState.borders ? "border:1px solid #94a3b8;" : "border:1px solid transparent;";
+  const bg = st.bg || (r === -1 ? "#e2e8f0" : "#ffffff");
+  const color = st.color || "#0f172a";
+  const fw = st.bold ? "bold" : (r === -1 ? "bold" : "normal");
+  const fs = st.italic ? "italic" : "normal";
+  const td = st.underline ? "underline" : "none";
+  const align = st.align || "left";
+  const ws = studioState.wrap ? "normal" : "nowrap";
+  const wStyle = studioColWidths[c] ? `width:${studioColWidths[c]}px; min-width:${studioColWidths[c]}px; max-width:${studioColWidths[c]}px;` : "";
+  const hStyle = (r >= 0 && studioRowHeights[r]) ? `height:${studioRowHeights[r]}px;` : "";
+  const colResizer = tag === "th" ? `<span class="col-resizer" onmousedown="startColResize(event, ${c})" ontouchstart="startColResize(event, ${c})"></span>` : "";
+  const rowResizer = (c === 0 && r >= 0) ? `<span class="row-resizer" onmousedown="startRowResize(event, ${r})" ontouchstart="startRowResize(event, ${r})"></span>` : "";
+
+  return `<${tag} class="${isSel ? 'cell-selected' : ''}"
+    onclick="selectStudioCell(${r}, ${c})"
+    ondblclick="editStudioCell(${r}, ${c})"
+    style="${borderCss} background:${bg}; color:${color}; font-weight:${fw}; font-style:${fs}; text-decoration:${td}; text-align:${align}; white-space:${ws}; ${wStyle} ${hStyle} position:relative;">${escapeHtml(text)}${colResizer}${rowResizer}</${tag}>`;
+};
+
+function startColResize(e, colIdx) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startX = e.touches ? e.touches[0].clientX : e.clientX;
+  const th = e.target.parentElement;
+  const startW = th.getBoundingClientRect().width;
+
+  function onMove(ev) {
+    const curX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const newW = Math.max(28, Math.round(startW + (curX - startX)));
+    studioColWidths[colIdx] = newW;
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderStudioPages();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+}
+
+function startRowResize(e, rowIdx) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startY = e.touches ? e.touches[0].clientY : e.clientY;
+  const tr = e.target.closest("tr");
+  const startH = tr ? tr.getBoundingClientRect().height : 24;
+
+  function onMove(ev) {
+    const curY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    const newH = Math.max(16, Math.round(startH + (curY - startY)));
+    studioRowHeights[rowIdx] = newH;
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderStudioPages();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+}
 
 initApp();
 
