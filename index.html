@@ -24,7 +24,7 @@
     --warning: #d97706;
     --info: #0284c7;
   }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sanups-serif; }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 70px; }
 
   /* Header */
@@ -1045,7 +1045,7 @@
 
         <div class="form-group">
           <label id="qtyLabel">Quantity</label>
-          <input type="number" id="txQty" step="any" min="0.01" placeholder="e.g. 1000 or 150" oninput="calculatePreview()" required>
+          <input type="number" id="txQty" step="any" min="0.01" placeholder="e.g. 2 or 500" oninput="onTxQtyInput()" required>
         </div>
 
         <div class="form-group">
@@ -1066,9 +1066,14 @@
           </select>
         </div>
 
+        <div class="form-group" id="rateGroup">
+          <label id="rateLabel">Rate per Unit (₹) — Auto Total</label>
+          <input type="number" id="txRateInput" step="any" min="0" placeholder="e.g. 50 (per kg/pc)" oninput="onTxRateInput()">
+        </div>
+
         <div class="form-group" id="amountGroup">
           <label id="amountLabel">Total Purchase Amount (₹)</label>
-          <input type="number" id="txAmount" step="any" min="0" placeholder="e.g. 200" oninput="calculatePreview()">
+          <input type="number" id="txAmount" step="any" min="0" placeholder="Auto: Qty × Rate" oninput="onTxTotalAmountInput()">
         </div>
 
         <!-- ISSUED TO (Editable Dropdown + Smart Auto-Suggest Manual Input) -->
@@ -1321,7 +1326,7 @@
       <div class="form-grid" style="margin-bottom:10px;">
         <div class="form-group">
           <label id="qceQtyLabel">Quantity *</label>
-          <input type="number" id="qceQty" step="any" min="0" placeholder="Enter qty" oninput="updateQuickCellPreview()" required>
+          <input type="number" id="qceQty" step="any" min="0" placeholder="Enter qty" oninput="onQceQtyInput()" required>
         </div>
         <div class="form-group">
           <label>
@@ -1332,9 +1337,15 @@
         </div>
       </div>
 
-      <div class="form-group" style="margin-bottom:10px;" id="qceAmountGroup">
-        <label id="qceAmountLabel">Amount (₹) *</label>
-        <input type="number" id="qceAmount" step="any" min="0" placeholder="Enter total ₹" oninput="updateQuickCellPreview()">
+      <div class="form-grid" style="margin-bottom:10px;">
+        <div class="form-group" id="qceRateGroup">
+          <label>Rate per Unit (₹) — Auto Total</label>
+          <input type="number" id="qceRate" step="any" min="0" placeholder="e.g. 50" oninput="onQceRateInput()">
+        </div>
+        <div class="form-group" id="qceAmountGroup">
+          <label id="qceAmountLabel">Total Amount (₹) *</label>
+          <input type="number" id="qceAmount" step="any" min="0" placeholder="Auto: Qty × Rate" oninput="onQceAmountInput()">
+        </div>
       </div>
 
       <div class="form-group" style="margin-bottom:10px;" id="qceIssuedToGroup">
@@ -5064,14 +5075,16 @@ function renderBulkPurchaseList() {
           </div>
         </label>
         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-          <input type="number" class="bulk-qty-input" step="any" min="0.01" placeholder="Qty"
-            value="${entry.qty}" oninput="updateBulkPurchaseField('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="bpQty_${item.id}" step="any" min="0.01" placeholder="Qty"
+            value="${entry.qty}" oninput="updateBulkPurchaseAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
           <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;"
-            onchange="updateBulkPurchaseField('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">
+            onchange="updateBulkPurchaseAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">
             ${unitOpts}
           </select>
-          <input type="number" class="bulk-qty-input" step="any" min="0" placeholder="Total ₹"
-            value="${entry.amount}" oninput="updateBulkPurchaseField('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="bpRate_${item.id}" step="any" min="0" placeholder="Rate ₹"
+            value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateBulkPurchaseAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="bpAmt_${item.id}" step="any" min="0" placeholder="Total ₹"
+            value="${entry.amount}" oninput="updateBulkPurchaseAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
         </div>
       </div>
     `;
@@ -7038,6 +7051,155 @@ openHighlightColorsModal = function() {
   document.getElementById("highlightColorsModal").style.display = "";
   openFullPagePanel("highlightColorsModal");
 };
+
+// ==================== AUTO QTY × RATE = TOTAL AMOUNT (SINGLE, BULK & QUICK EDIT) ====================
+function onTxRateInput() {
+  const qty = parseFloat(document.getElementById("txQty").value) || 0;
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  if (!isNaN(rate) && qty > 0) {
+    document.getElementById("txAmount").value = Number((qty * rate).toFixed(2));
+  } else if (isNaN(rate)) {
+    document.getElementById("txAmount").value = "";
+  }
+  calculatePreview();
+}
+
+function onTxQtyInput() {
+  const type = document.getElementById("txType").value;
+  if (type === "PURCHASE" || type === "OPENING") {
+    const qty = parseFloat(document.getElementById("txQty").value) || 0;
+    const rate = parseFloat(document.getElementById("txRateInput").value);
+    if (!isNaN(rate) && rate > 0 && qty > 0) {
+      document.getElementById("txAmount").value = Number((qty * rate).toFixed(2));
+    }
+  }
+  calculatePreview();
+}
+
+function onTxTotalAmountInput() {
+  const qty = parseFloat(document.getElementById("txQty").value) || 0;
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  if (!isNaN(amt) && qty > 0) {
+    document.getElementById("txRateInput").value = Number((amt / qty).toFixed(2));
+  }
+  calculatePreview();
+}
+
+const _origUpdateFormUIV8 = updateFormUI;
+updateFormUI = function() {
+  _origUpdateFormUIV8();
+  const type = document.getElementById("txType").value;
+  const isPurOrOpen = (type === "PURCHASE" || type === "OPENING");
+  const rg = document.getElementById("rateGroup");
+  if (rg) rg.style.display = isPurOrOpen ? "flex" : "none";
+};
+
+const _origResetFormV8 = resetForm;
+resetForm = function() {
+  _origResetFormV8();
+  const rInp = document.getElementById("txRateInput");
+  if (rInp) rInp.value = "";
+};
+
+const _origEditTxV8 = editTransaction;
+editTransaction = function(txId) {
+  _origEditTxV8(txId);
+  const tx = appData.transactions.find(t => t.id === txId);
+  if (tx && tx.qty > 0 && document.getElementById("txRateInput")) {
+    document.getElementById("txRateInput").value = Number((tx.amount / tx.qty).toFixed(2));
+  }
+};
+
+// Quick Cell Edit Qty * Rate <-> Total Amount
+function onQceRateInput() {
+  const qty = parseFloat(document.getElementById("qceQty").value) || 0;
+  const rate = parseFloat(document.getElementById("qceRate").value);
+  if (!isNaN(rate) && qty > 0) {
+    document.getElementById("qceAmount").value = Number((qty * rate).toFixed(2));
+  }
+  updateQuickCellPreview();
+}
+
+function onQceQtyInput() {
+  const fieldType = document.getElementById("qceFieldType").value;
+  if (fieldType === "PURCHASE" || fieldType === "OPENING") {
+    const qty = parseFloat(document.getElementById("qceQty").value) || 0;
+    const rate = parseFloat(document.getElementById("qceRate").value);
+    if (!isNaN(rate) && rate > 0 && qty > 0) {
+      document.getElementById("qceAmount").value = Number((qty * rate).toFixed(2));
+    }
+  }
+  updateQuickCellPreview();
+}
+
+function onQceAmountInput() {
+  const qty = parseFloat(document.getElementById("qceQty").value) || 0;
+  const amt = parseFloat(document.getElementById("qceAmount").value);
+  if (!isNaN(amt) && qty > 0) {
+    document.getElementById("qceRate").value = Number((amt / qty).toFixed(2));
+  }
+  updateQuickCellPreview();
+}
+
+const _origOpenQceV8 = openQuickCellEdit;
+openQuickCellEdit = function(itemId, fieldType) {
+  _origOpenQceV8(itemId, fieldType);
+  const isOut = (fieldType === "ISSUE" || fieldType === "BREAKAGE");
+  document.getElementById("qceRateGroup").style.display = isOut ? "none" : "flex";
+  const q = parseFloat(document.getElementById("qceQty").value) || 0;
+  const a = parseFloat(document.getElementById("qceAmount").value) || 0;
+  document.getElementById("qceRate").value = (q > 0 && a > 0) ? Number((a / q).toFixed(2)) : "";
+};
+
+const _origLoadTxQceV8 = loadTxIntoQce;
+loadTxIntoQce = function(txId) {
+  _origLoadTxQceV8(txId);
+  const q = parseFloat(document.getElementById("qceQty").value) || 0;
+  const a = parseFloat(document.getElementById("qceAmount").value) || 0;
+  document.getElementById("qceRate").value = (q > 0 && a > 0) ? Number((a / q).toFixed(2)) : "";
+};
+
+// Bulk Purchase Auto Qty * Rate = Total ₹
+function updateBulkPurchaseAuto(itemId, field, val, baseUnit) {
+  if (!bulkPurchaseMap[itemId]) {
+    bulkPurchaseMap[itemId] = { qty: "", unit: baseUnit, rate: "", amount: "" };
+  }
+  const entry = bulkPurchaseMap[itemId];
+  if (field === "unit") {
+    entry.unit = val;
+  } else {
+    entry[field] = val === "" ? "" : parseFloat(val);
+  }
+
+  const q = parseFloat(entry.qty) || 0;
+  const r = parseFloat(entry.rate);
+  const a = parseFloat(entry.amount);
+
+  if (field === "rate") {
+    if (!isNaN(r) && q > 0) {
+      entry.amount = Number((q * r).toFixed(2));
+      const amtEl = document.getElementById("bpAmt_" + itemId);
+      if (amtEl) amtEl.value = entry.amount;
+    }
+  } else if (field === "qty") {
+    if (!isNaN(r) && r > 0 && q > 0) {
+      entry.amount = Number((q * r).toFixed(2));
+      const amtEl = document.getElementById("bpAmt_" + itemId);
+      if (amtEl) amtEl.value = entry.amount;
+    }
+  } else if (field === "amount") {
+    if (!isNaN(a) && q > 0) {
+      entry.rate = Number((a / q).toFixed(2));
+      const rateEl = document.getElementById("bpRate_" + itemId);
+      if (rateEl) rateEl.value = entry.rate;
+    }
+  }
+
+  if (!entry.qty && !entry.amount && !entry.rate) {
+    delete bulkPurchaseMap[itemId];
+  }
+  updateBulkPurchaseSummary();
+}
 
 initApp();
 
