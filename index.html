@@ -948,6 +948,29 @@
     display: none;
   }
 
+
+  .aag-table {
+    width: max-content !important;
+    min-width: 100%;
+    table-layout: fixed;
+  }
+  .aag-adjust-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .aag-adjust-bar select, .aag-adjust-bar input[type="range"] {
+    vertical-align: middle;
+  }
+
 </style>
 </head>
 <body>
@@ -1288,6 +1311,7 @@
         <option value="ALL">All Categories (Auto-Detect Category)</option>
       </select>
       <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkPurchaseList()">
+      <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkPurchase()" style="white-space:nowrap;">+ Add New Item</button>
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#166534;">
@@ -1655,6 +1679,16 @@
         <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">
           <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Non-Zero Opening/Balance
         </label>
+      </div>
+      <div class="aag-adjust-bar">
+        <span>Adjust Table:</span>
+        <label>Font: <input type="range" id="aagFontRange" min="8" max="15" value="11" style="width:65px;" oninput="renderAtAGlanceView()"></label>
+        <label>Row H: <input type="range" id="aagRowRange" min="20" max="80" value="28" style="width:70px;" oninput="applyGlobalAagRowHeight(this.value)"></label>
+        <label>Col:
+          <select id="aagColPicker" onchange="syncAagColSlider()" style="padding:3px 6px; border:1px solid #cbd5e1; border-radius:5px; font-size:0.74rem;"></select>
+        </label>
+        <label>Width: <input type="range" id="aagColWidthSlider" min="38" max="320" value="120" style="width:85px;" oninput="applySelectedAagColWidth(this.value)"></label>
+        <span id="aagColWidthVal" style="color:var(--primary);">120px</span>
       </div>
       <div class="table-wrap" id="atAGlanceContainer"></div>
     </div>
@@ -4838,21 +4872,6 @@ function printCurrentView() {
         window.onload = function() { window.print(); };
       <\/script>
     
-<div class="toast-banner" id="toastBanner">Data Successfully Saved!</div>
-<div class="modal-backdrop" id="saveNotifyModal" style="z-index:1300;">
-  <div class="modal" style="max-width:360px; text-align:center;">
-    <div class="modal-header" style="justify-content:center;">
-      <h3 style="color:#16a34a;">Data Saved!</h3>
-    </div>
-    <p style="font-size:0.9rem; color:#334155; margin:8px 0 16px;">
-      Aapka saara inventory data safely save ho gaya hai.
-    </p>
-    <div class="btn-row" style="justify-content:center;">
-      <button type="button" class="btn btn-primary" onclick="closeSaveNotifyToDashboard()">← Back to Dashboard</button>
-    </div>
-  </div>
-</div>
-
 </body>
     </html>
   `);
@@ -5174,7 +5193,11 @@ function renderBulkPurchaseList() {
 
   const container = document.getElementById("bulkPurchaseListContainer");
   if (items.length === 0) {
-    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Koi item nahi mila.</div>`;
+    const searchTxt = document.getElementById("bulkPurSearchInput").value.trim();
+    container.innerHTML = `<div style="padding:16px; text-align:center;">
+      <div style="color:var(--muted); margin-bottom:8px;">"${escapeHtml(searchTxt || 'Item')}" list me nahi mila.</div>
+      <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkPurchase('${escapeHtml(searchTxt)}')">+ "${escapeHtml(searchTxt || 'New Item')}" Add Karein</button>
+    </div>`;
     updateBulkPurchaseSummary();
     return;
   }
@@ -8292,10 +8315,283 @@ buildStyledCellTag = function(tag, r, c, text) {
     style="${borderCss} background:${bg}; color:${color}; font-weight:${fw}; font-style:${fs}; text-decoration:${td}; text-align:${align}; white-space:${ws} ${wStyle} ${hStyle} position:relative;">${escapeHtml(text)}${colResizer}${rowResizer}</${tag}>`;
 };
 
+
+// ==================== BULK PURCHASE + ADD NEW ITEM PREFILL & AT-A-GLANCE WIDTH/ROW FIX ====================
+openNewItemFromBulkPurchase = function(prefill = "") {
+  _returnToBulkPurchaseAfterNewItem = true;
+  const searchVal = prefill || (document.getElementById("bulkPurSearchInput")?.value.trim() || "");
+  openNewItemModal(searchVal);
+};
+
+const AAG_DEFAULT_WIDTHS = {
+  op_s: 42, op_i: 165, op_c: 110, op_q: 58, op_u: 52,
+  pu_s: 42, pu_d: 88,  pu_i: 165, pu_c: 110, pu_q: 58, pu_u: 52, pu_p: 75,
+  is_s: 42, is_d: 88,  is_i: 165, is_c: 110, is_q: 58, is_u: 52, is_t: 130, is_a: 78,
+  ba_s: 42, ba_i: 165, ba_c: 110, ba_q: 62, ba_u: 52, ba_a: 78
+};
+
+let aagGlobalRowH = 28;
+
+function applyGlobalAagRowHeight(val) {
+  aagGlobalRowH = parseInt(val, 10) || 28;
+  aagRowHeights = {};
+  renderAtAGlanceView();
+}
+
+function getEffectiveAagColWidth(key) {
+  return aagColWidths[key] || AAG_DEFAULT_WIDTHS[key] || 90;
+}
+
+function syncAagColSlider() {
+  const picker = document.getElementById("aagColPicker");
+  if (!picker || !picker.value) return;
+  const w = getEffectiveAagColWidth(picker.value);
+  document.getElementById("aagColWidthSlider").value = w;
+  document.getElementById("aagColWidthVal").textContent = w + "px";
+}
+
+function applySelectedAagColWidth(val) {
+  const picker = document.getElementById("aagColPicker");
+  if (!picker || !picker.value) return;
+  const w = parseInt(val, 10) || 90;
+  aagColWidths[picker.value] = w;
+  document.getElementById("aagColWidthVal").textContent = w + "px";
+  renderAtAGlanceView();
+}
+
+const _prevResetAagV10 = resetAagDragSizes;
+resetAagDragSizes = function() {
+  aagGlobalRowH = 28;
+  const rr = document.getElementById("aagRowRange");
+  if (rr) rr.value = "28";
+  const fr = document.getElementById("aagFontRange");
+  if (fr) fr.value = "11";
+  _prevResetAagV10();
+};
+
+// Upgrade renderAtAGlanceView with clean default widths (no crushed 15px columns!) + column picker sync
+renderAtAGlanceView = function() {
+  renderAagCatChips();
+  const sec = document.getElementById("aagSectionFilter").value;
+  const data = getAtAGlanceData();
+  const container = document.getElementById("atAGlanceContainer");
+  if (!container) return;
+
+  const fontSizePx = parseInt(document.getElementById("aagFontRange")?.value || "11", 10);
+  const showOpen = sec === "ALL" || sec === "OPENING";
+  const showPur  = sec === "ALL" || sec === "PURCHASE";
+  const showIss  = sec === "ALL" || sec === "ISSUED";
+  const showBal  = sec === "ALL" || sec === "BALANCE";
+  const isSep = aagCatMode === "SEPARATE";
+
+  function formatItemLabel(fullStr) {
+    if (aagCatMode === "WITH_ITEM") return fullStr;
+    const m = fullStr.match(/^(.*) \(([^)]+)\)$/);
+    return m ? m[1] : fullStr;
+  }
+  function extractCat(fullStr) {
+    const m = fullStr.match(/^(.*) \(([^)]+)\)$/);
+    return m ? m[2] : "-";
+  }
+
+  const activeColList = [];
+  function thCell(cls, key, label, fullGroupName) {
+    activeColList.push({ key, label: `${fullGroupName}: ${label}` });
+    const wPx = getEffectiveAagColWidth(key);
+    const w = `width:${wPx}px; min-width:${wPx}px; max-width:${wPx}px;`;
+    const ws = aagWrapText ? "white-space:normal; overflow-wrap:break-word;" : "white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+    return `<th class="${cls}" style="${w} ${ws} font-size:${fontSizePx}px;">${label}<span class="excel-col-grip" onmousedown="startAagColResize(event,'${key}')" ontouchstart="startAagColResize(event,'${key}')"></span></th>`;
+  }
+
+  let topGroupHeaders = "";
+  let subHeaders = "";
+
+  if (showOpen) {
+    topGroupHeaders += `<th colspan="${isSep ? 5 : 4}" class="aag-grp-open">Opening Stock</th>`;
+    subHeaders += thCell("aag-sub-open","op_s","S.No.","Opening") + thCell("aag-sub-open","op_i","Items","Opening") + (isSep ? thCell("aag-sub-open","op_c","Category","Opening") : "") + thCell("aag-sub-open","op_q","Qty.","Opening") + thCell("aag-sub-open","op_u","Units","Opening");
+  }
+  if (showPur) {
+    topGroupHeaders += `<th colspan="${isSep ? 7 : 6}" class="aag-grp-pur">Purchase Stock (${data.purchaseRows.length} entries)</th>`;
+    subHeaders += thCell("aag-sub-pur","pu_s","S.No.","Purchase") + thCell("aag-sub-pur","pu_d","Date","Purchase") + thCell("aag-sub-pur","pu_i","Items","Purchase") + (isSep ? thCell("aag-sub-pur","pu_c","Category","Purchase") : "") + thCell("aag-sub-pur","pu_q","Qty.","Purchase") + thCell("aag-sub-pur","pu_u","Unit","Purchase") + thCell("aag-sub-pur","pu_p","Price","Purchase");
+  }
+  if (showIss) {
+    topGroupHeaders += `<th colspan="${isSep ? 8 : 7}" class="aag-grp-iss">Outward Stock (${data.outwardRows.length} entries)</th>`;
+    subHeaders += thCell("aag-sub-iss","is_s","S.No.","Outward") + thCell("aag-sub-iss","is_d","Date","Outward") + thCell("aag-sub-iss","is_i","Items","Outward") + (isSep ? thCell("aag-sub-iss","is_c","Category","Outward") : "") + thCell("aag-sub-iss","is_q","Qty.","Outward") + thCell("aag-sub-iss","is_u","Units","Outward") + thCell("aag-sub-iss","is_t","Issued","Outward") + thCell("aag-sub-iss","is_a","Amount (₹)","Outward");
+  }
+  if (showBal) {
+    topGroupHeaders += `<th colspan="${isSep ? 6 : 5}" class="aag-grp-bal">Balance Stock</th>`;
+    subHeaders += thCell("aag-sub-bal","ba_s","S.No.","Balance") + thCell("aag-sub-bal","ba_i","Items","Balance") + (isSep ? thCell("aag-sub-bal","ba_c","Category","Balance") : "") + thCell("aag-sub-bal","ba_q","Bal. Qty.","Balance") + thCell("aag-sub-bal","ba_u","Units","Balance") + thCell("aag-sub-bal","ba_a","Amount (₹)","Balance");
+  }
+
+  // Sync Col Picker dropdown
+  const picker = document.getElementById("aagColPicker");
+  if (picker) {
+    const prevVal = picker.value;
+    picker.innerHTML = activeColList.map(c => `<option value="${c.key}">${c.label}</option>`).join("");
+    if (prevVal && activeColList.some(c => c.key === prevVal)) picker.value = prevVal;
+    else if (activeColList.some(c => c.key === "op_i")) picker.value = "op_i";
+    syncAagColSlider();
+  }
+
+  const maxLen = Math.max(
+    showOpen ? data.openingRows.length : 0,
+    showPur  ? data.purchaseRows.length : 0,
+    showIss  ? data.outwardRows.length : 0,
+    showBal  ? data.balanceRows.length : 0
+  );
+
+  const wsCell = aagWrapText ? "white-space:normal; overflow-wrap:break-word;" : "white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+  let bodyRows = "";
+  for (let i = 0; i < maxLen; i++) {
+    let tds = "";
+    let firstCellDone = false;
+    const rowGrip = `<span class="excel-row-grip" onmousedown="startAagRowResize(event,${i})" ontouchstart="startAagRowResize(event,${i})"></span>`;
+    function td(cls, key, content, extraStyle="") {
+      const wPx = getEffectiveAagColWidth(key);
+      const w = `width:${wPx}px; min-width:${wPx}px; max-width:${wPx}px;`;
+      const grip = !firstCellDone ? (firstCellDone = true, rowGrip) : "";
+      return `<td class="${cls}" style="${w} ${wsCell} font-size:${fontSizePx}px; ${extraStyle}">${content}${grip}</td>`;
+    }
+
+    if (showOpen) {
+      const o = data.openingRows[i];
+      if (o) {
+        const qBg = o.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#fef08a;color:#0f172a;font-weight:700;";
+        tds += td("aag-sub-open","op_s",o.sno) + td("aag-sub-open","op_i",escapeHtml(formatItemLabel(o.item))) + (isSep ? td("aag-sub-open","op_c",escapeHtml(extractCat(o.item))) : "") + td("","op_q",o.qty,qBg) + td("aag-sub-open","op_u",escapeHtml(o.unit));
+      } else {
+        tds += td("aag-sub-open","op_s","") + td("aag-sub-open","op_i","") + (isSep ? td("aag-sub-open","op_c","") : "") + td("aag-sub-open","op_q","") + td("aag-sub-open","op_u","");
+      }
+    }
+    if (showPur) {
+      const p = data.purchaseRows[i];
+      if (p) {
+        tds += td("aag-sub-pur","pu_s",p.sno) + td("aag-sub-pur","pu_d",p.date) + td("aag-sub-pur","pu_i",`<b>${escapeHtml(formatItemLabel(p.item))}</b>`) + (isSep ? td("aag-sub-pur","pu_c",escapeHtml(extractCat(p.item))) : "") + td("","pu_q",p.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-pur","pu_u",escapeHtml(p.unit)) + td("aag-sub-pur","pu_p",`<b>₹${p.price.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-pur","pu_s","") + td("aag-sub-pur","pu_d","") + td("aag-sub-pur","pu_i","") + (isSep ? td("aag-sub-pur","pu_c","") : "") + td("aag-sub-pur","pu_q","") + td("aag-sub-pur","pu_u","") + td("aag-sub-pur","pu_p","");
+      }
+    }
+    if (showIss) {
+      const u = data.outwardRows[i];
+      if (u) {
+        tds += td("aag-sub-iss","is_s",u.sno) + td("aag-sub-iss","is_d",u.date) + td("aag-sub-iss","is_i",`<b>${escapeHtml(formatItemLabel(u.item))}</b>`) + (isSep ? td("aag-sub-iss","is_c",escapeHtml(extractCat(u.item))) : "") + td("","is_q",u.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-iss","is_u",escapeHtml(u.unit)) + td("aag-sub-iss","is_t",escapeHtml(u.issuedTo)) + td("aag-sub-iss","is_a",`<b>₹${u.amount.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-iss","is_s","") + td("aag-sub-iss","is_d","") + td("aag-sub-iss","is_i","") + (isSep ? td("aag-sub-iss","is_c","") : "") + td("aag-sub-iss","is_q","") + td("aag-sub-iss","is_u","") + td("aag-sub-iss","is_t","") + td("aag-sub-iss","is_a","");
+      }
+    }
+    if (showBal) {
+      const b = data.balanceRows[i];
+      if (b) {
+        const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
+        tds += td("aag-sub-bal","ba_s",b.sno) + td("aag-sub-bal","ba_i",`<b>${escapeHtml(formatItemLabel(b.item))}</b>`) + (isSep ? td("aag-sub-bal","ba_c",escapeHtml(extractCat(b.item))) : "") + td("","ba_q",b.qty,bBg) + td("aag-sub-bal","ba_u",escapeHtml(b.unit)) + td("aag-sub-bal","ba_a",`<b>₹${b.val.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-bal","ba_s","") + td("aag-sub-bal","ba_i","") + (isSep ? td("aag-sub-bal","ba_c","") : "") + td("aag-sub-bal","ba_q","") + td("aag-sub-bal","ba_u","") + td("aag-sub-bal","ba_a","");
+      }
+    }
+    const rH = aagRowHeights[i] || aagGlobalRowH;
+    bodyRows += `<tr style="height:${rH}px;">${tds}</tr>`;
+  }
+
+  container.innerHTML = `<table class="aag-table"><thead><tr>${topGroupHeaders}</tr><tr>${subHeaders}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+};
+
+
+// ==================== FIX LIVE TYPING FOR QTY = AMOUNT / RATE (NO FIRST-DIGIT LOCK!) ====================
+let _qtyAutoMode = false;
+
+onTxQtyInput = function() {
+  _qtyAutoMode = false;
+  const type = document.getElementById("txType").value;
+  if (type === "PURCHASE" || type === "OPENING") {
+    const qty = parseFloat(document.getElementById("txQty").value) || 0;
+    const rate = parseFloat(document.getElementById("txRateInput").value);
+    if (!isNaN(rate) && rate > 0 && qty > 0) {
+      document.getElementById("txAmount").value = Number((qty * rate).toFixed(2));
+    }
+  }
+  calculatePreview();
+};
+
+onTxRateInput = function() {
+  const qtyEl = document.getElementById("txQty");
+  const amtEl = document.getElementById("txAmount");
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(amtEl.value);
+  const qty = parseFloat(qtyEl.value);
+
+  if ((!qty || qty <= 0 || _qtyAutoMode) && !isNaN(rate) && rate > 0 && !isNaN(amt) && amt > 0) {
+    _qtyAutoMode = true;
+    qtyEl.value = Number((amt / rate).toFixed(3));
+    calculatePreview();
+    return;
+  }
+  if (!isNaN(rate) && qty > 0) {
+    amtEl.value = Number((qty * rate).toFixed(2));
+  } else if (isNaN(rate)) {
+    amtEl.value = "";
+  }
+  calculatePreview();
+};
+
+onTxTotalAmountInput = function() {
+  const qtyEl = document.getElementById("txQty");
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  const qty = parseFloat(qtyEl.value);
+
+  if ((!qty || qty <= 0 || _qtyAutoMode) && !isNaN(rate) && rate > 0) {
+    if (!isNaN(amt) && amt > 0) {
+      _qtyAutoMode = true;
+      qtyEl.value = Number((amt / rate).toFixed(3));
+    } else {
+      _qtyAutoMode = false;
+      qtyEl.value = "";
+    }
+    calculatePreview();
+    return;
+  }
+  if (!isNaN(amt) && qty > 0) {
+    document.getElementById("txRateInput").value = Number((amt / qty).toFixed(2));
+  }
+  calculatePreview();
+};
+
+calcQtyFromAmtAndRate = function() {
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  if (!rate || rate <= 0 || !amt || amt <= 0) {
+    alert("Pehle 'Rate per Unit (₹)' (jaise 480) aur 'Total Purchase Amount (₹)' (jaise 100) daalein.");
+    return;
+  }
+  _qtyAutoMode = true;
+  document.getElementById("txQty").value = Number((amt / rate).toFixed(3));
+  calculatePreview();
+};
+
+const _origResetV11 = resetForm;
+resetForm = function() {
+  _qtyAutoMode = false;
+  _origResetV11();
+};
+
 setTimeout(() => {
   setupPwaManifestAndIcon();
   registerPwaServiceWorker();
 }, 300);
 </script>
+
+<div class="toast-banner" id="toastBanner">Data Successfully Saved!</div>
+<div class="modal-backdrop" id="saveNotifyModal" style="z-index:1300;">
+  <div class="modal" style="max-width:360px; text-align:center;">
+    <div class="modal-header" style="justify-content:center;">
+      <h3 style="color:#16a34a;">Data Saved!</h3>
+    </div>
+    <p style="font-size:0.9rem; color:#334155; margin:8px 0 16px;">
+      Aapka saara inventory data safely save ho gaya hai.
+    </p>
+    <div class="btn-row" style="justify-content:center;">
+      <button type="button" class="btn btn-primary" onclick="closeSaveNotifyToDashboard()">← Back to Dashboard</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
