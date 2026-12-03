@@ -850,6 +850,37 @@
     background: rgba(37, 99, 235, 0.45);
   }
 
+
+  .aag-cat-filter-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+  .aag-cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .aag-cat-chip {
+    padding: 4px 10px;
+    border-radius: 99px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .aag-cat-chip.active {
+    background: #1e3a8a;
+    color: #fff;
+    border-color: #1e3a8a;
+  }
+
 </style>
 </head>
 <body>
@@ -1276,10 +1307,20 @@
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
+      <div class="aag-cat-filter-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span style="font-size:0.76rem; font-weight:700; color:#334155;">Category Filter (1 ya Multiple Categories Select Karein — Opening, Purchase, Outward &amp; Balance sab par apply hoga):</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm btn-primary" onclick="selectAllAagCategories(true)">All Categories / All Items</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="selectAllAagCategories(false)">Clear</button>
+          </div>
+        </div>
+        <div class="aag-cat-chips" id="aagCatChips"></div>
+      </div>
       <div class="filter-bar">
         <input type="text" id="aagSearchInput" placeholder="Search item, category, issued to..." oninput="renderAtAGlanceView()">
         <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">
-          <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Active Items (Qty &gt; 0)
+          <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Non-Zero Opening/Balance
         </label>
       </div>
       <div class="table-wrap" id="atAGlanceContainer"></div>
@@ -6392,36 +6433,159 @@ refreshAllViews = function() {
   if (currentSubTab === "ataglance") renderAtAGlanceView();
 };
 
+let aagSelectedCats = null; // null means ALL categories
+
+function initAagCategoriesIfNeeded() {
+  if (aagSelectedCats === null) {
+    aagSelectedCats = new Set(appData.categoryDefs.map(c => c.name));
+  }
+}
+
+function renderAagCatChips() {
+  initAagCategoriesIfNeeded();
+  const wrap = document.getElementById("aagCatChips");
+  if (!wrap) return;
+  const allSelected = aagSelectedCats.size === appData.categoryDefs.length;
+  let html = `<button type="button" class="aag-cat-chip ${allSelected ? 'active' : ''}" onclick="selectAllAagCategories(true)">All Categories</button>`;
+  appData.categoryDefs.forEach(c => {
+    const isAct = aagSelectedCats.has(c.name);
+    html += `<button type="button" class="aag-cat-chip ${isAct ? 'active' : ''}" onclick="toggleAagCategory('${escapeHtml(c.name)}')">${escapeHtml(c.name)}</button>`;
+  });
+  wrap.innerHTML = html;
+}
+
+function selectAllAagCategories(flag) {
+  if (flag) {
+    aagSelectedCats = new Set(appData.categoryDefs.map(c => c.name));
+  } else {
+    aagSelectedCats = new Set();
+  }
+  renderAtAGlanceView();
+}
+
+function toggleAagCategory(catName) {
+  initAagCategoriesIfNeeded();
+  if (aagSelectedCats.has(catName)) aagSelectedCats.delete(catName);
+  else aagSelectedCats.add(catName);
+  renderAtAGlanceView();
+}
+
+function splitCompactQtyUnit(qty, baseUnit) {
+  const q = Number(qty) || 0;
+  const u = (baseUnit || "").toLowerCase();
+  if (u === "gm") {
+    if (q >= 1000) return { qStr: String(parseFloat((q / 1000).toFixed(3))), uStr: "kg" };
+    return { qStr: String(parseFloat(q.toFixed(2))), uStr: "gm" };
+  }
+  if (u === "ml") {
+    if (q >= 1000) return { qStr: String(parseFloat((q / 1000).toFixed(3))), uStr: "ltr" };
+    return { qStr: String(parseFloat(q.toFixed(2))), uStr: "ml" };
+  }
+  return { qStr: String(parseFloat(q.toFixed(2))), uStr: baseUnit || "" };
+}
+
 function getAtAGlanceData() {
+  initAagCategoriesIfNeeded();
   const q = (document.getElementById("aagSearchInput")?.value || "").trim().toLowerCase();
   const onlyActive = document.getElementById("aagOnlyActive")?.checked || false;
-  const txMap = getTxsByItemMap();
 
-  return appData.items
-    .filter(it => selectedCategory === "ALL" || it.category === selectedCategory)
-    .map(it => {
-      const m = computeItemMetrics(it.id);
-      const txs = (txMap[it.id] || []).slice().sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-      const lastPur = txs.find(t => t.type === "PURCHASE");
-      const lastIss = txs.find(t => t.type === "ISSUE" || t.type === "BREAKAGE");
-      return {
-        item: it,
-        m,
-        purDate: lastPur ? formatDateDDMMYYYY(lastPur.date) : "-",
-        issDate: lastIss ? formatDateDDMMYYYY(lastIss.date) : "-"
-      };
-    })
-    .filter(row => {
-      if (onlyActive && row.m.openingQty <= 0 && row.m.purchaseQty <= 0 && row.m.issuedQty <= 0 && row.m.closingQty <= 0) return false;
-      if (q && !row.item.name.toLowerCase().includes(q) && !row.item.category.toLowerCase().includes(q) && !(row.m.issuedToSummary || "").toLowerCase().includes(q)) return false;
+  const isAllowedCat = (cat) => {
+    if (selectedCategory !== "ALL" && cat !== selectedCategory) return false;
+    return aagSelectedCats.has(cat);
+  };
+
+  // 1. Opening & Balance Lists (Master items filtered by selected categories)
+  const filteredItems = appData.items
+    .filter(it => isAllowedCat(it.category))
+    .map(it => computeItemMetrics(it.id))
+    .filter(m => {
+      if (!m) return false;
+      if (onlyActive && m.openingQty <= 0 && m.closingQty <= 0) return false;
+      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q)) return false;
       return true;
     })
-    .sort((a, b) => (b.m.hasActivity - a.m.hasActivity) || a.item.name.localeCompare(b.item.name));
+    .sort((a, b) => (b.hasActivity - a.hasActivity) || a.item.name.localeCompare(b.item.name));
+
+  const openingRows = filteredItems.map((m, idx) => {
+    const qu = splitCompactQtyUnit(m.openingQty, m.item.unit);
+    return {
+      sno: idx + 1,
+      item: `${m.item.name} (${m.item.category})`,
+      qty: qu.qStr,
+      unit: m.openingQty > 0 ? qu.uStr : "",
+      rawQty: m.openingQty
+    };
+  });
+
+  const balanceRows = filteredItems.map((m, idx) => {
+    const qu = splitCompactQtyUnit(m.closingQty, m.item.unit);
+    return {
+      sno: idx + 1,
+      item: `${m.item.name} (${m.item.category})`,
+      qty: qu.qStr,
+      unit: m.closingQty > 0 ? qu.uStr : "",
+      rawQty: m.closingQty,
+      val: Number(m.closingVal.toFixed(2))
+    };
+  });
+
+  // 2. Purchase List = ONLY actual PURCHASE transactions
+  const purchaseTxs = appData.transactions
+    .filter(t => {
+      if (t.type !== "PURCHASE") return false;
+      if (!txMatchesGlobalDateFilter(t.date)) return false;
+      const it = appData.items.find(i => i.id === t.itemId);
+      if (!it || !isAllowedCat(it.category)) return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q) && !(t.note || "").toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+
+  const purchaseRows = purchaseTxs.map((t, idx) => {
+    const it = appData.items.find(i => i.id === t.itemId);
+    const qu = splitCompactQtyUnit(t.qty, it.unit);
+    return {
+      sno: idx + 1,
+      date: formatDateDDMMYYYY(t.date),
+      item: `${it.name} (${it.category})`,
+      qty: qu.qStr,
+      unit: qu.uStr,
+      price: Number((t.amount || 0).toFixed(2))
+    };
+  });
+
+  // 3. Outward / Issued List = ONLY actual ISSUE / BREAKAGE transactions
+  const outwardTxs = appData.transactions
+    .filter(t => {
+      if (t.type !== "ISSUE" && t.type !== "BREAKAGE") return false;
+      if (!txMatchesGlobalDateFilter(t.date)) return false;
+      const it = appData.items.find(i => i.id === t.itemId);
+      if (!it || !isAllowedCat(it.category)) return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q) && !(t.issuedTo || "").toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+
+  const outwardRows = outwardTxs.map((t, idx) => {
+    const it = appData.items.find(i => i.id === t.itemId);
+    const qu = splitCompactQtyUnit(t.qty, it.unit);
+    return {
+      sno: idx + 1,
+      date: formatDateDDMMYYYY(t.date),
+      item: `${it.name} (${it.category})`,
+      qty: qu.qStr,
+      unit: qu.uStr,
+      issuedTo: t.issuedTo || "-"
+    };
+  });
+
+  return { openingRows, purchaseRows, outwardRows, balanceRows };
 }
 
 function renderAtAGlanceView() {
+  renderAagCatChips();
   const sec = document.getElementById("aagSectionFilter").value;
-  const rows = getAtAGlanceData();
+  const data = getAtAGlanceData();
   const container = document.getElementById("atAGlanceContainer");
   if (!container) return;
 
@@ -6434,42 +6598,72 @@ function renderAtAGlanceView() {
   let subHeaders = "";
 
   if (showOpen) {
-    topGroupHeaders += `<th colspan="3" class="aag-grp-open">OPENING STOCK</th>`;
-    subHeaders += `<th class="aag-sub-open">S.No</th><th class="aag-sub-open">Items</th><th class="aag-sub-open">Opening Qty</th>`;
+    topGroupHeaders += `<th colspan="4" class="aag-grp-open">Opening Stock</th>`;
+    subHeaders += `<th class="aag-sub-open">S.No.</th><th class="aag-sub-open">Items</th><th class="aag-sub-open">Qty.</th><th class="aag-sub-open">Units</th>`;
   }
   if (showPur) {
-    topGroupHeaders += `<th colspan="4" class="aag-grp-pur">PURCHASE STOCK</th>`;
-    subHeaders += `<th class="aag-sub-pur">Date</th><th class="aag-sub-pur">Items</th><th class="aag-sub-pur">Pur. Qty</th><th class="aag-sub-pur">Price (₹)</th>`;
+    topGroupHeaders += `<th colspan="6" class="aag-grp-pur">Purchase Stock (${data.purchaseRows.length} entries)</th>`;
+    subHeaders += `<th class="aag-sub-pur">S.No.</th><th class="aag-sub-pur">Date</th><th class="aag-sub-pur">Items</th><th class="aag-sub-pur">Qty.</th><th class="aag-sub-pur">Unit</th><th class="aag-sub-pur">Price</th>`;
   }
   if (showIss) {
-    topGroupHeaders += `<th colspan="4" class="aag-grp-iss">OUTWARD / ISSUED STOCK</th>`;
-    subHeaders += `<th class="aag-sub-iss">Date</th><th class="aag-sub-iss">Items</th><th class="aag-sub-iss">Iss. Qty</th><th class="aag-sub-iss">Issued To</th>`;
+    topGroupHeaders += `<th colspan="6" class="aag-grp-iss">Outward Stock (${data.outwardRows.length} entries)</th>`;
+    subHeaders += `<th class="aag-sub-iss">S.No.</th><th class="aag-sub-iss">Date</th><th class="aag-sub-iss">Items</th><th class="aag-sub-iss">Qty.</th><th class="aag-sub-iss">Units</th><th class="aag-sub-iss">Issued</th>`;
   }
   if (showBal) {
-    topGroupHeaders += `<th colspan="3" class="aag-grp-bal">BALANCE STOCK</th>`;
-    subHeaders += `<th class="aag-sub-bal">Items</th><th class="aag-sub-bal">Bal. Qty</th><th class="aag-sub-bal">Value (₹)</th>`;
+    topGroupHeaders += `<th colspan="4" class="aag-grp-bal">Balance Stock</th>`;
+    subHeaders += `<th class="aag-sub-bal">S.No.</th><th class="aag-sub-bal">Items</th><th class="aag-sub-bal">Bal. Qty.</th><th class="aag-sub-bal">Units</th>`;
   }
 
-  const bodyRows = rows.map((r, idx) => {
-    const it = r.item;
-    const m = r.m;
-    const itemLabel = uiPrefs.separateCategory ? `${escapeHtml(it.name)} (${escapeHtml(it.category)})` : `${escapeHtml(it.name)} <span style="color:#64748b;font-size:0.7rem;">[${escapeHtml(it.category)}]</span>`;
+  const maxLen = Math.max(
+    showOpen ? data.openingRows.length : 0,
+    showPur  ? data.purchaseRows.length : 0,
+    showIss  ? data.outwardRows.length : 0,
+    showBal  ? data.balanceRows.length : 0
+  );
+
+  let bodyRows = "";
+  for (let i = 0; i < maxLen; i++) {
     let tds = "";
     if (showOpen) {
-      tds += `<td class="aag-sub-open">${idx + 1}</td><td class="aag-sub-open"><b>${itemLabel}</b></td><td class="aag-sub-open">${formatQty(m.openingQty, it.unit)}</td>`;
+      const o = data.openingRows[i];
+      if (o) {
+        const qBg = o.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#fef08a;color:#0f172a;font-weight:700;";
+        tds += `<td class="aag-sub-open">${o.sno}</td><td class="aag-sub-open">${escapeHtml(o.item)}</td><td style="${qBg}">${o.qty}</td><td class="aag-sub-open">${escapeHtml(o.unit)}</td>`;
+      } else {
+        tds += `<td class="aag-sub-open"></td><td class="aag-sub-open"></td><td class="aag-sub-open"></td><td class="aag-sub-open"></td>`;
+      }
     }
     if (showPur) {
-      tds += `<td class="aag-sub-pur">${r.purDate}</td><td class="aag-sub-pur">${escapeHtml(it.name)}</td><td class="aag-sub-pur">${formatQty(m.purchaseQty, it.unit)}</td><td class="aag-sub-pur">₹${m.purchaseVal.toFixed(2)}</td>`;
+      const p = data.purchaseRows[i];
+      if (p) {
+        tds += `<td class="aag-sub-pur">${p.sno}</td><td class="aag-sub-pur">${p.date}</td><td class="aag-sub-pur"><b>${escapeHtml(p.item)}</b></td><td style="background:#fef08a;font-weight:700;">${p.qty}</td><td class="aag-sub-pur">${escapeHtml(p.unit)}</td><td class="aag-sub-pur"><b>₹${p.price.toFixed(2)}</b></td>`;
+      } else {
+        tds += `<td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td>`;
+      }
     }
     if (showIss) {
-      tds += `<td class="aag-sub-iss">${r.issDate}</td><td class="aag-sub-iss">${escapeHtml(it.name)}</td><td class="aag-sub-iss">${formatQty(m.issuedQty, it.unit)}</td><td class="aag-sub-iss">${escapeHtml(m.issuedToSummary || "-")}</td>`;
+      const u = data.outwardRows[i];
+      if (u) {
+        tds += `<td class="aag-sub-iss">${u.sno}</td><td class="aag-sub-iss">${u.date}</td><td class="aag-sub-iss"><b>${escapeHtml(u.item)}</b></td><td style="background:#fef08a;font-weight:700;">${u.qty}</td><td class="aag-sub-iss">${escapeHtml(u.unit)}</td><td class="aag-sub-iss">${escapeHtml(u.issuedTo)}</td>`;
+      } else {
+        tds += `<td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td>`;
+      }
     }
     if (showBal) {
-      const balBg = m.closingQty <= 0 ? "background:#fee2e2;color:#991b1b;font-weight:700;" : "background:#dcfce7;color:#166534;font-weight:700;";
-      tds += `<td class="aag-sub-bal"><b>${escapeHtml(it.name)}</b></td><td style="${balBg}">${formatQty(m.closingQty, it.unit)}</td><td class="aag-sub-bal">₹${m.closingVal.toFixed(2)}</td>`;
+      const b = data.balanceRows[i];
+      if (b) {
+        const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
+        tds += `<td class="aag-sub-bal">${b.sno}</td><td class="aag-sub-bal"><b>${escapeHtml(b.item)}</b></td><td style="${bBg}">${b.qty}</td><td class="aag-sub-bal">${escapeHtml(b.unit)}</td>`;
+      } else {
+        tds += `<td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td>`;
+      }
     }
-    return `<tr>${tds}</tr>`;
-  }).join("");
+    bodyRows += `<tr>${tds}</tr>`;
+  }
+
+  if (maxLen === 0) {
+    bodyRows = `<tr><td colspan="20" style="text-align:center; padding:16px; color:var(--muted);">Selected category/filter me abhi koi data nahi hai.</td></tr>`;
+  }
 
   container.innerHTML = `
     <table class="aag-table">
@@ -6485,38 +6679,83 @@ function renderAtAGlanceView() {
 function exportAtAGlanceExcel() {
   if (typeof XLSX === "undefined") { alert("Excel library load nahi hui hai."); return; }
   const sec = document.getElementById("aagSectionFilter").value;
-  const rows = getAtAGlanceData();
+  const data = getAtAGlanceData();
   const showOpen = sec === "ALL" || sec === "OPENING";
   const showPur  = sec === "ALL" || sec === "PURCHASE";
   const showIss  = sec === "ALL" || sec === "ISSUED";
   const showBal  = sec === "ALL" || sec === "BALANCE";
 
-  const sheetRows = rows.map((r, idx) => {
-    const obj = {};
-    obj["S.No"] = idx + 1;
-    obj["Item Name"] = `${r.item.name} (${r.item.category})`;
-    if (showOpen) obj["Opening Qty"] = formatQty(r.m.openingQty, r.item.unit);
+  const row1 = [];
+  const row2 = [];
+  const merges = [];
+  let colPtr = 0;
+
+  if (showOpen) {
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 3 } });
+    row1.push("Opening Stock", "", "", "");
+    row2.push("S.No.", "Items", "Qty.", "Units");
+    colPtr += 4;
+  }
+  if (showPur) {
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 5 } });
+    row1.push("Purchase Stock", "", "", "", "", "");
+    row2.push("S.No.", "Date", "Items", "Qty.", "Unit", "Price");
+    colPtr += 6;
+  }
+  if (showIss) {
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 5 } });
+    row1.push("Outward Stock", "", "", "", "", "");
+    row2.push("S.No.", "Date", "Items", "Qty.", "Units", "Issued");
+    colPtr += 6;
+  }
+  if (showBal) {
+    merges.push({ s: { r: 0, c: colPtr }, e: { r: 0, c: colPtr + 3 } });
+    row1.push("Balance Stock", "", "", "");
+    row2.push("S.No.", "Items", "Bal. Qty.", "Units");
+    colPtr += 4;
+  }
+
+  const aoa = [row1, row2];
+  const maxLen = Math.max(
+    showOpen ? data.openingRows.length : 0,
+    showPur  ? data.purchaseRows.length : 0,
+    showIss  ? data.outwardRows.length : 0,
+    showBal  ? data.balanceRows.length : 0
+  );
+
+  for (let i = 0; i < maxLen; i++) {
+    const r = [];
+    if (showOpen) {
+      const o = data.openingRows[i];
+      if (o) r.push(o.sno, o.item, Number(o.qty), o.unit);
+      else r.push("", "", "", "");
+    }
     if (showPur) {
-      obj["Purchase Date"] = r.purDate;
-      obj["Purchase Qty"] = formatQty(r.m.purchaseQty, r.item.unit);
-      obj["Purchase Price (Rs)"] = Number(r.m.purchaseVal.toFixed(2));
+      const p = data.purchaseRows[i];
+      if (p) r.push(p.sno, p.date, p.item, Number(p.qty), p.unit, p.price);
+      else r.push("", "", "", "", "", "");
     }
     if (showIss) {
-      obj["Issued Date"] = r.issDate;
-      obj["Issued Qty"] = formatQty(r.m.issuedQty, r.item.unit);
-      obj["Issued Person / Room"] = r.m.issuedToSummary || "-";
+      const u = data.outwardRows[i];
+      if (u) r.push(u.sno, u.date, u.item, Number(u.qty), u.unit, u.issuedTo);
+      else r.push("", "", "", "", "", "");
     }
     if (showBal) {
-      obj["Balance Qty"] = formatQty(r.m.closingQty, r.item.unit);
-      obj["Balance Value (Rs)"] = Number(r.m.closingVal.toFixed(2));
+      const b = data.balanceRows[i];
+      if (b) r.push(b.sno, b.item, Number(b.qty), b.unit);
+      else r.push("", "", "", "");
     }
-    return obj;
-  });
+    aoa.push(r);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!merges"] = merges;
+  ws["!cols"] = row2.map(h => ({ wch: h === "Items" || h === "Issued" ? 24 : (h === "Date" ? 12 : 9) }));
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheetRows), `AtAGlance_${sec}`);
+  XLSX.utils.book_append_sheet(wb, ws, `Stock_${sec}`);
   const today = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
-  downloadWorkbook(wb, `Homestay_AtAGlance_${sec}_${today}.xlsx`);
+  downloadWorkbook(wb, `Homestay_Master_Sheet_${sec}_${today}.xlsx`);
 }
 
 // ==================== PRINT PREVIEW: AT-A-GLANCE SUPPORT + EXCEL-STYLE DRAG COLUMN/ROW RESIZE ====================
@@ -6540,27 +6779,47 @@ openPrintPreviewStudio = function() {
     const fin = computeCategoryFinancials(selectedCategory);
     const todayStr = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
     const sec = document.getElementById("aagSectionFilter").value;
-    const list = getAtAGlanceData();
+    const data = getAtAGlanceData();
 
     const showOpen = sec === "ALL" || sec === "OPENING";
     const showPur  = sec === "ALL" || sec === "PURCHASE";
     const showIss  = sec === "ALL" || sec === "ISSUED";
     const showBal  = sec === "ALL" || sec === "BALANCE";
 
-    const headers = ["S.No", "Item Name (Category)"];
-    if (showOpen) headers.push("Opening Qty");
-    if (showPur)  headers.push("Pur. Date", "Pur. Qty", "Pur. Price (₹)");
-    if (showIss)  headers.push("Iss. Date", "Iss. Qty", "Issued To");
-    if (showBal)  headers.push("Bal. Qty", "Bal. Value (₹)");
+    const headers = [];
+    if (showOpen) headers.push("Op. S.No", "Opening Items", "Op. Qty", "Op. Unit");
+    if (showPur)  headers.push("Pur. S.No", "Pur. Date", "Purchase Items", "Pur. Qty", "Pur. Unit", "Price (₹)");
+    if (showIss)  headers.push("Iss. S.No", "Iss. Date", "Outward Items", "Iss. Qty", "Iss. Unit", "Issued To");
+    if (showBal)  headers.push("Bal. S.No", "Balance Items", "Bal. Qty", "Bal. Unit");
 
-    const rows = list.map((r, idx) => {
-      const arr = [String(idx + 1), `${r.item.name} (${r.item.category})`];
-      if (showOpen) arr.push(formatQty(r.m.openingQty, r.item.unit));
-      if (showPur)  arr.push(r.purDate, formatQty(r.m.purchaseQty, r.item.unit), `₹${r.m.purchaseVal.toFixed(2)}`);
-      if (showIss)  arr.push(r.issDate, formatQty(r.m.issuedQty, r.item.unit), r.m.issuedToSummary || "-");
-      if (showBal)  arr.push(formatQty(r.m.closingQty, r.item.unit), `₹${r.m.closingVal.toFixed(2)}`);
-      return arr;
-    });
+    const maxLen = Math.max(
+      showOpen ? data.openingRows.length : 0,
+      showPur  ? data.purchaseRows.length : 0,
+      showIss  ? data.outwardRows.length : 0,
+      showBal  ? data.balanceRows.length : 0
+    );
+
+    const rows = [];
+    for (let i = 0; i < maxLen; i++) {
+      const r = [];
+      if (showOpen) {
+        const o = data.openingRows[i];
+        if (o) r.push(String(o.sno), o.item, o.qty, o.unit); else r.push("", "", "", "");
+      }
+      if (showPur) {
+        const p = data.purchaseRows[i];
+        if (p) r.push(String(p.sno), p.date, p.item, p.qty, p.unit, `₹${p.price.toFixed(2)}`); else r.push("", "", "", "", "", "");
+      }
+      if (showIss) {
+        const u = data.outwardRows[i];
+        if (u) r.push(String(u.sno), u.date, u.item, u.qty, u.unit, u.issuedTo); else r.push("", "", "", "", "", "");
+      }
+      if (showBal) {
+        const b = data.balanceRows[i];
+        if (b) r.push(String(b.sno), b.item, b.qty, b.unit); else r.push("", "", "", "");
+      }
+      rows.push(r);
+    }
 
     studioState = {
       title: `Homestay Inventory — At-a-Glance (${scopeTitle})`,
