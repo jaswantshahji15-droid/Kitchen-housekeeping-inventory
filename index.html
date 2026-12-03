@@ -24,7 +24,7 @@
     --warning: #d97706;
     --info: #0284c7;
   }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sanups-serif; }
   body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 70px; }
 
   /* Header */
@@ -1352,10 +1352,13 @@
       <div class="btn-row">
         <button type="submit" class="btn btn-primary">Save Changes</button>
         <button type="button" class="btn btn-success" onclick="addAnotherSameDateFromQce()">+ Add New Entry (Same Date)</button>
+        <button type="button" class="btn btn-del" id="btnQceDeleteSingle" onclick="deleteSingleEntryFromQce()" style="display:none;">Delete This Entry</button>
+        <button type="button" class="btn btn-del" id="btnQceDeleteAll" onclick="deleteAllEntriesFromQce()" style="display:none;">Delete All Entries</button>
         <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
         <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
       </div>
     </form>
+    <div id="qceEntriesListWrap" style="margin-top:14px;"></div>
 </div>
 <div class="full-entry-page" id="manageUnitsModal">
     <div class="card-header">
@@ -1874,6 +1877,23 @@
 
 <!-- Modal: Custom Purchase & Issued Highlight Colors -->
 
+
+
+<!-- Modal: App Close / Back Button Confirmation -->
+<div class="modal-backdrop" id="exitConfirmModal" style="z-index:1200;">
+  <div class="modal" style="max-width:380px; text-align:center;">
+    <div class="modal-header" style="justify-content:center;">
+      <h3>App Close Confirmation</h3>
+    </div>
+    <p style="font-size:0.9rem; color:#334155; margin:8px 0 16px;">
+      Kya aap app close karna chahte hain?
+    </p>
+    <div class="btn-row" style="justify-content:center; gap:10px;">
+      <button type="button" class="btn btn-primary" onclick="stayInDashboardFromExit()">No, Dashboard Par Rahein</button>
+      <button type="button" class="btn btn-del" onclick="confirmExitApp()">Yes, App Close Karein</button>
+    </div>
+  </div>
+</div>
 
 <!-- Modal: Low Stock Alerts -->
 <div class="modal-backdrop" id="lowStockModal">
@@ -2759,7 +2779,6 @@ function addQuickRecipient(e) {
   }
   appData.recipients.push(val);
   inp.value = "";
-  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -2770,7 +2789,6 @@ function editQuickRecipient(idx) {
   const updated = prompt("Naam edit karein:", oldName);
   if (!updated || !updated.trim()) return;
   appData.recipients[idx] = updated.trim();
-  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -2779,7 +2797,6 @@ function editQuickRecipient(idx) {
 function deleteQuickRecipient(idx) {
   if (!confirm(`"${appData.recipients[idx]}" ko dropdown list se hatayein?`)) return;
   appData.recipients.splice(idx, 1);
-  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderRecipientsManageList();
@@ -3644,7 +3661,6 @@ function deleteTransaction(txId) {
   if (!confirm("Kya aap is entry ko delete karna chahte hain? Stock apne aap recalculate ho jayega.")) return;
   appData.transactions = appData.transactions.filter(t => t.id !== txId);
   selectedHistoryIds.delete(txId);
-  if (issuedTo) rememberRecipient(issuedTo);
   saveStorage();
   populateRecipientDropdowns();
   renderCategoryButtons();
@@ -7024,6 +7040,219 @@ openHighlightColorsModal = function() {
 };
 
 initApp();
+
+// ==================== FIX WHITE SCREEN ON FULL-PAGE PANEL & BACK-BUTTON CONFIRMATION ====================
+openFullPagePanel = function(panelId) {
+  hideDashboardForEntry();
+  FULL_PAGE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove("active-page");
+      el.style.display = "";
+    }
+  });
+  const target = document.getElementById(panelId);
+  if (target) {
+    target.classList.add("active-page");
+    target.style.display = "block";
+    try { history.pushState({ panel: panelId }, "", location.href); } catch (e) {}
+  } else {
+    backToDashboardView();
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+const _prevBackDashV7 = backToDashboardView;
+backToDashboardView = function() {
+  FULL_PAGE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove("active-page");
+      el.style.display = "";
+    }
+  });
+  _prevBackDashV7();
+};
+
+// Override Quick Cell Edit to list all entries of that item & type with Edit/Delete buttons + Delete This / Delete All buttons
+const _prevOpenQceV7 = openQuickCellEdit;
+openQuickCellEdit = function(itemId, fieldType) {
+  _prevOpenQceV7(itemId, fieldType);
+  renderQceEntriesList(itemId, fieldType);
+};
+
+function renderQceEntriesList(itemId, fieldType) {
+  const matchingTxs = appData.transactions
+    .filter(t => t.itemId === itemId && t.type === fieldType)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+  const curTxId = document.getElementById("qceTxId").value;
+  document.getElementById("btnQceDeleteSingle").style.display = curTxId ? "inline-block" : "none";
+  document.getElementById("btnQceDeleteAll").style.display = matchingTxs.length > 0 ? "inline-block" : "none";
+
+  const item = appData.items.find(i => i.id === itemId);
+  const unit = item ? item.unit : "";
+  const wrap = document.getElementById("qceEntriesListWrap");
+
+  if (matchingTxs.length === 0) {
+    wrap.innerHTML = `<div style="font-size:0.8rem; color:var(--muted);">Abhi is item ki koi ${fieldType} entry nahi hai. Upar se nayi entry add karein.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div style="font-size:0.82rem; font-weight:700; color:var(--primary); margin-bottom:6px;">
+      Is Item ki Saari ${fieldType} Entries (${matchingTxs.length}) — Yahan se Edit ya Delete Karein:
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Qty</th>
+            <th>Amount (₹)</th>
+            <th>Issued To</th>
+            <th>Vender / Bill No.</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${matchingTxs.map(t => `
+            <tr style="${t.id === curTxId ? 'background:#eff6ff;' : ''}">
+              <td>${formatDateDDMMYYYY(t.date)}</td>
+              <td>${formatQty(t.qty, unit)}</td>
+              <td>₹${Number(t.amount).toFixed(2)}</td>
+              <td>${escapeHtml(t.issuedTo || "-")}</td>
+              <td>${escapeHtml(t.note || "-")}</td>
+              <td>
+                <button type="button" class="btn-sm btn-edit" onclick="loadTxIntoQce('${t.id}')">Edit</button>
+                <button type="button" class="btn-sm btn-del" onclick="deleteSpecificTxFromQce('${t.id}', '${itemId}', '${fieldType}')">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function loadTxIntoQce(txId) {
+  const tx = appData.transactions.find(t => t.id === txId);
+  if (!tx) return;
+  document.getElementById("qceTxId").value = tx.id;
+  document.getElementById("qceDate").value = tx.date;
+  document.getElementById("qceQty").value = tx.qty;
+  document.getElementById("qceAmount").value = tx.amount;
+  document.getElementById("qceIssuedTo").value = tx.issuedTo || "";
+  document.getElementById("qceNote").value = tx.note || "";
+  updateQuickCellPreview();
+  renderQceEntriesList(tx.itemId, tx.type);
+}
+
+function deleteSpecificTxFromQce(txId, itemId, fieldType) {
+  if (!confirm("Kya aap is entry ko delete karna chahte hain?")) return;
+  appData.transactions = appData.transactions.filter(t => t.id !== txId);
+  if (document.getElementById("qceTxId").value === txId) {
+    document.getElementById("qceTxId").value = "";
+    document.getElementById("qceQty").value = "";
+    document.getElementById("qceAmount").value = "";
+  }
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderQceEntriesList(itemId, fieldType);
+}
+
+function deleteSingleEntryFromQce() {
+  const txId = document.getElementById("qceTxId").value;
+  const itemId = document.getElementById("qceItemId").value;
+  const fieldType = document.getElementById("qceFieldType").value;
+  if (!txId) return;
+  deleteSpecificTxFromQce(txId, itemId, fieldType);
+}
+
+function deleteAllEntriesFromQce() {
+  const itemId = document.getElementById("qceItemId").value;
+  const fieldType = document.getElementById("qceFieldType").value;
+  if (!confirm(`Kya aap is item ki SAARI ${fieldType} entries delete karna chahte hain?`)) return;
+  appData.transactions = appData.transactions.filter(t => !(t.itemId === itemId && t.type === fieldType));
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+}
+
+// ==================== BACK BUTTON & APP CLOSE CONFIRMATION ====================
+let _allowAppExit = false;
+
+function initBackButtonGuard() {
+  try {
+    history.replaceState({ appGuard: "root" }, "", location.href);
+    history.pushState({ appGuard: "active" }, "", location.href);
+  } catch (e) {}
+}
+
+window.addEventListener("popstate", function() {
+  if (_allowAppExit) return;
+
+  // 1. If Print Preview Studio is open, close it first
+  const studio = document.getElementById("printPreviewStudio");
+  if (studio && studio.style.display === "flex") {
+    closePrintPreviewStudio();
+    try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+    return;
+  }
+
+  // 2. If any modal (Excel Export, Low Stock, Move Category) is open, close it
+  const openModalIds = ["excelExportModal", "lowStockModal", "changeCatModal"];
+  for (const mid of openModalIds) {
+    const mel = document.getElementById(mid);
+    if (mel && mel.style.display === "flex") {
+      mel.style.display = "none";
+      try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+      return;
+    }
+  }
+
+  // 3. If user is inside any full-page entry/edit form, go back to Dashboard
+  const inSubPage = FULL_PAGE_IDS.some(id => {
+    const el = document.getElementById(id);
+    return el && el.classList.contains("active-page");
+  }) || (document.getElementById("btnEntryBackDash") && document.getElementById("btnEntryBackDash").style.display !== "none");
+
+  if (inSubPage) {
+    backToDashboardView();
+    try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+    return;
+  }
+
+  // 4. Otherwise on Dashboard -> show App Close Confirmation pop-up!
+  document.getElementById("exitConfirmModal").style.display = "flex";
+});
+
+function stayInDashboardFromExit() {
+  document.getElementById("exitConfirmModal").style.display = "none";
+  backToDashboardView();
+  try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+}
+
+function confirmExitApp() {
+  document.getElementById("exitConfirmModal").style.display = "none";
+  _allowAppExit = true;
+  history.go(-2);
+  setTimeout(() => { window.close(); }, 250);
+}
+
+window.addEventListener("beforeunload", function(e) {
+  if (!_allowAppExit) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+initBackButtonGuard();
+
 
 // ==================== PWA APP INSTALL & OFFLINE SUPPORT ====================
 let deferredInstallPrompt = null;
