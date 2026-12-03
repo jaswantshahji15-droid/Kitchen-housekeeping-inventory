@@ -881,6 +881,73 @@
     border-color: #1e3a8a;
   }
 
+
+  .aag-table th, .aag-table td {
+    position: relative;
+  }
+  .excel-col-grip {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 9px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 6;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: transparent;
+    font-weight: 900;
+  }
+  .excel-col-grip:hover, .excel-col-grip:active {
+    background: rgba(37, 99, 235, 0.28);
+    color: #1e3a8a;
+  }
+  .excel-col-grip::after {
+    content: "+";
+  }
+  .excel-row-grip {
+    position: absolute;
+    left: 0;
+    bottom: -4px;
+    width: 100%;
+    height: 8px;
+    cursor: row-resize;
+    z-index: 6;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 2px;
+    font-size: 9px;
+    color: transparent;
+    font-weight: 900;
+  }
+  .excel-row-grip:hover, .excel-row-grip:active {
+    background: rgba(37, 99, 235, 0.28);
+    color: #1e3a8a;
+  }
+  .excel-row-grip::after {
+    content: "+";
+  }
+  .toast-banner {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #16a34a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 99px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    z-index: 2000;
+    display: none;
+  }
+
 </style>
 </head>
 <body>
@@ -895,6 +962,9 @@
     </button>
     <button class="btn-export" id="headerExportBtn" onclick="openExcelExportModal()">Export Excel</button>
     <button class="btn-print" onclick="openPrintPreviewStudio()">Print Preview</button>
+    <button class="bell-btn" style="background:#16a34a;" onclick="manualSaveAndNotify()" title="Save All Data">Save Data</button>
+    <button class="bell-btn" style="background:#dc2626;" onclick="openRecycleBinPage()" title="View Deleted Entries">Recycle Bin <span class="badge" id="recycleCountBadge" style="background:#0f172a;">0</span></button>
+    <button class="bell-btn" style="background:#0ea5e9;" onclick="hardRefreshAppCode()" title="Load Latest Software Update">↻ Refresh</button>
     <button class="bell-btn" onclick="exportJsonBackup()" title="Download JSON Backup for PC/Mobile Transfer">Backup JSON</button>
     <button class="bell-btn" onclick="document.getElementById('jsonRestoreInput').click()" title="Restore JSON Backup">Restore JSON</button>
     <input type="file" id="jsonRestoreInput" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(event)">
@@ -1044,7 +1114,10 @@
         </div>
 
         <div class="form-group">
-          <label id="qtyLabel">Quantity</label>
+          <label>
+            <span id="qtyLabel">Quantity</span>
+            <span class="label-link" onclick="calcQtyFromAmtAndRate()" title="Calculate Weight/Qty from Total ₹ ÷ Rate">Calc Qty (₹ ÷ Rate)</span>
+          </label>
           <input type="number" id="txQty" step="any" min="0.01" placeholder="e.g. 2 or 500" oninput="onTxQtyInput()" required>
         </div>
 
@@ -1096,7 +1169,9 @@
 
         <div class="form-group">
           <label>Vender / Bill No. (Optional)</label>
-          <input type="text" id="txNote" placeholder="e.g. Vendor Name / Bill #105">
+          <input type="text" id="txNote" placeholder="Type vendor name or bill no..." autocomplete="off" oninput="handleVendorInput('txNote', 'txVendorSugBox')" onfocus="handleVendorInput('txNote', 'txVendorSugBox')">
+          <div class="suggestions" id="txVendorSugBox"></div>
+          <div class="quick-chips-wrap" id="txVendorChips"></div>
         </div>
       </div>
 
@@ -1118,7 +1193,10 @@
         <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
         <h2 style="margin:0;">Bulk Issue — Item-Wise ya Category-Wise Issue Karein</h2>
       </div>
-      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkPurchase()">+ Add New Item</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+      </div>
     </div>
     <div class="form-grid" style="margin-bottom:10px;">
       <div class="form-group">
@@ -1193,7 +1271,9 @@
       </div>
       <div class="form-group">
         <label>Vender / Bill No. (Optional)</label>
-        <input type="text" id="bulkPurNote" placeholder="e.g. Sabzi Mandi / Vendor Bill #12">
+        <input type="text" id="bulkPurNote" placeholder="Type vendor name or tap chip..." autocomplete="off" oninput="handleVendorInput('bulkPurNote', 'bpVendorSugBox')" onfocus="handleVendorInput('bulkPurNote', 'bpVendorSugBox')">
+        <div class="suggestions" id="bpVendorSugBox"></div>
+        <div class="quick-chips-wrap" id="bpVendorChips"></div>
       </div>
     </div>
 
@@ -1274,7 +1354,8 @@
       </div>
       <div class="form-group" style="margin-bottom:10px;">
         <label>Item Name *</label>
-        <input type="text" id="newItemName" placeholder="e.g. Arhar Dal or Chicken Breast" required>
+        <input type="text" id="newItemName" placeholder="Type letters to see matching items..." autocomplete="off" oninput="handleNewItemNameSuggest()" onfocus="handleNewItemNameSuggest()" required>
+        <div class="suggestions" id="newItemSuggestionsBox"></div>
       </div>
       <div class="form-group" style="margin-bottom:10px;">
         <label>
@@ -1451,6 +1532,26 @@
     </div>
 </div>
 
+
+<!-- Full Page: Recycle Bin -->
+<div class="full-entry-page" id="recycleBinPage">
+  <div class="card-header">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+      <h2 style="margin:0;">Recycle Bin (Deleted Entries &amp; Items)</h2>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="btn btn-sm btn-del" onclick="emptyRecycleBin()">Empty Recycle Bin</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+  </div>
+  <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+    Jo bhi entry ya item delete kiya gaya hai wo yahan surakshit hai. Aap kisi bhi entry ko 1 click me <b>Restore</b> kar sakte hain.
+  </p>
+  <div id="recycleBinContainer"></div>
+  <div class="btn-row"><button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button></div>
+</div>
+
   <!-- Ledger & History Card -->
   <div class="card" id="ledgerCard">
     <div class="sub-tabs">
@@ -1532,6 +1633,9 @@
           </select>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-secondary" id="btnAagCatMode" onclick="cycleAagCatMode()">Category: With Item</button>
+          <button type="button" class="btn-sm btn-secondary" id="btnAagWrap" onclick="toggleAagWrap()">Wrap: ON</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="resetAagDragSizes()">Reset Col/Row Sizes</button>
           <button type="button" class="btn-sm btn-success" onclick="exportAtAGlanceExcel()">Export Excel (This Sheet)</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
@@ -1899,7 +2003,8 @@
     <p style="font-size:0.9rem; color:#334155; margin:8px 0 16px;">
       Kya aap app close karna chahte hain?
     </p>
-    <div class="btn-row" style="justify-content:center; gap:10px;">
+    <div class="btn-row" style="justify-content:center; gap:8px;">
+      <button type="button" class="btn btn-success" onclick="saveFromExitModal()">Save Data</button>
       <button type="button" class="btn btn-primary" onclick="stayInDashboardFromExit()">No, Dashboard Par Rahein</button>
       <button type="button" class="btn btn-del" onclick="confirmExitApp()">Yes, App Close Karein</button>
     </div>
@@ -4732,7 +4837,23 @@ function printCurrentView() {
       <script>
         window.onload = function() { window.print(); };
       <\/script>
-    </body>
+    
+<div class="toast-banner" id="toastBanner">Data Successfully Saved!</div>
+<div class="modal-backdrop" id="saveNotifyModal" style="z-index:1300;">
+  <div class="modal" style="max-width:360px; text-align:center;">
+    <div class="modal-header" style="justify-content:center;">
+      <h3 style="color:#16a34a;">Data Saved!</h3>
+    </div>
+    <p style="font-size:0.9rem; color:#334155; margin:8px 0 16px;">
+      Aapka saara inventory data safely save ho gaya hai.
+    </p>
+    <div class="btn-row" style="justify-content:center;">
+      <button type="button" class="btn btn-primary" onclick="closeSaveNotifyToDashboard()">← Back to Dashboard</button>
+    </div>
+  </div>
+</div>
+
+</body>
     </html>
   `);
   printWin.document.close();
@@ -5070,7 +5191,9 @@ function renderBulkPurchaseList() {
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
           <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkPurchaseItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
           <div>
-            <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <strong>${escapeHtml(item.name)}</strong>
+            <button type="button" class="btn-sm btn-edit" style="padding:1px 6px; font-size:0.68rem; margin-left:4px;" onclick="event.preventDefault(); event.stopPropagation(); renameItemEverywhere('${item.id}')" title="Rename Item Everywhere">Edit Name</button>
+            <span class="suggestion-cat">${escapeHtml(item.category)}</span>
             <div style="font-size:0.72rem; color:#64748b;">Current Stock: ${formatQty(m ? m.closingQty : 0, item.unit)}</div>
           </div>
         </label>
@@ -7201,6 +7324,481 @@ function updateBulkPurchaseAuto(itemId, field, val, baseUnit) {
   updateBulkPurchaseSummary();
 }
 
+// ==================== RECYCLE BIN (RESTORE / PERMANENT DELETE) ====================
+function ensureRecycleAndVendors() {
+  if (!Array.isArray(appData.recycleBin)) appData.recycleBin = [];
+  if (!Array.isArray(appData.vendors)) appData.vendors = [];
+  updateRecycleCountBadge();
+}
+
+function updateRecycleCountBadge() {
+  const b = document.getElementById("recycleCountBadge");
+  if (b) b.textContent = (appData.recycleBin || []).length;
+}
+
+function moveTxToRecycleBin(tx) {
+  ensureRecycleAndVendors();
+  const it = appData.items.find(i => i.id === tx.itemId);
+  appData.recycleBin.unshift({
+    rbId: "rb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    kind: "TX",
+    deletedAt: new Date().toISOString(),
+    itemName: it ? it.name : "Unknown",
+    itemCategory: it ? it.category : "-",
+    itemUnit: it ? it.unit : "",
+    payload: { ...tx }
+  });
+}
+
+function openRecycleBinPage() {
+  ensureRecycleAndVendors();
+  renderRecycleBinList();
+  openFullPagePanel("recycleBinPage");
+}
+
+function renderRecycleBinList() {
+  const wrap = document.getElementById("recycleBinContainer");
+  const list = appData.recycleBin || [];
+  if (list.length === 0) {
+    wrap.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:8px;">Recycle Bin khali hai.</div>`;
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Deleted On</th>
+            <th>Type</th>
+            <th>Item Name</th>
+            <th>Details</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(rb => {
+            const delDate = formatDateDDMMYYYY((rb.deletedAt || "").split("T")[0]);
+            if (rb.kind === "TX") {
+              const t = rb.payload;
+              return `
+                <tr>
+                  <td>${delDate}</td>
+                  <td><strong>${t.type}</strong></td>
+                  <td>${escapeHtml(rb.itemName)} <span class="suggestion-cat">${escapeHtml(rb.itemCategory)}</span></td>
+                  <td>Date: ${formatDateDDMMYYYY(t.date)} | Qty: ${formatQty(t.qty, rb.itemUnit)} | ₹${Number(t.amount).toFixed(2)} ${t.issuedTo ? '| To: ' + escapeHtml(t.issuedTo) : ''} ${t.note ? '| Bill: ' + escapeHtml(t.note) : ''}</td>
+                  <td>
+                    <button type="button" class="btn-sm btn-success" onclick="restoreFromRecycleBin('${rb.rbId}')">Restore</button>
+                    <button type="button" class="btn-sm btn-del" onclick="deletePermanentFromRecycleBin('${rb.rbId}')">Remove</button>
+                  </td>
+                </tr>`;
+            } else {
+              const it = rb.payload.item;
+              return `
+                <tr>
+                  <td>${delDate}</td>
+                  <td><strong>ITEM</strong></td>
+                  <td>${escapeHtml(it.name)} <span class="suggestion-cat">${escapeHtml(it.category)}</span></td>
+                  <td>Unit: ${escapeHtml(it.unit)} | ${(rb.payload.txs || []).length} entries</td>
+                  <td>
+                    <button type="button" class="btn-sm btn-success" onclick="restoreFromRecycleBin('${rb.rbId}')">Restore</button>
+                    <button type="button" class="btn-sm btn-del" onclick="deletePermanentFromRecycleBin('${rb.rbId}')">Remove</button>
+                  </td>
+                </tr>`;
+            }
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function restoreFromRecycleBin(rbId) {
+  const idx = (appData.recycleBin || []).findIndex(r => r.rbId === rbId);
+  if (idx === -1) return;
+  const rb = appData.recycleBin[idx];
+  if (rb.kind === "TX") {
+    appData.transactions.push(rb.payload);
+  } else if (rb.kind === "ITEM") {
+    if (!appData.items.some(i => i.id === rb.payload.item.id)) {
+      appData.items.push(rb.payload.item);
+    }
+    (rb.payload.txs || []).forEach(t => appData.transactions.push(t));
+  }
+  appData.recycleBin.splice(idx, 1);
+  saveStorage();
+  updateRecycleCountBadge();
+  renderRecycleBinList();
+  renderCategoryButtons();
+  refreshAllViews();
+  showToast("Successfully Restored!");
+}
+
+function deletePermanentFromRecycleBin(rbId) {
+  if (!confirm("Isse permanently delete karein? Wapas nahi aayega.")) return;
+  appData.recycleBin = (appData.recycleBin || []).filter(r => r.rbId !== rbId);
+  saveStorage();
+  updateRecycleCountBadge();
+  renderRecycleBinList();
+}
+
+function emptyRecycleBin() {
+  if (!confirm("Poora Recycle Bin permanently khali karein?")) return;
+  appData.recycleBin = [];
+  saveStorage();
+  updateRecycleCountBadge();
+  renderRecycleBinList();
+}
+
+// Hook ALL delete functions to push deleted records to Recycle Bin automatically!
+deleteTransaction = function(txId) {
+  if (!confirm("Kya aap is entry ko delete karke Recycle Bin me bhejna chahte hain?")) return;
+  const tx = appData.transactions.find(t => t.id === txId);
+  if (tx) moveTxToRecycleBin(tx);
+  appData.transactions = appData.transactions.filter(t => t.id !== txId);
+  selectedHistoryIds.delete(txId);
+  saveStorage();
+  updateRecycleCountBadge();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  showToast("Entry Recycle Bin me bhej di gayi hai!");
+};
+
+deleteMasterItem = function(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  if (!confirm(`"${item.name}" aur iski saari entries Recycle Bin me move ho jayengi. Confirm karein?`)) return;
+  ensureRecycleAndVendors();
+  const itemTxs = appData.transactions.filter(t => t.itemId === itemId);
+  appData.recycleBin.unshift({
+    rbId: "rb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+    kind: "ITEM",
+    deletedAt: new Date().toISOString(),
+    itemName: item.name,
+    itemCategory: item.category,
+    itemUnit: item.unit,
+    payload: { item: { ...item }, txs: itemTxs }
+  });
+  appData.items = appData.items.filter(i => i.id !== itemId);
+  appData.transactions = appData.transactions.filter(t => t.itemId !== itemId);
+  selectedStockIds.delete(itemId);
+  saveStorage();
+  updateRecycleCountBadge();
+  renderCategoryButtons();
+  refreshAllViews();
+  showToast("Item Recycle Bin me move ho gaya!");
+};
+
+// Override QCE delete functions after they load below via wrapper
+setTimeout(() => {
+  if (typeof deleteSpecificTxFromQce === "function") {
+    const _origQceDel = deleteSpecificTxFromQce;
+    deleteSpecificTxFromQce = function(txId, itemId, fieldType) {
+      if (!confirm("Kya aap is entry ko Recycle Bin me move karna chahte hain?")) return;
+      const tx = appData.transactions.find(t => t.id === txId);
+      if (tx) moveTxToRecycleBin(tx);
+      appData.transactions = appData.transactions.filter(t => t.id !== txId);
+      if (document.getElementById("qceTxId").value === txId) {
+        document.getElementById("qceTxId").value = "";
+        document.getElementById("qceQty").value = "";
+        document.getElementById("qceAmount").value = "";
+      }
+      saveStorage();
+      updateRecycleCountBadge();
+      populateRecipientDropdowns();
+      renderCategoryButtons();
+      refreshAllViews();
+      renderQceEntriesList(itemId, fieldType);
+      showToast("Entry Recycle Bin me move ho gayi!");
+    };
+  }
+  if (typeof deleteAllEntriesFromQce === "function") {
+    deleteAllEntriesFromQce = function() {
+      const itemId = document.getElementById("qceItemId").value;
+      const fieldType = document.getElementById("qceFieldType").value;
+      if (!confirm(`Kya aap is item ki SAARI ${fieldType} entries Recycle Bin me bhejna chahte hain?`)) return;
+      appData.transactions.filter(t => t.itemId === itemId && t.type === fieldType).forEach(moveTxToRecycleBin);
+      appData.transactions = appData.transactions.filter(t => !(t.itemId === itemId && t.type === fieldType));
+      saveStorage();
+      updateRecycleCountBadge();
+      populateRecipientDropdowns();
+      renderCategoryButtons();
+      refreshAllViews();
+      backToDashboardView();
+      showToast("Entries Recycle Bin me move ho gayi!");
+    };
+  }
+}, 50);
+
+// ==================== VENDOR AUTO-REMEMBER, SUGGESTIONS & QUICK CHIPS ====================
+function getAllKnownVendors() {
+  const set = new Set(appData.vendors || []);
+  appData.transactions.forEach(t => {
+    if (t.note && t.note.trim()) set.add(t.note.trim());
+  });
+  return Array.from(set);
+}
+
+function rememberVendor(name) {
+  const clean = (name || "").trim();
+  if (!clean) return;
+  if (!Array.isArray(appData.vendors)) appData.vendors = [];
+  if (!appData.vendors.some(v => v.toLowerCase() === clean.toLowerCase())) {
+    appData.vendors.push(clean);
+  }
+}
+
+function renderVendorChips() {
+  const list = getAllKnownVendors().slice(0, 12);
+  const htmlTx = list.map(v => `<button type="button" class="quick-chip" onclick="selectVendorVal('txNote', 'txVendorSugBox', '${escapeHtml(v)}')">${escapeHtml(v)}</button>`).join("");
+  const htmlBp = list.map(v => `<button type="button" class="quick-chip" onclick="selectVendorVal('bulkPurNote', 'bpVendorSugBox', '${escapeHtml(v)}')">${escapeHtml(v)}</button>`).join("");
+  const txW = document.getElementById("txVendorChips");
+  const bpW = document.getElementById("bpVendorChips");
+  if (txW) txW.innerHTML = htmlTx;
+  if (bpW) bpW.innerHTML = htmlBp;
+}
+
+function handleVendorInput(inputId, boxId) {
+  const q = document.getElementById(inputId).value.trim().toLowerCase();
+  const box = document.getElementById(boxId);
+  const all = getAllKnownVendors();
+  const matches = q === "" ? all : all.filter(v => v.toLowerCase().includes(q));
+  if (matches.length === 0) { box.style.display = "none"; return; }
+  box.innerHTML = matches.slice(0, 20).map(v => `
+    <div class="suggestion-item" onclick="selectVendorVal('${inputId}', '${boxId}', '${escapeHtml(v)}')">
+      <strong>${escapeHtml(v)}</strong>
+      <span class="suggestion-cat">Saved Vendor</span>
+    </div>
+  `).join("");
+  box.style.display = "block";
+}
+
+function selectVendorVal(inputId, boxId, val) {
+  document.getElementById(inputId).value = val;
+  const b = document.getElementById(boxId);
+  if (b) b.style.display = "none";
+}
+
+// Auto-remember vendor on saveTransaction & submitBulkPurchase
+const _origSaveTxV9 = saveTransaction;
+saveTransaction = function(e) {
+  const noteVal = document.getElementById("txNote").value.trim();
+  if (noteVal) rememberVendor(noteVal);
+  _origSaveTxV9(e);
+  renderVendorChips();
+};
+
+// ==================== ADD NEW ITEM LIVE SUGGESTIONS & BULK PURCHASE RENAME / ADD ====================
+function handleNewItemNameSuggest() {
+  const q = document.getElementById("newItemName").value.trim().toLowerCase();
+  const box = document.getElementById("newItemSuggestionsBox");
+  if (!box) return;
+  if (!q) { box.style.display = "none"; return; }
+  const matches = appData.items.filter(i => i.name.toLowerCase().includes(q)).slice(0, 20);
+  if (matches.length === 0) { box.style.display = "none"; return; }
+  box.innerHTML = matches.map(it => `
+    <div class="suggestion-item" onclick="document.getElementById('newItemName').value='${escapeHtml(it.name)}'; document.getElementById('newItemCategory').value='${escapeHtml(it.category)}'; document.getElementById('newItemUnit').value='${escapeHtml(it.unit)}'; document.getElementById('newItemSuggestionsBox').style.display='none';">
+      <strong>${escapeHtml(it.name)}</strong>
+      <span class="suggestion-cat">${escapeHtml(it.category)} (${escapeHtml(it.unit)})</span>
+    </div>
+  `).join("");
+  box.style.display = "block";
+}
+
+let _returnToBulkPurchaseAfterNewItem = false;
+function openNewItemFromBulkPurchase() {
+  _returnToBulkPurchaseAfterNewItem = true;
+  openNewItemModal("");
+}
+
+const _origSaveMasterItemV9 = saveMasterItem;
+saveMasterItem = function(e) {
+  _origSaveMasterItemV9(e);
+  if (_returnToBulkPurchaseAfterNewItem) {
+    _returnToBulkPurchaseAfterNewItem = false;
+    openFullPagePanel("bulkPurchasePage");
+    renderBulkPurchaseList();
+  }
+};
+
+function renameItemEverywhere(itemId) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  const newName = prompt(`"${item.name}" ka naya naam likhein (ye sabhi jagah change ho jayega):`, item.name);
+  if (!newName || !newName.trim() || newName.trim() === item.name) return;
+  item.name = newName.trim();
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderBulkPurchaseList();
+  showToast(`Item renamed to "${item.name}" everywhere!`);
+}
+
+// ==================== AUTO WEIGHT CALCULATION (TOTAL ₹ ÷ RATE = QTY) ====================
+function calcQtyFromAmtAndRate() {
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  if (!rate || rate <= 0 || !amt || amt <= 0) {
+    alert("Pehle 'Rate per Unit (₹)' (jaise 480) aur 'Total Purchase Amount (₹)' (jaise 100) daalein.");
+    return;
+  }
+  const calcQty = amt / rate;
+  document.getElementById("txQty").value = Number(calcQty.toFixed(3));
+  calculatePreview();
+}
+
+const _origOnTxRateV9 = onTxRateInput;
+onTxRateInput = function() {
+  const qtyEl = document.getElementById("txQty");
+  const qty = parseFloat(qtyEl.value);
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  if ((!qty || qty <= 0) && !isNaN(rate) && rate > 0 && !isNaN(amt) && amt > 0) {
+    qtyEl.value = Number((amt / rate).toFixed(3));
+    calculatePreview();
+    return;
+  }
+  _origOnTxRateV9();
+};
+
+const _origOnTxAmtV9 = onTxTotalAmountInput;
+onTxTotalAmountInput = function() {
+  const qtyEl = document.getElementById("txQty");
+  const qty = parseFloat(qtyEl.value);
+  const rate = parseFloat(document.getElementById("txRateInput").value);
+  const amt = parseFloat(document.getElementById("txAmount").value);
+  if ((!qty || qty <= 0) && !isNaN(rate) && rate > 0 && !isNaN(amt) && amt > 0) {
+    qtyEl.value = Number((amt / rate).toFixed(3));
+    calculatePreview();
+    return;
+  }
+  _origOnTxAmtV9();
+};
+
+// ==================== SAVE DATA NOTIFICATION, HARD REFRESH & RELIABLE BACK BUTTON GUARD ====================
+function showToast(msg) {
+  const t = document.getElementById("toastBanner");
+  if (!t) return;
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2600);
+}
+
+function manualSaveAndNotify() {
+  saveStorage();
+  saveUiPrefs();
+  document.getElementById("saveNotifyModal").style.display = "flex";
+}
+
+function saveFromExitModal() {
+  document.getElementById("exitConfirmModal").style.display = "none";
+  manualSaveAndNotify();
+}
+
+function closeSaveNotifyToDashboard() {
+  document.getElementById("saveNotifyModal").style.display = "none";
+  backToDashboardView();
+  try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+}
+
+function hardRefreshAppCode() {
+  saveStorage();
+  if ("caches" in window) {
+    caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).finally(() => {
+      location.reload(true);
+    });
+  } else {
+    location.reload(true);
+  }
+}
+
+// ==================== AT-A-GLANCE: CATEGORY MODE (HIDDEN / WITH ITEM / SEPARATE COL), WRAP TEXT & "+" DRAG RESIZE ====================
+let aagCatMode = "WITH_ITEM"; // "HIDDEN" | "WITH_ITEM" | "SEPARATE"
+let aagWrapText = true;
+let aagColWidths = {};
+let aagRowHeights = {};
+
+function cycleAagCatMode() {
+  if (aagCatMode === "WITH_ITEM") aagCatMode = "HIDDEN";
+  else if (aagCatMode === "HIDDEN") aagCatMode = "SEPARATE";
+  else aagCatMode = "WITH_ITEM";
+
+  const btn = document.getElementById("btnAagCatMode");
+  if (btn) {
+    btn.textContent = aagCatMode === "HIDDEN" ? "Category: Hidden" : (aagCatMode === "SEPARATE" ? "Category: Separate Col" : "Category: With Item");
+    btn.className = aagCatMode !== "WITH_ITEM" ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+  renderAtAGlanceView();
+}
+
+function toggleAagWrap() {
+  aagWrapText = !aagWrapText;
+  const btn = document.getElementById("btnAagWrap");
+  if (btn) {
+    btn.textContent = aagWrapText ? "Wrap: ON" : "Wrap: OFF";
+    btn.className = aagWrapText ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+  renderAtAGlanceView();
+}
+
+function resetAagDragSizes() {
+  aagColWidths = {};
+  aagRowHeights = {};
+  renderAtAGlanceView();
+}
+
+function startAagColResize(e, colKey) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startX = e.touches ? e.touches[0].clientX : e.clientX;
+  const th = e.target.parentElement;
+  const startW = th.getBoundingClientRect().width;
+
+  function onMove(ev) {
+    const curX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    aagColWidths[colKey] = Math.max(36, Math.round(startW + (curX - startX)));
+    th.style.width = aagColWidths[colKey] + "px";
+    th.style.minWidth = aagColWidths[colKey] + "px";
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderAtAGlanceView();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+}
+
+function startAagRowResize(e, rowIdx) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startY = e.touches ? e.touches[0].clientY : e.clientY;
+  const tr = e.target.closest("tr");
+  const startH = tr ? tr.getBoundingClientRect().height : 26;
+
+  function onMove(ev) {
+    const curY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    aagRowHeights[rowIdx] = Math.max(20, Math.round(startH + (curY - startY)));
+    if (tr) tr.style.height = aagRowHeights[rowIdx] + "px";
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderAtAGlanceView();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+}
+
 initApp();
 
 // ==================== FIX WHITE SCREEN ON FULL-PAGE PANEL & BACK-BUTTON CONFIRMATION ====================
@@ -7528,6 +8126,171 @@ function triggerPwaInstall() {
     alert("Browser ke upar right side mein 3 dots (⋮) par tap karein aur 'Install app' ya 'Add to Home screen' chunein.");
   }
 }
+
+
+// ==================== ROBUST MOBILE BACK BUTTON GUARD & AT-A-GLANCE CAT MODE ====================
+ensureRecycleAndVendors();
+renderVendorChips();
+
+const _origBpSaveV9 = submitBulkPurchase;
+submitBulkPurchase = function() {
+  const v = document.getElementById("bulkPurNote").value.trim();
+  if (v) rememberVendor(v);
+  _origBpSaveV9();
+  renderVendorChips();
+};
+
+// Re-arm Back button guard on first user interaction so mobile Chrome always intercepts Back!
+let _guardArmedByGesture = false;
+["pointerdown", "touchstart", "click"].forEach(evt => {
+  window.addEventListener(evt, () => {
+    if (!_guardArmedByGesture) {
+      _guardArmedByGesture = true;
+      try {
+        history.pushState({ appGuard: "active1" }, "", location.href);
+        history.pushState({ appGuard: "active2" }, "", location.href);
+      } catch (e) {}
+    }
+  }, { passive: true });
+});
+
+// Override popstate to ALWAYS re-push state immediately before showing Exit Confirmation
+window.addEventListener("popstate", function() {
+  if (_allowAppExit) return;
+  try { history.pushState({ appGuard: "active" }, "", location.href); } catch (e) {}
+}, true);
+
+// Upgrade renderAtAGlanceView to support aagCatMode (HIDDEN / WITH_ITEM / SEPARATE), aagWrapText & "+" drag grips
+renderAtAGlanceView = function() {
+  renderAagCatChips();
+  const sec = document.getElementById("aagSectionFilter").value;
+  const data = getAtAGlanceData();
+  const container = document.getElementById("atAGlanceContainer");
+  if (!container) return;
+
+  const showOpen = sec === "ALL" || sec === "OPENING";
+  const showPur  = sec === "ALL" || sec === "PURCHASE";
+  const showIss  = sec === "ALL" || sec === "ISSUED";
+  const showBal  = sec === "ALL" || sec === "BALANCE";
+  const isSep = aagCatMode === "SEPARATE";
+
+  function formatItemLabel(fullStr) {
+    if (aagCatMode === "WITH_ITEM") return fullStr;
+    const m = fullStr.match(/^(.*) \(([^)]+)\)$/);
+    return m ? m[1] : fullStr;
+  }
+  function extractCat(fullStr) {
+    const m = fullStr.match(/^(.*) \(([^)]+)\)$/);
+    return m ? m[2] : "-";
+  }
+  function thCell(cls, key, label) {
+    const w = aagColWidths[key] ? `width:${aagColWidths[key]}px; min-width:${aagColWidths[key]}px; max-width:${aagColWidths[colKey=key]}px;` : "";
+    const ws = aagWrapText ? "white-space:normal; word-break:break-word;" : "white-space:nowrap;";
+    return `<th class="${cls}" style="${w} ${ws}">${label}<span class="excel-col-grip" onmousedown="startAagColResize(event,'${key}')" ontouchstart="startAagColResize(event,'${key}')"></span></th>`;
+  }
+
+  let topGroupHeaders = "";
+  let subHeaders = "";
+
+  if (showOpen) {
+    topGroupHeaders += `<th colspan="${isSep ? 5 : 4}" class="aag-grp-open">Opening Stock</th>`;
+    subHeaders += thCell("aag-sub-open","op_s","S.No.") + thCell("aag-sub-open","op_i","Items") + (isSep ? thCell("aag-sub-open","op_c","Category") : "") + thCell("aag-sub-open","op_q","Qty.") + thCell("aag-sub-open","op_u","Units");
+  }
+  if (showPur) {
+    topGroupHeaders += `<th colspan="${isSep ? 7 : 6}" class="aag-grp-pur">Purchase Stock (${data.purchaseRows.length} entries)</th>`;
+    subHeaders += thCell("aag-sub-pur","pu_s","S.No.") + thCell("aag-sub-pur","pu_d","Date") + thCell("aag-sub-pur","pu_i","Items") + (isSep ? thCell("aag-sub-pur","pu_c","Category") : "") + thCell("aag-sub-pur","pu_q","Qty.") + thCell("aag-sub-pur","pu_u","Unit") + thCell("aag-sub-pur","pu_p","Price");
+  }
+  if (showIss) {
+    topGroupHeaders += `<th colspan="${isSep ? 8 : 7}" class="aag-grp-iss">Outward Stock (${data.outwardRows.length} entries)</th>`;
+    subHeaders += thCell("aag-sub-iss","is_s","S.No.") + thCell("aag-sub-iss","is_d","Date") + thCell("aag-sub-iss","is_i","Items") + (isSep ? thCell("aag-sub-iss","is_c","Category") : "") + thCell("aag-sub-iss","is_q","Qty.") + thCell("aag-sub-iss","is_u","Units") + thCell("aag-sub-iss","is_t","Issued") + thCell("aag-sub-iss","is_a","Amount (₹)");
+  }
+  if (showBal) {
+    topGroupHeaders += `<th colspan="${isSep ? 6 : 5}" class="aag-grp-bal">Balance Stock</th>`;
+    subHeaders += thCell("aag-sub-bal","ba_s","S.No.") + thCell("aag-sub-bal","ba_i","Items") + (isSep ? thCell("aag-sub-bal","ba_c","Category") : "") + thCell("aag-sub-bal","ba_q","Bal. Qty.") + thCell("aag-sub-bal","ba_u","Units") + thCell("aag-sub-bal","ba_a","Amount (₹)");
+  }
+
+  const maxLen = Math.max(
+    showOpen ? data.openingRows.length : 0,
+    showPur  ? data.purchaseRows.length : 0,
+    showIss  ? data.outwardRows.length : 0,
+    showBal  ? data.balanceRows.length : 0
+  );
+
+  const wsCell = aagWrapText ? "white-space:normal; word-break:break-word;" : "white-space:nowrap;";
+  let bodyRows = "";
+  for (let i = 0; i < maxLen; i++) {
+    let tds = "";
+    let firstCellDone = false;
+    const rowGrip = `<span class="excel-row-grip" onmousedown="startAagRowResize(event,${i})" ontouchstart="startAagRowResize(event,${i})"></span>`;
+    function td(cls, key, content, extraStyle="") {
+      const w = aagColWidths[key] ? `width:${aagColWidths[key]}px; min-width:${aagColWidths[key]}px; max-width:${aagColWidths[key]}px;` : "";
+      const grip = !firstCellDone ? (firstCellDone = true, rowGrip) : "";
+      return `<td class="${cls}" style="${w} ${wsCell} ${extraStyle}">${content}${grip}</td>`;
+    }
+
+    if (showOpen) {
+      const o = data.openingRows[i];
+      if (o) {
+        const qBg = o.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#fef08a;color:#0f172a;font-weight:700;";
+        tds += td("aag-sub-open","op_s",o.sno) + td("aag-sub-open","op_i",escapeHtml(formatItemLabel(o.item))) + (isSep ? td("aag-sub-open","op_c",escapeHtml(extractCat(o.item))) : "") + td("","op_q",o.qty,qBg) + td("aag-sub-open","op_u",escapeHtml(o.unit));
+      } else {
+        tds += td("aag-sub-open","op_s","") + td("aag-sub-open","op_i","") + (isSep ? td("aag-sub-open","op_c","") : "") + td("aag-sub-open","op_q","") + td("aag-sub-open","op_u","");
+      }
+    }
+    if (showPur) {
+      const p = data.purchaseRows[i];
+      if (p) {
+        tds += td("aag-sub-pur","pu_s",p.sno) + td("aag-sub-pur","pu_d",p.date) + td("aag-sub-pur","pu_i",`<b>${escapeHtml(formatItemLabel(p.item))}</b>`) + (isSep ? td("aag-sub-pur","pu_c",escapeHtml(extractCat(p.item))) : "") + td("","pu_q",p.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-pur","pu_u",escapeHtml(p.unit)) + td("aag-sub-pur","pu_p",`<b>₹${p.price.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-pur","pu_s","") + td("aag-sub-pur","pu_d","") + td("aag-sub-pur","pu_i","") + (isSep ? td("aag-sub-pur","pu_c","") : "") + td("aag-sub-pur","pu_q","") + td("aag-sub-pur","pu_u","") + td("aag-sub-pur","pu_p","");
+      }
+    }
+    if (showIss) {
+      const u = data.outwardRows[i];
+      if (u) {
+        tds += td("aag-sub-iss","is_s",u.sno) + td("aag-sub-iss","is_d",u.date) + td("aag-sub-iss","is_i",`<b>${escapeHtml(formatItemLabel(u.item))}</b>`) + (isSep ? td("aag-sub-iss","is_c",escapeHtml(extractCat(u.item))) : "") + td("","is_q",u.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-iss","is_u",escapeHtml(u.unit)) + td("aag-sub-iss","is_t",escapeHtml(u.issuedTo)) + td("aag-sub-iss","is_a",`<b>₹${u.amount.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-iss","is_s","") + td("aag-sub-iss","is_d","") + td("aag-sub-iss","is_i","") + (isSep ? td("aag-sub-iss","is_c","") : "") + td("aag-sub-iss","is_q","") + td("aag-sub-iss","is_u","") + td("aag-sub-iss","is_t","") + td("aag-sub-iss","is_a","");
+      }
+    }
+    if (showBal) {
+      const b = data.balanceRows[i];
+      if (b) {
+        const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
+        tds += td("aag-sub-bal","ba_s",b.sno) + td("aag-sub-bal","ba_i",`<b>${escapeHtml(formatItemLabel(b.item))}</b>`) + (isSep ? td("aag-sub-bal","ba_c",escapeHtml(extractCat(b.item))) : "") + td("","ba_q",b.qty,bBg) + td("aag-sub-bal","ba_u",escapeHtml(b.unit)) + td("aag-sub-bal","ba_a",`<b>₹${b.val.toFixed(2)}</b>`);
+      } else {
+        tds += td("aag-sub-bal","ba_s","") + td("aag-sub-bal","ba_i","") + (isSep ? td("aag-sub-bal","ba_c","") : "") + td("aag-sub-bal","ba_q","") + td("aag-sub-bal","ba_u","") + td("aag-sub-bal","ba_a","");
+      }
+    }
+    const rH = aagRowHeights[i] ? `style="height:${aagRowHeights[i]}px;"` : "";
+    bodyRows += `<tr ${rH}>${tds}</tr>`;
+  }
+
+  container.innerHTML = `<table class="aag-table"><thead><tr>${topGroupHeaders}</tr><tr>${subHeaders}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+};
+
+// Also upgrade Print Preview "+" drag handles
+buildStyledCellTag = function(tag, r, c, text) {
+  const st = studioState.styles[`${r}_${c}`] || {};
+  const isSel = studioState.selectedCell && studioState.selectedCell.r === r && studioState.selectedCell.c === c;
+  const borderCss = studioState.borders ? "border:1px solid #94a3b8;" : "border:1px solid transparent;";
+  const bg = st.bg || (r === -1 ? "#e2e8f0" : "#ffffff");
+  const color = st.color || "#0f172a";
+  const fw = st.bold ? "bold" : (r === -1 ? "bold" : "normal");
+  const fs = st.italic ? "italic" : "normal";
+  const td = st.underline ? "underline" : "none";
+  const align = st.align || "left";
+  const ws = studioState.wrap ? "normal; word-break:break-word;" : "nowrap;";
+  const wStyle = studioColWidths[c] ? `width:${studioColWidths[c]}px; min-width:${studioColWidths[c]}px; max-width:${studioColWidths[c]}px;` : "";
+  const hStyle = (r >= 0 && studioRowHeights[r]) ? `height:${studioRowHeights[r]}px;` : "";
+  const colResizer = tag === "th" ? `<span class="excel-col-grip" onmousedown="startColResize(event, ${c})" ontouchstart="startColResize(event, ${c})"></span>` : "";
+  const rowResizer = (c === 0 && r >= 0) ? `<span class="excel-row-grip" onmousedown="startRowResize(event, ${r})" ontouchstart="startRowResize(event, ${r})"></span>` : "";
+
+  return `<${tag} class="${isSel ? 'cell-selected' : ''}"
+    onclick="selectStudioCell(${r}, ${c})"
+    ondblclick="editStudioCell(${r}, ${c})"
+    style="${borderCss} background:${bg}; color:${color}; font-weight:${fw}; font-style:${fs}; text-decoration:${td}; text-align:${align}; white-space:${ws} ${wStyle} ${hStyle} position:relative;">${escapeHtml(text)}${colResizer}${rowResizer}</${tag}>`;
+};
 
 setTimeout(() => {
   setupPwaManifestAndIcon();
