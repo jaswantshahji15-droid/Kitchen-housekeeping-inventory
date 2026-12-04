@@ -5545,7 +5545,7 @@ function renderBulkPurchaseList() {
     return;
   }
 
-  container.innerHTML = items.slice(0, 120).map(item => {
+  container.innerHTML = items.map(item => {
     const m = computeItemMetrics(item.id);
     const isChecked = item.id in bulkPurchaseMap;
     const entry = isChecked ? bulkPurchaseMap[item.id] : { qty: "", unit: item.unit, amount: "" };
@@ -9018,31 +9018,49 @@ function findItemSmartForPaste(rawName) {
 }
 
 function parseExcelTabRow(line) {
-  const cols = line.split("\t").map(c => c.trim());
-  if (cols.length < 3) return null;
-  let idx = 0;
-  // Optional S.No. at start
-  if (/^\d{1,4}$/.test(cols[0]) && cols.length >= 4) idx = 1;
+  const raw = String(line || "").trim();
+  if (!raw) return null;
 
-  let dateIso = "";
-  if (parseExcelDateToISO(cols[idx])) {
-    dateIso = parseExcelDateToISO(cols[idx]);
-    idx++;
+  // Case A: Tab-separated (standard Excel / Sheets copy)
+  if (raw.includes("\t")) {
+    const cols = raw.split("\t").map(c => c.trim());
+    if (cols.length < 3) return null;
+    let idx = 0;
+    if (/^\d{1,4}$/.test(cols[0]) && cols.length >= 4) idx = 1;
+    let dateIso = "";
+    if (parseExcelDateToISO(cols[idx])) {
+      dateIso = parseExcelDateToISO(cols[idx]);
+      idx++;
+    }
+    const name = (cols[idx] || "").trim();
+    const qty = parseFloat((cols[idx + 1] || "").replace(/[^\d.]/g, "")) || 0;
+    const unit = (cols[idx + 2] || "pcs").trim().toLowerCase();
+    const lastRaw = (cols[idx + 3] || "").trim();
+    const numLast = parseFloat(lastRaw.replace(/[₹,\s]/g, ""));
+    const isAmount = /^[₹\d.,\s]+$/.test(lastRaw) && !isNaN(numLast);
+    return { dateIso, name, qty, unit, amount: isAmount ? numLast : 0, note: isAmount ? "" : lastRaw };
   }
-  const name = (cols[idx] || "").trim();
-  const qty = parseFloat((cols[idx + 1] || "").replace(/[^\d.]/g, "")) || 0;
-  const unit = (cols[idx + 2] || "pcs").trim().toLowerCase();
-  const lastRaw = (cols[idx + 3] || "").trim();
-  const numLast = parseFloat(lastRaw.replace(/[₹,\s]/g, ""));
-  const isAmount = /^[₹\d.,\s]+$/.test(lastRaw) && !isNaN(numLast);
-  return {
-    dateIso,
-    name,
-    qty,
-    unit,
-    amount: isAmount ? numLast : 0,
-    note: isAmount ? "" : lastRaw
-  };
+
+  // Case B: Space-separated (mobile WPS/Excel clipboard that turns tabs into spaces)
+  let s = raw.replace(/^\d{1,4}\s+/, "").trim();
+  let dateIso = "";
+  const dm = s.match(/^(\d{1,2}[\.\/\-]\d{1,2}[\.\/\-]\d{2,4})\s+(.*)$/);
+  if (dm) {
+    dateIso = parseExcelDateToISO(dm[1]);
+    s = dm[2].trim();
+  }
+  // Match: ItemName  Qty  Unit  [₹ Amount | Issued To]
+  const m = s.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s+(kg|gm|g|ltr|l|ml|pcs|pc|pkt|btls|btl|nos|box|tin|jar|can|tray|bottle)\b\s*(.*)$/i);
+  if (!m) return null;
+  const name = m[1].trim();
+  const qty = parseFloat(m[2]) || 0;
+  let unit = m[3].toLowerCase();
+  if (unit === "g") unit = "gm";
+  if (unit === "l") unit = "ltr";
+  const tail = (m[4] || "").trim();
+  const numTail = parseFloat(tail.replace(/[₹,\s]/g, ""));
+  const isAmt = tail && /^[₹\d.,\s]+$/.test(tail) && !isNaN(numTail);
+  return { dateIso, name, qty, unit, amount: isAmt ? numTail : 0, note: isAmt ? "" : tail };
 }
 
 function showSingleMissingItemBanner(itemName) {
@@ -9199,7 +9217,8 @@ function applyExcelPasteToBulk(mode) {
   else renderBulkIssueList();
 
   const stEl = document.getElementById(isPur ? "bpPasteStatus" : (isOpen ? "boPasteStatus" : "biPasteStatus"));
-  stEl.textContent = `${matchedCount} items auto-fill hue!`;
+  const dateDisp = firstDate ? firstDate.split("-").reverse().join("-") : "";
+  stEl.textContent = `${matchedCount} items auto-fill hue` + (unmatched.length ? `, ${unmatched.length} unmatched` : "") + (dateDisp ? ` (Date: ${dateDisp})` : "") + "!";
 
   window._lastUnmatchedPaste = window._lastUnmatchedPaste || {};
   window._lastUnmatchedPaste[mode] = unmatched;
@@ -9315,7 +9334,7 @@ function renderBulkOpeningList() {
     return;
   }
 
-  container.innerHTML = items.slice(0, 120).map(item => {
+  container.innerHTML = items.map(item => {
     const m = computeItemMetrics(item.id);
     const isChecked = item.id in bulkOpeningMap;
     const entry = isChecked ? bulkOpeningMap[item.id] : { qty: "", unit: item.unit, rate: "", amount: "" };
