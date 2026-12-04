@@ -8994,17 +8994,19 @@ function parseExcelDateToISO(str) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function getCategoryNamesList() {
+  return (appData.categoryDefs || []).map(c => c.name);
+}
+
 function findItemSmartForPaste(rawName) {
   const q = String(rawName || "").replace(/\s+/g, " ").trim().toLowerCase();
   if (!q) return null;
-  // 1. Exact item name match
   let m = appData.items.find(i => i.name.toLowerCase() === q);
   if (m) return m;
-  // 2. Match "ItemName Category" (e.g. "Deghi Mirch Spices" -> "Deghi Mirch")
   m = appData.items.find(i => (i.name + " " + i.category).toLowerCase() === q);
   if (m) return m;
-  // 3. Strip trailing category word if present
-  for (const cat of (appData.categories || [])) {
+  const cats = [...getCategoryNamesList(), "Pulses", "Vegetables", "Fruits", "Spices", "Grocery", "Dairy", "Bakery", "Housekeeping", "Utensils", "Beverages"];
+  for (const cat of cats) {
     const cLow = cat.toLowerCase();
     if (q.endsWith(" " + cLow)) {
       const stripped = q.slice(0, -(cLow.length + 1)).trim();
@@ -9048,8 +9050,8 @@ function showSingleMissingItemBanner(itemName) {
   if (!box) return;
   document.getElementById("singleMissingItemName").textContent = itemName;
   const sel = document.getElementById("singleMissingItemCat");
-  if (sel && appData.categories) {
-    sel.innerHTML = appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  if (sel) {
+    sel.innerHTML = getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   }
   box.style.display = "block";
 }
@@ -9062,7 +9064,7 @@ function hideSingleMissingItemBanner() {
 function quickAddMissingSingleItem() {
   const name = (document.getElementById("itemSearch").value || "").trim();
   if (!name) return;
-  const cat = document.getElementById("singleMissingItemCat").value || appData.categories[0];
+  const cat = document.getElementById("singleMissingItemCat").value || (getCategoryNamesList()[0] || 'Grocery');
   const unit = (document.getElementById("txUnitSelect").value || "pcs").trim();
   const newItem = {
     id: "item_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
@@ -9219,7 +9221,7 @@ function batchAddSelectedPastedItems(mode) {
   list.forEach((u, idx) => {
     const chk = document.getElementById(`unmChk_${mode}_${idx}`);
     if (!chk || !chk.checked) return;
-    const cat = (document.getElementById(`unmCat_${mode}_${idx}`)?.value) || appData.categories[0];
+    const cat = (document.getElementById(`unmCat_${mode}_${idx}`)?.value) || (getCategoryNamesList()[0] || 'Grocery');
     const unit = (document.getElementById(`unmUnit_${mode}_${idx}`)?.value) || u.unit || "pcs";
 
     let existing = appData.items.find(i => i.name.toLowerCase() === u.name.toLowerCase());
@@ -9269,13 +9271,13 @@ let bulkOpeningMode = "ITEM_WISE";
 
 function openBulkOpeningPage() {
   bulkOpeningMap = {};
-  document.getElementById("bulkOpenDate").value = getTodayISO();
+  document.getElementById("bulkOpenDate").value = (document.getElementById("txDate")?.value || new Date().toISOString().split("T")[0]);
   document.getElementById("bulkOpenNote").value = "";
   document.getElementById("bulkOpenSearchInput").value = "";
 
   const catSel = document.getElementById("bulkOpenCatFilter");
   catSel.innerHTML = `<option value="ALL">All Categories (Auto-Detect Category)</option>` +
-    appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   if (activeCategory !== "ALL") catSel.value = activeCategory;
 
   setBulkOpeningMode(activeCategory === "ALL" ? "ITEM_WISE" : "CAT_WISE");
@@ -9301,7 +9303,7 @@ function renderBulkOpeningList() {
 
   const items = appData.items
     .filter(item => (catFilter === "ALL" || item.category === catFilter) && (!q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => ((b.id in bulkPurchaseMap) - (a.id in bulkPurchaseMap)) || a.name.localeCompare(b.name));
 
   const container = document.getElementById("bulkOpeningListContainer");
   if (items.length === 0) {
@@ -9545,7 +9547,7 @@ function renderUnmatchedPasteBox(mode) {
   if (!unEl) return;
   if (!list.length) { unEl.innerHTML = ""; return; }
 
-  const catOpts = appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  const catOpts = getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   const allUnits = getAvailableUnits();
   unEl.innerHTML = `
     <div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:8px; padding:8px; margin-top:6px;">
@@ -9601,7 +9603,7 @@ function ensureDailyItemsArray() {
 function openDailyListPage() {
   ensureDailyItemsArray();
   dailyEntryMap = {};
-  document.getElementById("dailyPurDate").value = getTodayISO();
+  document.getElementById("dailyPurDate").value = (document.getElementById("txDate")?.value || new Date().toISOString().split("T")[0]);
   document.getElementById("dailyPurNote").value = "";
   document.getElementById("dailyAddSearch").value = "";
   renderDailyAddSuggestions();
