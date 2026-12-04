@@ -1165,6 +1165,7 @@
         <button class="btn btn-sm btn-success" onclick="openBulkPurchasePage()">Bulk Purchase</button>
         <button class="btn btn-sm btn-warning" onclick="openBulkIssuePage()">Bulk Issue</button>
         <button class="btn btn-sm btn-info" onclick="openBulkOpeningPage()">Bulk Opening</button>
+        <button class="btn btn-sm btn-primary" style="background:#7c3aed; border-color:#7c3aed;" onclick="openDailyListPage()">⭐ Daily Purchase</button>
         <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
         <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
@@ -1257,6 +1258,7 @@
         <button type="button" class="btn btn-sm btn-success" onclick="openBulkPurchasePage()">+ Bulk Purchase</button>
         <button type="button" class="btn btn-sm btn-warning" onclick="openBulkIssuePage()">+ Bulk Issue</button>
         <button type="button" class="btn btn-sm btn-info" onclick="openBulkOpeningPage()">+ Bulk Opening</button>
+        <button type="button" class="btn btn-sm btn-primary" style="background:#7c3aed; border-color:#7c3aed;" onclick="openDailyListPage()">⭐ Daily Purchase</button>
       </div>
     </div>
 
@@ -1371,6 +1373,7 @@
             <button type="button" class="btn btn-sm btn-success" onclick="quickAddMissingSingleItem()">+ Add to Item List</button>
           </div>
         </div>
+        <div id="singleEntrySimilarBox" style="margin-top:6px;"></div>
       </div>
       <div class="calc-preview" id="calcPreview">
         <span>Select an item and enter quantity to see automatic rate, cost & remaining stock calculation.</span>
@@ -1465,6 +1468,53 @@
 </div>
 
 <!-- Modal: Bulk Purchase Multiple Items At Once (Auto-Save to Item's Own Category) -->
+<div class="full-entry-page" id="dailyListPage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0;">⭐ Daily Purchase List — Rozana Aane Wale Items</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+
+    <div class="form-grid" style="margin-bottom:10px;">
+      <div class="form-group">
+        <label>Purchase Date *</label>
+        <input type="date" id="dailyPurDate" required>
+      </div>
+      <div class="form-group">
+        <label>Vender / Bill No. (Optional)</label>
+        <input type="text" id="dailyPurNote" placeholder="e.g. Morning Milk / Dairy">
+      </div>
+    </div>
+
+    <div style="background:#f5f3ff; border:1px solid #c4b5fd; border-radius:8px; padding:10px; margin-bottom:10px;">
+      <div style="font-size:0.8rem; font-weight:700; color:#5b21b6; margin-bottom:6px;">
+        Apni Daily List mein Item Add Karein (Ek baar add karein, roz yahan se fast entry karein):
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="dailyAddSearch" placeholder="Item search karein (e.g. Milk, Paneer, Bread)..." oninput="renderDailyAddSuggestions()" style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #c4b5fd; border-radius:6px;">
+        <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromDailyList()">+ New Item</button>
+      </div>
+      <div id="dailyAddSugBox" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#ede9fe; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#5b21b6;">
+      <span>Daily List Items: <strong id="dailyListCount">0</strong> | Selected: <strong id="dailySelectedCount">0</strong> | Total: <strong id="dailyTotalAmt">₹0.00</strong></span>
+      <button type="button" class="btn-sm btn-secondary" onclick="clearDailyEntryInputs()">Clear Qty</button>
+    </div>
+
+    <div id="dailyListContainer" style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn btn-success" onclick="submitDailyPurchase()">Save Daily Purchases</button>
+      </div>
+    </div>
+</div>
+
 <div class="full-entry-page" id="bulkOpeningPage">
     <div class="card-header">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -3147,6 +3197,17 @@ function handleRecipientInput() {
   });
 
   box.innerHTML = html;
+  const simBox = document.getElementById("singleEntrySimilarBox");
+  if (simBox) {
+    const sims = findSimilarItemsForPaste(itemName);
+    simBox.innerHTML = sims.length ? `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+      <span style="font-size:0.75rem; color:#92400e; font-weight:700;">Milte-julte items (Duplicate se bachein):</span>
+      ${sims.map(s => `<span style="display:inline-flex; align-items:center; gap:3px; background:#eff6ff; border:1px solid #93c5fd; border-radius:999px; padding:2px 8px; font-size:0.74rem;">
+        <a href="#" onclick="event.preventDefault(); useSimilarInSingleEntry('${s.id}')" style="color:#1e40af; font-weight:700; text-decoration:none;">Use: ${escapeHtml(s.name)} (${escapeHtml(s.category)})</a>
+        <a href="#" onclick="event.preventDefault(); renameAndUseSimilarSingle('${s.id}')" title="Rename & Use" style="color:#b45309; text-decoration:none;">✏️</a>
+      </span>`).join("")}
+    </div>` : "";
+  }
   box.style.display = "block";
 }
 
@@ -5575,7 +5636,7 @@ function submitBulkPurchase() {
     appData.transactions.push({
       id: "tx_" + (now + idx),
       createdAt: now + idx,
-      date,
+      date: entry.date || date,
       type: "PURCHASE",
       itemId,
       qty,
@@ -6748,6 +6809,7 @@ function hideDashboardForEntry() {
   document.getElementById("bulkIssuePage").classList.remove("active-page");
   document.getElementById("bulkPurchasePage").classList.remove("active-page");
   if (document.getElementById("bulkOpeningPage")) document.getElementById("bulkOpeningPage").classList.remove("active-page");
+  if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
 }
 
 function backToDashboardView() {
@@ -6760,6 +6822,7 @@ function backToDashboardView() {
   document.getElementById("bulkIssuePage").classList.remove("active-page");
   document.getElementById("bulkPurchasePage").classList.remove("active-page");
   if (document.getElementById("bulkOpeningPage")) document.getElementById("bulkOpeningPage").classList.remove("active-page");
+  if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -7399,7 +7462,7 @@ function startRowResize(e, rowIdx) {
 
 // ==================== FULL-PAGE FORM SWITCHER (ZERO POP-UPS FOR ENTRIES/EDITS) ====================
 const FULL_PAGE_IDS = [
-  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "itemModal", "quickCellEditModal",
+  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "dailyListPage", "itemModal", "quickCellEditModal",
   "recipientsModal", "manageUnitsModal", "categoryModal", "highlightColorsModal"
 ];
 
@@ -8921,8 +8984,35 @@ function parseExcelDateToISO(str) {
   const dd = m[1].padStart(2, "0");
   const mm = m[2].padStart(2, "0");
   let yyyy = m[3];
-  if (yyyy.length === 2) yyyy = "20" + yyyy;
+  const curYear = new Date().getFullYear();
+  if (yyyy.length === 2) {
+    let yrNum = 2000 + parseInt(yyyy, 10);
+    // Fix Excel drag-fill bug (e.g. 2.11.27, 2.11.31, 2.11.32 -> 2026)
+    if (yrNum > curYear) yrNum = curYear;
+    yyyy = String(yrNum);
+  }
   return `${yyyy}-${mm}-${dd}`;
+}
+
+function findItemSmartForPaste(rawName) {
+  const q = String(rawName || "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!q) return null;
+  // 1. Exact item name match
+  let m = appData.items.find(i => i.name.toLowerCase() === q);
+  if (m) return m;
+  // 2. Match "ItemName Category" (e.g. "Deghi Mirch Spices" -> "Deghi Mirch")
+  m = appData.items.find(i => (i.name + " " + i.category).toLowerCase() === q);
+  if (m) return m;
+  // 3. Strip trailing category word if present
+  for (const cat of (appData.categories || [])) {
+    const cLow = cat.toLowerCase();
+    if (q.endsWith(" " + cLow)) {
+      const stripped = q.slice(0, -(cLow.length + 1)).trim();
+      m = appData.items.find(i => i.name.toLowerCase() === stripped);
+      if (m) return m;
+    }
+  }
+  return null;
 }
 
 function parseExcelTabRow(line) {
@@ -9017,7 +9107,7 @@ function handleSingleEntryExcelPaste(e) {
     if (uEl) uEl.value = parsed.unit;
   }
 
-  const matched = appData.items.find(i => i.name.toLowerCase() === parsed.name.toLowerCase());
+  const matched = findItemSmartForPaste(parsed.name);
   if (matched) {
     hideSingleMissingItemBanner();
     document.getElementById("selectedItemId").value = matched.id;
@@ -9076,15 +9166,15 @@ function applyExcelPasteToBulk(mode) {
     if (p.unit && !appData.units.includes(p.unit)) {
       appData.units.push(p.unit);
     }
-    const found = appData.items.find(i => i.name.toLowerCase() === p.name.toLowerCase());
+    const found = findItemSmartForPaste(p.name);
     if (found) {
       matchedCount++;
       if (isPur) {
         const rate = p.qty > 0 && p.amount > 0 ? Number((p.amount / p.qty).toFixed(2)) : "";
-        bulkPurchaseMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "" };
+        bulkPurchaseMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "", date: p.dateIso || "" };
       } else if (isOpen) {
         const rate = p.qty > 0 && p.amount > 0 ? Number((p.amount / p.qty).toFixed(2)) : "";
-        bulkOpeningMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "" };
+        bulkOpeningMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "", date: p.dateIso || "" };
       } else {
         bulkCheckedMap[found.id] = { qty: p.qty, unit: p.unit || found.unit };
         if (p.note && document.getElementById("bulkIssuedToInput") && !document.getElementById("bulkIssuedToInput").value) {
@@ -9112,43 +9202,7 @@ function applyExcelPasteToBulk(mode) {
   window._lastUnmatchedPaste = window._lastUnmatchedPaste || {};
   window._lastUnmatchedPaste[mode] = unmatched;
 
-  const unEl = document.getElementById(isPur ? "bpUnmatchedArea" : (isOpen ? "boUnmatchedArea" : "biUnmatchedArea"));
-  if (unmatched.length) {
-    const catOpts = appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    const allUnits = getAvailableUnits();
-    unEl.innerHTML = `
-      <div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:8px; padding:8px; margin-top:6px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-          <span style="font-size:0.78rem; font-weight:700; color:#92400e;">
-            ⚠️ Yeh ${unmatched.length} items list me nahi mile — Checkbox tick karke Category &amp; Unit chunein:
-          </span>
-          <div style="display:flex; gap:5px;">
-            <button type="button" class="btn-sm btn-secondary" onclick="toggleAllUnmatchedPaste('${mode}', true)">Select All</button>
-            <button type="button" class="btn-sm btn-secondary" onclick="toggleAllUnmatchedPaste('${mode}', false)">Clear</button>
-          </div>
-        </div>
-        <div style="max-height:220px; overflow-y:auto;">
-          ${unmatched.map((u, idx) => {
-            const uOpts = allUnits.map(un => `<option value="${escapeHtml(un)}" ${un.toLowerCase() === (u.unit||"pcs").toLowerCase() ? "selected" : ""}>${escapeHtml(un)}</option>`).join("");
-            return `
-              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:5px; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #fde68a;">
-                <input type="checkbox" id="unmChk_${mode}_${idx}" checked style="width:auto; min-height:auto; transform:scale(1.15); cursor:pointer;">
-                <strong style="font-size:0.8rem; min-width:120px; flex:1;">${escapeHtml(u.name)}</strong>
-                <span style="font-size:0.74rem; color:#64748b;">(${u.qty} ${escapeHtml(u.unit)}${u.amount ? " | ₹" + u.amount : ""})</span>
-                <select id="unmCat_${mode}_${idx}" style="padding:4px 6px; font-size:0.76rem; border:1px solid #cbd5e1; border-radius:5px;">${catOpts}</select>
-                <select id="unmUnit_${mode}_${idx}" style="padding:4px 6px; font-size:0.76rem; border:1px solid #cbd5e1; border-radius:5px;">${uOpts}</select>
-              </div>`;
-          }).join("")}
-        </div>
-        <div style="margin-top:8px; display:flex; justify-content:flex-end;">
-          <button type="button" class="btn btn-sm btn-success" onclick="batchAddSelectedPastedItems('${mode}')">
-            ✓ Add Selected Items to List &amp; Auto-Fill
-          </button>
-        </div>
-      </div>`;
-  } else {
-    unEl.innerHTML = "";
-  }
+  renderUnmatchedPasteBox(mode);
 }
 
 function toggleAllUnmatchedPaste(mode, checked) {
@@ -9386,7 +9440,7 @@ function submitBulkOpening() {
     appData.transactions.push({
       id: "tx_" + (now + idx),
       createdAt: now + idx,
-      date,
+      date: entry.date || date,
       type: "OPENING",
       itemId,
       qty,
@@ -9404,6 +9458,348 @@ function submitBulkOpening() {
   refreshAllViews();
   backToDashboardView();
   if (typeof showToast === "function") showToast(`${savedCount} items ka Opening Stock save ho gaya!`);
+}
+
+
+// ==================== SIMILAR ITEMS SUGGESTIONS ON EXCEL PASTE ====================
+function findSimilarItemsForPaste(rawName) {
+  const q = String(rawName || "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!q) return [];
+  const words = q.split(" ").filter(w => w.length >= 2 && !["gm","kg","ltr","ml","pc","pcs","pkt","btl","btls"].includes(w));
+  const scored = [];
+  (appData.items || []).forEach(it => {
+    const nLow = it.name.toLowerCase();
+    let score = 0;
+    if (nLow.includes(q) || q.includes(nLow)) score += 10;
+    words.forEach(w => {
+      if (nLow.includes(w)) score += 3;
+    });
+    if (score > 0) scored.push({ item: it, score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 5).map(s => s.item);
+}
+
+function useSimilarInSingleEntry(itemId, excelName) {
+  const it = appData.items.find(i => i.id === itemId);
+  if (!it) return;
+  document.getElementById("selectedItemId").value = it.id;
+  document.getElementById("itemSearch").value = it.name;
+  document.getElementById("itemCategoryDisplay").value = it.category;
+  hideSingleMissingItemBanner();
+  if (typeof updateTxLivePreview === "function") updateTxLivePreview();
+  if (typeof showToast === "function") showToast(`"${it.name}" select ho gaya!`);
+}
+
+function renameAndUseSimilarSingle(itemId) {
+  const it = appData.items.find(i => i.id === itemId);
+  if (!it) return;
+  const newName = prompt("Item ka naya naam likhein:", it.name);
+  if (newName && newName.trim()) {
+    it.name = newName.trim();
+    saveStorage();
+    refreshAllViews();
+  }
+  useSimilarInSingleEntry(itemId);
+}
+
+function useSimilarInBulkPaste(mode, idx, itemId) {
+  const list = (window._lastUnmatchedPaste && window._lastUnmatchedPaste[mode]) || [];
+  const u = list[idx];
+  const it = appData.items.find(i => i.id === itemId);
+  if (!u || !it) return;
+  if (mode === "purchase") {
+    const rate = u.qty > 0 && u.amount > 0 ? Number((u.amount / u.qty).toFixed(2)) : "";
+    bulkPurchaseMap[it.id] = { qty: u.qty, unit: u.unit || it.unit, rate, amount: u.amount || "", date: u.dateIso || "" };
+  } else if (mode === "opening") {
+    const rate = u.qty > 0 && u.amount > 0 ? Number((u.amount / u.qty).toFixed(2)) : "";
+    bulkOpeningMap[it.id] = { qty: u.qty, unit: u.unit || it.unit, rate, amount: u.amount || "", date: u.dateIso || "" };
+  } else {
+    bulkCheckedMap[it.id] = { qty: u.qty, unit: u.unit || it.unit };
+  }
+  list.splice(idx, 1);
+  if (mode === "purchase") renderBulkPurchaseList();
+  else if (mode === "opening") renderBulkOpeningList();
+  else renderBulkIssueList();
+  renderUnmatchedPasteBox(mode);
+  if (typeof showToast === "function") showToast(`"${u.name}" ko "${it.name}" se link kiya gaya!`);
+}
+
+function renameAndLinkBulkPaste(mode, idx, itemId) {
+  const it = appData.items.find(i => i.id === itemId);
+  if (!it) return;
+  const newName = prompt("Existing item ka naam edit karein:", it.name);
+  if (newName && newName.trim()) {
+    it.name = newName.trim();
+    saveStorage();
+    refreshAllViews();
+  }
+  useSimilarInBulkPaste(mode, idx, itemId);
+}
+
+function renderUnmatchedPasteBox(mode) {
+  const list = (window._lastUnmatchedPaste && window._lastUnmatchedPaste[mode]) || [];
+  const isPur = mode === "purchase";
+  const isOpen = mode === "opening";
+  const unEl = document.getElementById(isPur ? "bpUnmatchedArea" : (isOpen ? "boUnmatchedArea" : "biUnmatchedArea"));
+  if (!unEl) return;
+  if (!list.length) { unEl.innerHTML = ""; return; }
+
+  const catOpts = appData.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  const allUnits = getAvailableUnits();
+  unEl.innerHTML = `
+    <div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:8px; padding:8px; margin-top:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+        <span style="font-size:0.78rem; font-weight:700; color:#92400e;">
+          ⚠️ Yeh ${list.length} items exact match nahi huye — Milte-julte items chunein ya naya add karein:
+        </span>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="btn-sm btn-secondary" onclick="toggleAllUnmatchedPaste('${mode}', true)">Select All</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="toggleAllUnmatchedPaste('${mode}', false)">Clear</button>
+        </div>
+      </div>
+      <div style="max-height:260px; overflow-y:auto;">
+        ${list.map((u, idx) => {
+          const uOpts = allUnits.map(un => `<option value="${escapeHtml(un)}" ${un.toLowerCase() === (u.unit||"pcs").toLowerCase() ? "selected" : ""}>${escapeHtml(un)}</option>`).join("");
+          const sims = findSimilarItemsForPaste(u.name);
+          const simHtml = sims.length ? `
+            <div style="width:100%; margin-top:4px; padding-top:4px; border-top:1px dashed #fcd34d; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
+              <span style="font-size:0.72rem; color:#92400e; font-weight:700;">Milte-julte items:</span>
+              ${sims.map(s => `
+                <span style="display:inline-flex; align-items:center; gap:3px; background:#eff6ff; border:1px solid #93c5fd; border-radius:999px; padding:2px 7px; font-size:0.72rem;">
+                  <a href="#" onclick="event.preventDefault(); useSimilarInBulkPaste('${mode}', ${idx}, '${s.id}')" style="color:#1e40af; font-weight:700; text-decoration:none;">Use: ${escapeHtml(s.name)} (${escapeHtml(s.category)})</a>
+                  <a href="#" onclick="event.preventDefault(); renameAndLinkBulkPaste('${mode}', ${idx}, '${s.id}')" title="Rename & Use" style="color:#b45309; font-weight:700; text-decoration:none;">✏️</a>
+                </span>
+              `).join("")}
+            </div>` : "";
+          return `
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #fde68a;">
+              <input type="checkbox" id="unmChk_${mode}_${idx}" checked style="width:auto; min-height:auto; transform:scale(1.15); cursor:pointer;">
+              <strong style="font-size:0.8rem; min-width:120px; flex:1;">${escapeHtml(u.name)}</strong>
+              <span style="font-size:0.74rem; color:#64748b;">(${u.qty} ${escapeHtml(u.unit)}${u.amount ? " | ₹" + u.amount : ""})</span>
+              <select id="unmCat_${mode}_${idx}" style="padding:4px 6px; font-size:0.76rem; border:1px solid #cbd5e1; border-radius:5px;">${catOpts}</select>
+              <select id="unmUnit_${mode}_${idx}" style="padding:4px 6px; font-size:0.76rem; border:1px solid #cbd5e1; border-radius:5px;">${uOpts}</select>
+              ${simHtml}
+            </div>`;
+        }).join("")}
+      </div>
+      <div style="margin-top:8px; display:flex; justify-content:flex-end;">
+        <button type="button" class="btn btn-sm btn-success" onclick="batchAddSelectedPastedItems('${mode}')">
+          ✓ Add Selected Items to List &amp; Auto-Fill
+        </button>
+      </div>
+    </div>`;
+}
+
+// ==================== DAILY PURCHASE LIST (1-TAP ROZANA ITEMS) ====================
+let dailyEntryMap = {};
+
+function ensureDailyItemsArray() {
+  if (!Array.isArray(appData.dailyItems)) appData.dailyItems = [];
+}
+
+function openDailyListPage() {
+  ensureDailyItemsArray();
+  dailyEntryMap = {};
+  document.getElementById("dailyPurDate").value = getTodayISO();
+  document.getElementById("dailyPurNote").value = "";
+  document.getElementById("dailyAddSearch").value = "";
+  renderDailyAddSuggestions();
+  renderDailyListRows();
+  openFullPagePanel("dailyListPage");
+}
+
+function openNewItemFromDailyList() {
+  openNewItemModal();
+}
+
+function renderDailyAddSuggestions() {
+  const q = (document.getElementById("dailyAddSearch").value || "").trim().toLowerCase();
+  const box = document.getElementById("dailyAddSugBox");
+  if (!box) return;
+  if (!q) {
+    box.innerHTML = `<span style="font-size:0.74rem; color:#6d28d9;">Type karke koi bhi item apni Daily List mein jodein...</span>`;
+    return;
+  }
+  const matches = appData.items
+    .filter(it => it.name.toLowerCase().includes(q) && !appData.dailyItems.includes(it.id))
+    .slice(0, 12);
+  if (!matches.length) {
+    box.innerHTML = `<span style="font-size:0.74rem; color:#b45309;">Koi naya item nahi mila (ya pehle se Daily List mein hai).</span>`;
+    return;
+  }
+  box.innerHTML = matches.map(it =>
+    `<button type="button" class="btn-sm btn-primary" style="border-radius:999px; font-size:0.74rem;" onclick="addItemToDailyList('${it.id}')">+ ${escapeHtml(it.name)} (${escapeHtml(it.category)})</button>`
+  ).join("");
+}
+
+function addItemToDailyList(itemId) {
+  ensureDailyItemsArray();
+  if (!appData.dailyItems.includes(itemId)) {
+    appData.dailyItems.push(itemId);
+    saveStorage();
+  }
+  document.getElementById("dailyAddSearch").value = "";
+  renderDailyAddSuggestions();
+  renderDailyListRows();
+  if (typeof showToast === "function") showToast("Item Daily List mein add ho gaya!");
+}
+
+function removeItemFromDailyList(itemId) {
+  ensureDailyItemsArray();
+  appData.dailyItems = appData.dailyItems.filter(id => id !== itemId);
+  delete dailyEntryMap[itemId];
+  saveStorage();
+  renderDailyListRows();
+}
+
+function renderDailyListRows() {
+  ensureDailyItemsArray();
+  const container = document.getElementById("dailyListContainer");
+  const listItems = appData.dailyItems
+    .map(id => appData.items.find(i => i.id === id))
+    .filter(Boolean);
+
+  document.getElementById("dailyListCount").textContent = listItems.length;
+  if (!listItems.length) {
+    container.innerHTML = `<div style="padding:18px; text-align:center; color:var(--muted); font-size:0.84rem;">
+      Abhi Daily List khali hai — upar Search box mein rozana ke items (jaise Milk, Paneer, Bread, Eggs) search karke add karein!
+    </div>`;
+    updateDailySummary();
+    return;
+  }
+
+  container.innerHTML = listItems.map(item => {
+    const m = computeItemMetrics(item.id);
+    const isChecked = item.id in dailyEntryMap;
+    const entry = isChecked ? dailyEntryMap[item.id] : { qty: "", unit: item.unit, rate: "", amount: "" };
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("") + `<option value="__ADD_MORE__">+ Add More Unit...</option>`;
+
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleDailyItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong>
+            <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <button type="button" class="btn-sm btn-danger" style="padding:1px 6px; font-size:0.66rem; margin-left:4px;" onclick="event.preventDefault(); event.stopPropagation(); removeItemFromDailyList('${item.id}')" title="Daily List se hatayein">✕</button>
+            <div style="font-size:0.72rem; color:#64748b;">Current Stock: ${formatQty(m ? m.closingQty : 0, item.unit)}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" id="dlQty_${item.id}" step="any" min="0.01" placeholder="Qty"
+            value="${entry.qty}" oninput="updateDailyAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;"
+            onchange="updateDailyAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">
+            ${unitOpts}
+          </select>
+          <input type="number" class="bulk-qty-input" id="dlRate_${item.id}" step="any" min="0" placeholder="Rate ₹"
+            value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateDailyAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="dlAmt_${item.id}" step="any" min="0" placeholder="Total ₹"
+            value="${entry.amount}" oninput="updateDailyAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+        </div>
+      </div>`;
+  }).join("");
+  updateDailySummary();
+}
+
+function toggleDailyItem(itemId, checked, baseUnit) {
+  if (checked) {
+    if (!dailyEntryMap[itemId]) dailyEntryMap[itemId] = { qty: 1, unit: baseUnit, rate: "", amount: "" };
+  } else {
+    delete dailyEntryMap[itemId];
+  }
+  updateDailySummary();
+}
+
+function updateDailyAuto(itemId, field, val, baseUnit) {
+  if (!dailyEntryMap[itemId]) dailyEntryMap[itemId] = { qty: "", unit: baseUnit, rate: "", amount: "" };
+  const entry = dailyEntryMap[itemId];
+  if (field === "unit") {
+    if (val === "__ADD_MORE__") {
+      const nu = prompt("Nayi Unit likhein (e.g. box, tray, dozen):");
+      if (nu && nu.trim()) {
+        const cleanU = nu.trim().toLowerCase();
+        if (!appData.units.includes(cleanU)) appData.units.push(cleanU);
+        entry.unit = cleanU;
+        saveStorage();
+        populateUnitDropdowns();
+      }
+      renderDailyListRows();
+      return;
+    }
+    entry.unit = val;
+  } else {
+    entry[field] = val === "" ? "" : parseFloat(val);
+  }
+  const q = parseFloat(entry.qty) || 0;
+  const r = parseFloat(entry.rate);
+  const a = parseFloat(entry.amount);
+  if (field === "rate" && !isNaN(r) && q > 0) {
+    entry.amount = Number((q * r).toFixed(2));
+    const el = document.getElementById("dlAmt_" + itemId);
+    if (el) el.value = entry.amount;
+  } else if (field === "qty" && !isNaN(r) && r > 0 && q > 0) {
+    entry.amount = Number((q * r).toFixed(2));
+    const el = document.getElementById("dlAmt_" + itemId);
+    if (el) el.value = entry.amount;
+  } else if (field === "amount" && !isNaN(a) && q > 0) {
+    entry.rate = Number((a / q).toFixed(2));
+    const el = document.getElementById("dlRate_" + itemId);
+    if (el) el.value = entry.rate;
+  }
+  if (!entry.qty && !entry.amount && !entry.rate) delete dailyEntryMap[itemId];
+  updateDailySummary();
+}
+
+function updateDailySummary() {
+  const keys = Object.keys(dailyEntryMap);
+  const total = keys.reduce((s, k) => s + (parseFloat(dailyEntryMap[k].amount) || 0), 0);
+  const sEl = document.getElementById("dailySelectedCount");
+  const tEl = document.getElementById("dailyTotalAmt");
+  if (sEl) sEl.textContent = keys.length;
+  if (tEl) tEl.textContent = "₹" + total.toFixed(2);
+}
+
+function clearDailyEntryInputs() {
+  dailyEntryMap = {};
+  renderDailyListRows();
+}
+
+function submitDailyPurchase() {
+  const date = document.getElementById("dailyPurDate").value;
+  const note = document.getElementById("dailyPurNote").value.trim() || "Daily Purchase";
+  const ids = Object.keys(dailyEntryMap);
+  if (!ids.length) { alert("Kam se kam 1 item mein Qty daalein."); return; }
+  let saved = 0;
+  const now = Date.now();
+  ids.forEach((itemId, idx) => {
+    const entry = dailyEntryMap[itemId];
+    const rawQty = parseFloat(entry.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const item = appData.items.find(i => i.id === itemId);
+    if (!item) return;
+    const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
+    const amount = parseFloat(entry.amount) || 0;
+    appData.transactions.push({
+      id: "tx_" + (now + idx),
+      createdAt: now + idx,
+      date,
+      type: "PURCHASE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: "",
+      note
+    });
+    saved++;
+  });
+  if (!saved) { alert("Kripya valid Qty (> 0) enter karein."); return; }
+  saveStorage();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${saved} Daily Purchase entries save ho gayi!`);
 }
 
 </script>
