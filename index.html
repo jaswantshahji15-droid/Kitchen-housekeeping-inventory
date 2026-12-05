@@ -1500,7 +1500,10 @@
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#ede9fe; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#5b21b6;">
-      <span>Daily List Items: <strong id="dailyListCount">0</strong> | Selected: <strong id="dailySelectedCount">0</strong> | Total: <strong id="dailyTotalAmt">₹0.00</strong></span>
+      <span>
+        <button type="button" class="btn-sm btn-primary" style="background:#5b21b6; border-color:#5b21b6; margin-right:6px;" onclick="renderDailyListRows(); showToast('Daily Purchase Items List refreshed!')">📋 Daily Purchase Items List (<strong id="dailyListCount">0</strong>)</button>
+        Selected: <strong id="dailySelectedCount">0</strong> | Total: <strong id="dailyTotalAmt">₹0.00</strong>
+      </span>
       <button type="button" class="btn-sm btn-secondary" onclick="clearDailyEntryInputs()">Clear Qty</button>
     </div>
 
@@ -2804,7 +2807,180 @@ const RAW_SEED_ITEMS = [
   ["Crockery & Cutlery", "ABS Plastic Kettle Tray", "pcs"],
   ["Crockery & Cutlery", "Service Spoon", "pcs"],
   ["Crockery & Cutlery", "Wood Cutlery Case", "pcs"],
-  ["Crockery & Cutlery", "Disposal Glass", "pcs"]
+  ["Crockery & Cutlery", "Disposal Glass", "pcs"],
+  // Added from items list.pdf
+  ["Grocery", "Amul Fresh Cream Dairy 250ml", "pcs"],
+  ["Grocery", "Amul Fresh Cream Dairy", "pcs"],
+  ["Grocery", "Tabasco", "pcs"],
+  ["Spices", "Sabhut Kali Mirch Khada Masala", "gm"],
+  ["Grocery", "Mustard Oil 1ltr.", "pcs"],
+  ["Grocery", "Chocolate Fudge Bakery", "pcs"],
+  ["Bakery", "Plam Cake Bakery", "pcs"],
+  ["Grocery", "Frooti", "pcs"],
+  ["Dairy", "Coconut Milk Tetra Mrp Rs.85", "pcs"],
+  ["Grocery", "Coke Can", "pcs"],
+  ["Grocery", "Coca Can Mrp Rs.70", "pcs"],
+  ["Grocery", "Coca Cola Zero Sugar Can Mrp Rs.40", "pcs"],
+  ["Grocery", "Diet Coke", "pcs"],
+  ["Grocery", "Absolut Mixer Can Mrp Rs.100", "pcs"],
+  ["Grocery", "Sprite Can", "pcs"],
+  ["Grocery", "Sprite Can 70Mrp", "pcs"],
+  ["Grocery", "Ho Garden Btl", "pcs"],
+  ["Grocery", "Medusa Lite Beer Mrp Rs.110", "pcs"],
+  ["Grocery", "Bisleri Water", "pcs"],
+  ["Grocery", "Bisleri 250ml btl", "pcs"],
+  ["Grocery", "Fruit Cocktail Small Tin", "pcs"],
+  ["Pulse", "Rajma Pulses", "gm"],
+  ["Pulse", "Masoor Pulse", "gm"],
+  ["Pulse", "Sabut Udad Pulses", "gm"],
+  ["Pulse", "Udad Chilka Pulses", "gm"],
+  ["Pulse", "Dhuli Udad Pulses", "gm"],
+  ["Pulse", "White Chole Pulses", "gm"],
+  ["Pulse", "Kale Chana Pulses", "gm"],
+  ["Grocery", "Sabut Dana Grocery", "pcs"],
+  ["Frozen", "Rice Grocery", "pcs"],
+  ["Frozen", "Pulav Rice Grocery", "pcs"],
+  ["Grocery", "Atta Grocery", "pcs"],
+  ["Grocery", "Makki Atta Grocery", "pcs"],
+  ["Grocery", "Oats Atta", "pcs"],
+  ["Grocery", "Jwar Atta Grocery", "pcs"],
+  ["Grocery", "Corn Flour Grocery", "pcs"],
+  ["Pulse", "Moong Daal Badi Grocery", "gm"],
+  ["Grocery", "Ragi Atta 1kg Grocery", "pcs"],
+  ["Grocery", "Pasta Grocery", "pcs"],
+  ["Grocery", "Safal Matar Grocery", "pcs"],
+  ["Grocery", "Besan Grocery", "pcs"],
+  ["Grocery", "Sugar 1kg Grocery", "pcs"],
+  ["Grocery", "Shakkar Grocery", "pcs"],
+  ["Grocery", "Tata Tea Grocery", "pcs"],
+  ["Grocery", "Bura Grocery", "pcs"],
+  ["Grocery", "ENO Grocery", "pcs"],
+  ["Grocery", "Maida Grocery", "pcs"],
+  ["Spices", "Tata Salt 1kg Grocery", "gm"],
+  ["Spices", "Black Salt Grocery", "gm"],
+  ["Grocery", "Poha Grocery", "pcs"],
+  ["Grocery", "Sooji Grocery", "pcs"],
+  ["Grocery", "Mushroom Soup Grocery", "pcs"],
+  ["Grocery", "Soyabean Chura Grocery", "pcs"],
+  ["Grocery", "Raw Peanuts", "pcs"],
+  ["Grocery", "Muslie Fruits & Nut", "pcs"],
+  ["Bakery", "Monaco Biscuit", "pcs"],
+  ["Bakery", "Marie Biscuit", "pcs"],
+  ["Grocery", "Harsheys Chocolate Syrup", "pcs"],
+  ["Grocery", "Roasted Almonds Dry Fruits", "pcs"],
+  ["Grocery", "Roasted Kaju Dry Fruits", "pcs"],
+  ["Grocery", "Roasted Pista Dry Fruits", "pcs"],
+  ["Grocery", "Almond Dry Fruits", "pcs"],
+  ["Grocery", "Kaju Dry Fruits", "pcs"],
+  ["Grocery", "Pista Dry Fruits", "pcs"],
+  ["Grocery", "Kaju Tukda Dry Fruits", "pcs"],
+  ["Grocery", "Kishmish", "pcs"],
+  ["Grocery", "Nutella Chocolate Spread", "pcs"],
+  ["Grocery", "Minute Maid 20Mrp", "pcs"],
+  ["Grocery", "Silver Foil", "pcs"],
+  ["Grocery", "Panchratna Namkeen", "pcs"],
+  ["Grocery", "Mix Achar", "pcs"],
+  ["Grocery", "Dabur Honey Squeezy", "pcs"],
+  ["Grocery", "Mix Vegetable Soup", "pcs"],
+  ["Grocery", "Tomato Soup", "pcs"],
+  ["Grocery", "Potato Chips", "pcs"],
+  ["Grocery", "Mix Namkeen", "pcs"],
+  ["Spices", "Haldiram Rasgulla", "gm"],
+  ["Grocery", "Heinz Ketchup", "pcs"],
+  ["Grocery", "Ras Malai Sweets", "pcs"],
+  ["Grocery", "Gulab Jamun Sweets", "pcs"],
+  ["Grocery", "Rasgulla Sweets", "pcs"],
+  ["Grocery", "Noodles", "pcs"],
+  ["Grocery", "Soya Sauce", "pcs"],
+  ["Grocery", "Vinegar", "pcs"],
+  ["Bakery", "Dinner Roll", "pcs"],
+  ["Non Veg", "La Carne Chicken Tandoori Mortadella", "gm"],
+  ["Grocery", "Makhana Walas Jalapeno Quinoa Chips", "pcs"],
+  ["Spices", "Makhana Walas Masala Ragi Chips", "gm"],
+  ["Frozen", "Druk Pineapple Slice", "pcs"],
+  ["Grocery", "Olicoop Black Olives Pitted", "pcs"],
+  ["Grocery", "Tify Green Olives Pitted", "pcs"],
+  ["Dairy", "Amul Gauda Cheese", "pcs"],
+  ["Dairy", "Castello Danish Blue Cheese", "pcs"],
+  ["Grocery", "Soup Sticks", "pcs"],
+  ["Dairy", "Milkmaid", "pcs"],
+  ["Bakery", "Parle G Biscuit", "pcs"],
+  ["Dairy", "Milk", "pcs"],
+  ["Frozen", "Makhan Chor Rice", "pcs"],
+  ["Grocery", "Maggie", "pcs"],
+  ["Pulse", "Moongfali", "gm"],
+  ["Household Items", "Tealight Candle", "pcs"],
+  ["Non Veg", "Mutton Seekh Kabab", "gm"],
+  ["Grocery", "Sprite 2ltr.", "pcs"],
+  ["Grocery", "Coca Cola 2ltr", "pcs"],
+  ["Grocery", "Gujarati Peanuts", "pcs"],
+  ["Grocery", "Sandwich Spread", "pcs"],
+  ["Grocery", "Mix Jam", "pcs"],
+  ["Grocery", "Gurh", "pcs"],
+  ["Non Veg", "Chicken", "gm"],
+  ["Non Veg", "Chicken Masala", "gm"],
+  ["Non Veg", "Fish", "gm"],
+  ["Grocery", "Khand", "pcs"],
+  ["Frozen", "India Gate Basmati Rice", "pcs"],
+  ["Grocery", "Kuttu Atta", "pcs"],
+  ["Spices", "Elaichi", "gm"],
+  ["Spices", "Haldiram Boondi", "gm"],
+  ["Grocery", "Samosa", "pcs"],
+  ["Dairy", "Desi Ghee Jalebi", "pcs"],
+  ["Grocery", "Dhokla", "pcs"],
+  ["Grocery", "Jabsons khari Sing Penuts", "pcs"],
+  ["Household Items", "Toothpick", "pcs"],
+  ["Household Items", "Cling Rap", "pcs"],
+  ["Grocery", "Limca 2ltr", "pcs"],
+  ["Grocery", "Beer Bottles", "pcs"],
+  ["Frozen", "Roasted Vermicelli", "pcs"],
+  ["Grocery", "ORS Tetra", "pcs"],
+  ["Grocery", "Sandwich", "pcs"],
+  ["Grocery", "Six Fields Pilsner Beer", "pcs"],
+  ["Dairy", "Masala Chanch", "pcs"],
+  ["Grocery", "Mountain Dew 2ltr.", "pcs"],
+  ["Grocery", "Namkeen", "pcs"],
+  ["Grocery", "Veg Thali", "pcs"],
+  ["Grocery", "Colddrink 2ltr", "pcs"],
+  ["Grocery", "G.M. Food Bedmi Poori Atta", "pcs"],
+  ["Grocery", "Jaggery", "pcs"],
+  ["Grocery", "Jalebi", "pcs"],
+  ["Grocery", "Roohafza", "pcs"],
+  ["Household Items", "Vegetables Piller", "pcs"],
+  ["Household Items", "Silicon Chair Leg Gaurd Brown", "pcs"],
+  ["Household Items", "Silicon Chair Leg Gaurd Transparent", "pcs"],
+  ["Grocery", "Mix Atta", "pcs"],
+  ["Grocery", "Aloo Tikki", "pcs"],
+  ["Spices", "Aloo Masala", "gm"],
+  ["Spices", "Pindi Chole Masala", "gm"],
+  ["Spices", "Bedmi Aloo Masala", "gm"],
+  ["Spices", "Sauth Powder", "gm"],
+  ["Frozen", "Frozen Mix Vegetable", "gm"],
+  ["Grocery", "Nescafe Coffee Bottle", "pcs"],
+  ["Grocery", "Raw Coconut", "pcs"],
+  ["Grocery", "Brooke Bond Taza Tea", "pcs"],
+  ["Bakery", "Hotdog Bun", "pcs"],
+  ["Non Veg", "Chicken Sausage", "pcs"],
+  ["Grocery", "Wai Wai Noodles", "pcs"],
+  ["Spices", "Senda Namak", "gm"],
+  ["Grocery", "Magaj Kharbooja", "pcs"],
+  ["Spices", "Imli", "gm"],
+  ["Grocery", "Meetha Paan", "pcs"],
+  ["Grocery", "Sada Paan", "pcs"],
+  ["Grocery", "Bornvita", "pcs"],
+  ["Bakery", "Cake Black Forest", "pcs"],
+  ["Spices", "Puro Healthy Salt", "gm"],
+  ["Spices", "Sarso Dana Bada", "gm"],
+  ["Grocery", "Handling Charge", "pcs"],
+  ["Grocery", "Jabsons Peanuts", "pcs"],
+  ["Grocery", "Makhana Walas Roasted Sweet", "pcs"],
+  ["Spices", "Makhana Salt & Pepper", "gm"],
+  ["Dairy", "Rosenborg Camembert Cheese", "pcs"],
+  ["Dairy", "Dlecta Cheese Slices", "pcs"],
+  ["Dairy", "Masala Paneer", "pcs"],
+  ["Bakery", "Chocolate Fudge Cake", "pcs"],
+  ["Grocery", "Tata Agni Tea", "pcs"],
+  ["Dairy", "Amul Kool koko Chocolate Milk", "pcs"]
 ];
 
 // ==================== STATE MANAGEMENT ====================
@@ -2844,7 +3020,10 @@ function initApp() {
         recipients: parsed.recipients || [...DEFAULT_RECIPIENTS],
         units: mergedUnits,
         items: parsed.items || [],
-        transactions: parsed.transactions || []
+        transactions: parsed.transactions || [],
+        dailyItems: Array.isArray(parsed.dailyItems) ? parsed.dailyItems : [],
+        recycleBin: Array.isArray(parsed.recycleBin) ? parsed.recycleBin : [],
+        vendors: Array.isArray(parsed.vendors) ? parsed.vendors : []
       };
     } catch (e) {
       console.error("Corrupt storage, resetting");
@@ -5275,7 +5454,10 @@ function importJsonBackup(event) {
         recipients: importedData.recipients || [...DEFAULT_RECIPIENTS],
         units: Array.from(new Set([...DEFAULT_UNITS, ...(importedData.units || [])])),
         items: importedData.items,
-        transactions: importedData.transactions
+        transactions: importedData.transactions,
+        dailyItems: Array.isArray(importedData.dailyItems) ? importedData.dailyItems : [],
+        recycleBin: Array.isArray(importedData.recycleBin) ? importedData.recycleBin : [],
+        vendors: Array.isArray(importedData.vendors) ? importedData.vendors : []
       };
 
       saveStorage();
@@ -8000,6 +8182,18 @@ saveMasterItem = function(e) {
     _returnToBulkPurchaseAfterNewItem = false;
     openFullPagePanel("bulkPurchasePage");
     renderBulkPurchaseList();
+  } else if (_returnToDailyListAfterNewItem) {
+    _returnToDailyListAfterNewItem = false;
+    const newest = appData.items[appData.items.length - 1];
+    if (newest) {
+      ensureDailyItemsArray();
+      if (!appData.dailyItems.includes(newest.id)) {
+        appData.dailyItems.push(newest.id);
+        saveStorage();
+      }
+    }
+    openFullPagePanel("dailyListPage");
+    renderDailyListRows();
   }
 };
 
@@ -8977,7 +9171,7 @@ function toggleMobileCats() {
 
 
 // ==================== SMART EXCEL COPY-PASTE (SINGLE + BULK) ====================
-function parseExcelDateToISO(str) {
+function parseExcelDateToISO(str, fixDraggedYear = false) {
   const s = String(str || "").trim();
   const m = s.match(/^(\d{1,2})[\.\/\-](\d{1,2})[\.\/\-](\d{2,4})$/);
   if (!m) return "";
@@ -8987,8 +9181,7 @@ function parseExcelDateToISO(str) {
   const curYear = new Date().getFullYear();
   if (yyyy.length === 2) {
     let yrNum = 2000 + parseInt(yyyy, 10);
-    // Fix Excel drag-fill bug (e.g. 2.11.27, 2.11.31, 2.11.32 -> 2026)
-    if (yrNum > curYear) yrNum = curYear;
+    if (fixDraggedYear && yrNum > curYear) yrNum = curYear;
     yyyy = String(yrNum);
   }
   return `${yyyy}-${mm}-${dd}`;
@@ -9021,7 +9214,6 @@ function parseExcelTabRow(line) {
   const raw = String(line || "").trim();
   if (!raw) return null;
 
-  // Case A: Tab-separated (standard Excel / Sheets copy)
   if (raw.includes("\t")) {
     const cols = raw.split("\t").map(c => c.trim());
     if (cols.length < 3) return null;
@@ -9041,7 +9233,6 @@ function parseExcelTabRow(line) {
     return { dateIso, name, qty, unit, amount: isAmount ? numLast : 0, note: isAmount ? "" : lastRaw };
   }
 
-  // Case B: Space-separated (mobile WPS/Excel clipboard that turns tabs into spaces)
   let s = raw.replace(/^\d{1,4}\s+/, "").trim();
   let dateIso = "";
   const dm = s.match(/^(\d{1,2}[\.\/\-]\d{1,2}[\.\/\-]\d{2,4})\s+(.*)$/);
@@ -9049,7 +9240,6 @@ function parseExcelTabRow(line) {
     dateIso = parseExcelDateToISO(dm[1]);
     s = dm[2].trim();
   }
-  // Match: ItemName  Qty  Unit  [₹ Amount | Issued To]
   const m = s.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s+(kg|gm|g|ltr|l|ml|pcs|pc|pkt|btls|btl|nos|box|tin|jar|can|tray|bottle)\b\s*(.*)$/i);
   if (!m) return null;
   const name = m[1].trim();
@@ -9297,9 +9487,9 @@ function openBulkOpeningPage() {
   const catSel = document.getElementById("bulkOpenCatFilter");
   catSel.innerHTML = `<option value="ALL">All Categories (Auto-Detect Category)</option>` +
     getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-  if (activeCategory !== "ALL") catSel.value = activeCategory;
+  if (selectedCategory !== "ALL") catSel.value = selectedCategory;
 
-  setBulkOpeningMode(activeCategory === "ALL" ? "ITEM_WISE" : "CAT_WISE");
+  setBulkOpeningMode(selectedCategory === "ALL" ? "ITEM_WISE" : "CAT_WISE");
   openFullPagePanel("bulkOpeningPage");
 }
 
@@ -9322,7 +9512,7 @@ function renderBulkOpeningList() {
 
   const items = appData.items
     .filter(item => (catFilter === "ALL" || item.category === catFilter) && (!q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)))
-    .sort((a, b) => ((b.id in bulkPurchaseMap) - (a.id in bulkPurchaseMap)) || a.name.localeCompare(b.name));
+    .sort((a, b) => ((b.id in bulkOpeningMap) - (a.id in bulkOpeningMap)) || a.name.localeCompare(b.name));
 
   const container = document.getElementById("bulkOpeningListContainer");
   if (items.length === 0) {
@@ -9630,8 +9820,10 @@ function openDailyListPage() {
   openFullPagePanel("dailyListPage");
 }
 
+let _returnToDailyListAfterNewItem = false;
 function openNewItemFromDailyList() {
-  openNewItemModal();
+  _returnToDailyListAfterNewItem = true;
+  openNewItemModal("");
 }
 
 function renderDailyAddSuggestions() {
