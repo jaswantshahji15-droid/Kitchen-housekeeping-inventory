@@ -1363,6 +1363,26 @@
         </div>
       </div>
 
+      <div id="txExtraChargesBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; margin-top:8px;">
+        <div style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:6px;">
+          Extra Order Charges (Blinkit / BigBasket etc. — Optional):
+        </div>
+        <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
+          <div class="form-group">
+            <label>Handling Charge (₹)</label>
+            <input type="number" id="txHandlingCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
+          </div>
+          <div class="form-group">
+            <label>Service Charge (₹)</label>
+            <input type="number" id="txServiceCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
+          </div>
+          <div class="form-group">
+            <label>Surge / Delivery Charge (₹)</label>
+            <input type="number" id="txSurgeCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
+          </div>
+        </div>
+      </div>
+
       <!-- Real-Time Calculation Box -->
       
       <div id="singleEntryMissingItemBox" style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:8px; padding:9px 12px; margin:8px 0; font-size:0.82rem;">
@@ -1686,6 +1706,18 @@
         <input type="text" id="bulkPurNote" placeholder="Type vendor name or tap chip..." autocomplete="off" oninput="handleVendorInput('bulkPurNote', 'bpVendorSugBox')" onfocus="handleVendorInput('bulkPurNote', 'bpVendorSugBox')">
         <div class="suggestions" id="bpVendorSugBox"></div>
         <div class="quick-chips-wrap" id="bpVendorChips"></div>
+      </div>
+      <div class="form-group">
+        <label>Handling Charge (₹)</label>
+        <input type="number" id="bpHandlingCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
+      </div>
+      <div class="form-group">
+        <label>Service Charge (₹)</label>
+        <input type="number" id="bpServiceCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
+      </div>
+      <div class="form-group">
+        <label>Surge / Delivery Charge (₹)</label>
+        <input type="number" id="bpSurgeCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
       </div>
     </div>
 
@@ -3111,7 +3143,8 @@ function initApp() {
         dailyItems: Array.isArray(parsed.dailyItems) ? parsed.dailyItems : [],
         recycleBin: Array.isArray(parsed.recycleBin) ? parsed.recycleBin : [],
         vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [],
-        deletedSeedNames: Array.isArray(parsed.deletedSeedNames) ? parsed.deletedSeedNames : []
+        deletedSeedNames: Array.isArray(parsed.deletedSeedNames) ? parsed.deletedSeedNames : [],
+        extraCharges: Array.isArray(parsed.extraCharges) ? parsed.extraCharges : []
       };
     } catch (e) {
       console.error("Corrupt storage, resetting");
@@ -5599,7 +5632,8 @@ function importJsonBackup(event) {
         dailyItems: Array.isArray(importedData.dailyItems) ? importedData.dailyItems : [],
         recycleBin: Array.isArray(importedData.recycleBin) ? importedData.recycleBin : [],
         vendors: Array.isArray(importedData.vendors) ? importedData.vendors : [],
-        deletedSeedNames: Array.isArray(importedData.deletedSeedNames) ? importedData.deletedSeedNames : []
+        deletedSeedNames: Array.isArray(importedData.deletedSeedNames) ? importedData.deletedSeedNames : [],
+        extraCharges: Array.isArray(importedData.extraCharges) ? importedData.extraCharges : []
       };
 
       saveStorage();
@@ -10381,6 +10415,283 @@ function submitBulkAddItems() {
   backToDashboardView();
   if (typeof showToast === "function") showToast(`${added} naye items add ho gaye${skipped ? ` (${skipped} pehle se the)` : ""}!`);
 }
+
+
+// ==================== BLINKIT / BIGBASKET EXTRA CHARGES (SEPARATE, SHOWN AT LAST) ====================
+function ensureExtraChargesArray() {
+  if (!Array.isArray(appData.extraCharges)) appData.extraCharges = [];
+}
+
+function getFilteredExtraCharges() {
+  ensureExtraChargesArray();
+  return appData.extraCharges.filter(c => txMatchesGlobalDateFilter(c.date));
+}
+
+function getExtraChargesTotals() {
+  const list = getFilteredExtraCharges();
+  let h = 0, s = 0, sg = 0, total = 0;
+  list.forEach(c => {
+    h += Number(c.handling) || 0;
+    s += Number(c.service) || 0;
+    sg += Number(c.surge) || 0;
+    total += Number(c.total) || 0;
+  });
+  return { list, h, s, sg, total: Number(total.toFixed(2)) };
+}
+
+function deleteExtraChargeEntry(id) {
+  if (!confirm("Kya aap is Extra Charge entry ko delete karna chahte hain?")) return;
+  ensureExtraChargesArray();
+  appData.extraCharges = appData.extraCharges.filter(c => c.id !== id);
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  if (typeof showToast === "function") showToast("Extra Charge entry deleted!");
+}
+
+function getSingleExtraCharges() {
+  const h = parseFloat(document.getElementById("txHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("txServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("txSurgeCharge")?.value) || 0;
+  return { h, s, sg, total: Number((h + s + sg).toFixed(2)) };
+}
+
+function getBulkExtraCharges() {
+  const h = parseFloat(document.getElementById("bpHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("bpServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("bpSurgeCharge")?.value) || 0;
+  return { h, s, sg, total: Number((h + s + sg).toFixed(2)) };
+}
+
+function formatChargesTag(ex) {
+  const parts = [];
+  if (ex.h > 0) parts.push(`Handling ₹${ex.h}`);
+  if (ex.s > 0) parts.push(`Service ₹${ex.s}`);
+  if (ex.sg > 0) parts.push(`Surge ₹${ex.sg}`);
+  return parts.join(", ");
+}
+
+const _origUpdateFormUIV25 = updateFormUI;
+updateFormUI = function() {
+  _origUpdateFormUIV25();
+  const type = document.getElementById("txType").value;
+  const box = document.getElementById("txExtraChargesBox");
+  if (box) box.style.display = (type === "PURCHASE") ? "block" : "none";
+};
+
+const _origCalcPreviewV25 = calculatePreview;
+calculatePreview = function() {
+  _origCalcPreviewV25();
+  const type = document.getElementById("txType").value;
+  const itemId = document.getElementById("selectedItemId").value;
+  if (type === "PURCHASE" && itemId) {
+    const ex = getSingleExtraCharges();
+    if (ex.total > 0) {
+      const preview = document.getElementById("calcPreview");
+      const rawAmt = parseFloat(document.getElementById("txAmount").value) || 0;
+      const grand = Number((rawAmt + ex.total).toFixed(2));
+      preview.innerHTML += `<span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:6px; font-weight:700;">Alag Extra Charges: ₹${ex.total.toFixed(2)} (${formatChargesTag(ex)}) | Bill Total: ₹${grand.toFixed(2)}</span>`;
+    }
+  }
+};
+
+const _origSaveTxV25 = saveTransaction;
+saveTransaction = function(e) {
+  const type = document.getElementById("txType").value;
+  const ex = type === "PURCHASE" ? getSingleExtraCharges() : { h: 0, s: 0, sg: 0, total: 0 };
+  const dateVal = document.getElementById("txDate").value;
+  const vendorVal = document.getElementById("txNote").value.trim();
+  const beforeLen = appData.transactions.length;
+
+  // Save item with its OWN exact amount (no charge added to item!)
+  _origSaveTxV25(e);
+
+  if (appData.transactions.length > beforeLen && ex.total > 0) {
+    ensureExtraChargesArray();
+    appData.extraCharges.push({
+      id: "chg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      createdAt: Date.now(),
+      date: dateVal,
+      vendor: vendorVal || "Blinkit / BigBasket",
+      handling: ex.h,
+      service: ex.s,
+      surge: ex.sg,
+      total: ex.total
+    });
+    saveStorage();
+    refreshAllViews();
+    ["txHandlingCharge", "txServiceCharge", "txSurgeCharge"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+  }
+};
+
+const _origOpenBpV25 = openBulkPurchasePage;
+openBulkPurchasePage = function() {
+  _origOpenBpV25();
+  ["bpHandlingCharge", "bpServiceCharge", "bpSurgeCharge"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  updateBulkPurchaseSummary();
+};
+
+const _origUpdateBpSummaryV25 = updateBulkPurchaseSummary;
+updateBulkPurchaseSummary = function() {
+  _origUpdateBpSummaryV25();
+  const ids = Object.keys(bulkPurchaseMap);
+  let itemsAmt = 0;
+  ids.forEach(id => { itemsAmt += Number(bulkPurchaseMap[id].amount) || 0; });
+  const ex = getBulkExtraCharges();
+  if (ex.total > 0) {
+    const grand = Number((itemsAmt + ex.total).toFixed(2));
+    document.getElementById("bulkPurTotalAmt").textContent = `₹${grand.toFixed(2)} (Items ₹${itemsAmt.toFixed(2)} + Alag Charges ₹${ex.total.toFixed(2)})`;
+  }
+};
+
+submitBulkPurchase = function() {
+  const date = document.getElementById("bulkPurDate").value;
+  const baseNote = document.getElementById("bulkPurNote").value.trim();
+  const ids = Object.keys(bulkPurchaseMap);
+  if (ids.length === 0) {
+    alert("Kam se kam 1 item select karke Qty daalein.");
+    return;
+  }
+  const ex = getBulkExtraCharges();
+  let savedCount = 0;
+  const now = Date.now();
+
+  ids.forEach((itemId, idx) => {
+    const entry = bulkPurchaseMap[itemId];
+    const rawQty = parseFloat(entry.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const item = appData.items.find(i => i.id === itemId);
+    if (!item) return;
+    const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
+    const amount = parseFloat(entry.amount) || 0;
+    // Save each item with its OWN exact amount (extra charges NOT mixed into item!)
+    appData.transactions.push({
+      id: "tx_" + (now + idx),
+      createdAt: now + idx,
+      date: entry.date || date,
+      type: "PURCHASE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: "",
+      note: baseNote
+    });
+    savedCount++;
+  });
+
+  if (savedCount === 0) {
+    alert("Kripya valid Quantity (> 0) enter karein.");
+    return;
+  }
+
+  if (ex.total > 0) {
+    ensureExtraChargesArray();
+    appData.extraCharges.push({
+      id: "chg_" + (now + 999),
+      createdAt: now + 999,
+      date,
+      vendor: baseNote || "Blinkit / BigBasket",
+      handling: ex.h,
+      service: ex.s,
+      surge: ex.sg,
+      total: ex.total
+    });
+  }
+
+  if (baseNote) rememberVendor(baseNote);
+  saveStorage();
+  renderVendorChips();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") {
+    showToast(`${savedCount} items save hue${ex.total > 0 ? ` + Alag Charges ₹${ex.total.toFixed(2)}` : ""}!`);
+  }
+};
+
+// Show Extra Charges separately at the LAST of Stock Summary Table, Entry History, At-a-Glance, & Dashboard!
+const _origRenderStockV25 = renderStockTable;
+renderStockTable = function() {
+  _origRenderStockV25();
+  if (selectedCategory !== "ALL") return;
+  const ex = getExtraChargesTotals();
+  if (ex.total <= 0) return;
+  const tbody = document.getElementById("stockTableBody");
+  const colSpan = document.querySelectorAll("#stockTableHead th").length || 10;
+  tbody.innerHTML += `
+    <tr style="background:#fef3c7; font-weight:700; border-top:2px solid #f59e0b;">
+      <td colspan="${colSpan}">
+        Extra Order Charges (Alag se — Items me nahi jude):
+        Handling: ₹${ex.h.toFixed(2)} | Service: ₹${ex.s.toFixed(2)} | Surge: ₹${ex.sg.toFixed(2)}
+        &nbsp;=&nbsp; <span style="color:#b45309; font-size:0.9rem;">Total Extra Charges: ₹${ex.total.toFixed(2)}</span>
+      </td>
+    </tr>`;
+};
+
+const _origRenderHistoryV25 = renderHistoryTable;
+renderHistoryTable = function() {
+  _origRenderHistoryV25();
+  if (selectedCategory !== "ALL") return;
+  const ex = getExtraChargesTotals();
+  if (!ex.list.length) return;
+  const tbody = document.getElementById("historyTableBody");
+  tbody.innerHTML += ex.list.map(c => `
+    <tr style="background:#fef3c7;">
+      <td></td>
+      <td>${formatDateDDMMYYYY(c.date)}</td>
+      <td><strong>ORDER CHARGE</strong></td>
+      <td><strong>Handling / Service / Surge Charge</strong></td>
+      <td>Extra Charges</td>
+      <td>-</td>
+      <td>-</td>
+      <td><strong>₹${Number(c.total).toFixed(2)}</strong></td>
+      <td>-</td>
+      <td>${escapeHtml(c.vendor || "-")} (H:₹${c.handling} S:₹${c.service} Sg:₹${c.surge})</td>
+      <td><button type="button" class="btn-sm btn-del" onclick="deleteExtraChargeEntry('${c.id}')">Delete</button></td>
+    </tr>`).join("");
+};
+
+const _origGetAagDataV25 = getAtAGlanceData;
+getAtAGlanceData = function() {
+  const data = _origGetAagDataV25();
+  if (selectedCategory === "ALL") {
+    const ex = getExtraChargesTotals();
+    ex.list.forEach((c, i) => {
+      const parts = [];
+      if (c.handling > 0) parts.push(`Handling ₹${c.handling}`);
+      if (c.service > 0) parts.push(`Service ₹${c.service}`);
+      if (c.surge > 0) parts.push(`Surge ₹${c.surge}`);
+      data.purchaseRows.push({
+        sno: data.purchaseRows.length + 1,
+        date: formatDateDDMMYYYY(c.date),
+        item: `Order Charges (${parts.join(", ")}) - ${c.vendor || ""}`,
+        qty: "1",
+        unit: "bill",
+        price: Number((c.total || 0).toFixed(2))
+      });
+    });
+  }
+  return data;
+};
+
+const _origRefreshV25 = refreshAllViews;
+refreshAllViews = function() {
+  _origRefreshV25();
+  if (selectedCategory === "ALL") {
+    const ex = getExtraChargesTotals();
+    if (ex.total > 0) {
+      const fin = computeCategoryFinancials("ALL");
+      document.getElementById("statPurchaseAmount").textContent = "₹" + (fin.pur + ex.total).toFixed(2);
+      document.getElementById("statOpeningSub").textContent = `Items: ₹${fin.pur.toFixed(0)} + Charges: ₹${ex.total.toFixed(0)}`;
+    }
+  }
+};
 
 </script>
 
