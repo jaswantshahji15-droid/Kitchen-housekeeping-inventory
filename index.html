@@ -1915,6 +1915,7 @@
           <button type="button" class="btn-sm btn-secondary" onclick="resetCustomHeadings()">Reset Headings</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(false)">Clear</button>
+          <button type="button" class="btn-sm btn-info" id="btnBulkMoveCat" onclick="openBulkMoveCategoryModal()" style="font-weight:700;">Move Selected Category (0)</button>
           <button type="button" class="btn-sm btn-success" id="stockExcelBtn" onclick="openExcelExportModal()">Export Excel</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
@@ -3725,6 +3726,23 @@ function openChangeCategoryModal(itemId) {
 
 function confirmMoveItemCategory(targetCatName) {
   if (!movingItemId) return;
+  if (movingItemId === "__BULK__") {
+    let moved = 0;
+    appData.items.forEach(item => {
+      if (selectedStockIds.has(item.id) && item.category !== targetCatName) {
+        item.category = targetCatName;
+        moved++;
+      }
+    });
+    selectedStockIds.clear();
+    saveStorage();
+    closeModal("changeCatModal");
+    renderCategoryButtons();
+    refreshAllViews();
+    if (typeof showToast === "function") showToast(`${moved} items ko "${targetCatName}" me move kar diya gaya!`);
+    else alert(`${moved} items ko "${targetCatName}" me move kar diya gaya hai!`);
+    return;
+  }
   const idx = appData.items.findIndex(i => i.id === movingItemId);
   if (idx === -1) return;
 
@@ -4856,7 +4874,41 @@ function editColumnHeading(key, defaultLabel) {
   renderStockTable();
 }
 
+function updateBulkMoveCatBtn() {
+  const b = document.getElementById("btnBulkMoveCat");
+  if (!b) return;
+  const cnt = selectedStockIds.size;
+  b.textContent = `Move Selected Category (${cnt})`;
+  b.style.background = cnt > 0 ? "#0284c7" : "#64748b";
+}
+
+function openBulkMoveCategoryModal() {
+  if (selectedStockIds.size === 0) {
+    alert("Pehle neeche table me jin products ki category badalni hai unke checkbox tick karein!");
+    return;
+  }
+  movingItemId = "__BULK__";
+  const count = selectedStockIds.size;
+  const selNames = appData.items
+    .filter(i => selectedStockIds.has(i.id))
+    .slice(0, 4)
+    .map(i => i.name)
+    .join(", ");
+  document.getElementById("moveItemNameLabel").textContent = `${count} Selected Items (${selNames}${count > 4 ? ", ..." : ""})`;
+  document.getElementById("moveItemOldCatLabel").textContent = "Multiple / Selected Items";
+
+  const grid = document.getElementById("moveCategoryGrid");
+  grid.innerHTML = appData.categoryDefs.map(cat => `
+    <button type="button" class="cat-move-btn" onclick="confirmMoveItemCategory('${escapeHtml(cat.name)}')">
+      ${escapeHtml(cat.name)}
+    </button>
+  `).join("");
+
+  document.getElementById("changeCatModal").style.display = "flex";
+}
+
 function renderStockTable() {
+  updateBulkMoveCatBtn();
   const cols = getStockActiveColumns();
   const thead = document.getElementById("stockTableHead");
   thead.innerHTML = `
