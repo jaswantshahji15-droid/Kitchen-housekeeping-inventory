@@ -1168,6 +1168,8 @@
         <button class="btn btn-sm btn-primary" style="background:#7c3aed; border-color:#7c3aed;" onclick="openDailyListPage()">⭐ Daily Purchase</button>
         <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
         <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
+        <button class="btn btn-sm btn-success" onclick="openBulkAddItemsPage()">+ Bulk Add Items</button>
+        <button class="btn btn-sm btn-del" onclick="openRemoveItemsPage()">Remove Items</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
       </div>
@@ -1514,6 +1516,90 @@
       <div style="display:flex; gap:8px;">
         <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
         <button type="button" class="btn btn-success" onclick="submitDailyPurchase()">Save Daily Purchases</button>
+      </div>
+    </div>
+</div>
+
+<div class="full-entry-page" id="removeItemsPage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0; color:#dc2626;">Remove Items — Multiple Items Ek Sath Permanent Delete Karein</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <p style="font-size:0.8rem; color:#475569; margin-top:0;">
+      Yahan se aap <b>All Categories</b> ya kisi ek <b>Category</b> ke multiple items select karke ek baar mein permanently delete kar sakte hain (built-in items bhi refresh par wapas nahi aayenge).
+    </p>
+    <div class="filter-bar" style="margin-bottom:8px;">
+      <select id="remItemsCatFilter" onchange="renderRemoveItemsList()">
+        <option value="ALL">All Categories (All Items)</option>
+      </select>
+      <input type="text" id="remItemsSearchInput" placeholder="Search item name to delete..." oninput="renderRemoveItemsList()">
+      <button type="button" class="btn-sm btn-secondary" onclick="toggleAllRemoveItems(true)">Select All</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="toggleAllRemoveItems(false)">Clear</button>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; background:#fee2e2; padding:8px 10px; border-radius:8px; margin-bottom:8px; font-size:0.82rem; color:#991b1b;">
+      <span>Selected for Permanent Delete: <strong id="remItemsSelectedCount">0</strong></span>
+      <button type="button" class="btn btn-sm btn-del" style="background:#dc2626; color:#fff; border:none;" onclick="confirmBulkRemoveItems()">Delete Selected Permanently</button>
+    </div>
+    <div id="removeItemsListContainer" style="max-height:380px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <button type="button" class="btn btn-del" style="background:#dc2626; color:#fff;" onclick="confirmBulkRemoveItems()">Delete Selected Permanently</button>
+    </div>
+</div>
+
+<div class="full-entry-page" id="bulkAddItemsPage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0; color:#16a34a;">+ Bulk Add Items — Ek Sath Kai Naye Items Add Karein</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+    <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px; margin-bottom:10px;">
+      <div style="font-size:0.8rem; font-weight:700; color:#166534; margin-bottom:6px;">
+        Option 1: Ek sath kai item names paste karein (har line me 1 item name):
+      </div>
+      <div class="form-grid" style="margin-bottom:8px;">
+        <div class="form-group">
+          <label>Default Category</label>
+          <select id="bulkAddDefaultCat"></select>
+        </div>
+        <div class="form-group">
+          <label>Default Unit</label>
+          <select id="bulkAddDefaultUnit"></select>
+        </div>
+      </div>
+      <textarea id="bulkAddPasteNames" rows="3" placeholder="Example:&#10;Paneer Tikka Masala&#10;Kala Namak&#10;Tissue Box" style="width:100%; padding:8px; border:1px solid #86efac; border-radius:6px; font-size:0.84rem;"></textarea>
+      <button type="button" class="btn btn-sm btn-success" style="margin-top:6px;" onclick="loadPastedNamesIntoBulkAdd()">Load into Table Below ↓</button>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+      <span style="font-size:0.82rem; font-weight:700; color:#334155;">Option 2: Seedha Table me Items Add Karein:</span>
+      <button type="button" class="btn btn-sm btn-primary" onclick="addBulkAddItemRow()">+ Add 1 Row</button>
+    </div>
+    <div class="table-wrap" style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Item Name *</th>
+            <th>Category *</th>
+            <th>Unit *</th>
+            <th>Opening Qty (Opt)</th>
+            <th>Del</th>
+          </tr>
+        </thead>
+        <tbody id="bulkAddItemsBody"></tbody>
+      </table>
+    </div>
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn btn-success" onclick="submitBulkAddItems()">Save All New Items</button>
       </div>
     </div>
 </div>
@@ -3024,7 +3110,8 @@ function initApp() {
         transactions: parsed.transactions || [],
         dailyItems: Array.isArray(parsed.dailyItems) ? parsed.dailyItems : [],
         recycleBin: Array.isArray(parsed.recycleBin) ? parsed.recycleBin : [],
-        vendors: Array.isArray(parsed.vendors) ? parsed.vendors : []
+        vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [],
+        deletedSeedNames: Array.isArray(parsed.deletedSeedNames) ? parsed.deletedSeedNames : []
       };
     } catch (e) {
       console.error("Corrupt storage, resetting");
@@ -4437,6 +4524,8 @@ function deleteMasterItem(itemId) {
   const item = appData.items.find(i => i.id === itemId);
   if (!item) return;
   if (!confirm(`"${item.name}" aur iski saari entries delete ho jayengi. Confirm karein?`)) return;
+  if (!Array.isArray(appData.deletedSeedNames)) appData.deletedSeedNames = [];
+  if (!appData.deletedSeedNames.includes(item.name.trim().toLowerCase())) appData.deletedSeedNames.push(item.name.trim().toLowerCase());
   appData.items = appData.items.filter(i => i.id !== itemId);
   appData.transactions = appData.transactions.filter(t => t.itemId !== itemId);
   selectedStockIds.delete(itemId);
@@ -5509,7 +5598,8 @@ function importJsonBackup(event) {
         transactions: importedData.transactions,
         dailyItems: Array.isArray(importedData.dailyItems) ? importedData.dailyItems : [],
         recycleBin: Array.isArray(importedData.recycleBin) ? importedData.recycleBin : [],
-        vendors: Array.isArray(importedData.vendors) ? importedData.vendors : []
+        vendors: Array.isArray(importedData.vendors) ? importedData.vendors : [],
+        deletedSeedNames: Array.isArray(importedData.deletedSeedNames) ? importedData.deletedSeedNames : []
       };
 
       saveStorage();
@@ -5551,9 +5641,11 @@ function mergeMissingSeedItems() {
 
   const existingNames = new Set(appData.items.map(i => i.name.trim().toLowerCase()));
   let seedIdx = appData.items.length + 1;
+  const deletedSet = new Set((appData.deletedSeedNames || []).map(x => String(x).toLowerCase().trim()));
   RAW_SEED_ITEMS.forEach(row => {
     const [cat, name, unit] = row;
-    if (!existingNames.has(name.trim().toLowerCase())) {
+    const lowName = name.trim().toLowerCase();
+    if (!existingNames.has(lowName) && !deletedSet.has(lowName)) {
       appData.items.push({
         id: "itm_seed_" + (seedIdx++) + "_" + Math.floor(Math.random() * 1000),
         category: cat,
@@ -7044,6 +7136,8 @@ function hideDashboardForEntry() {
   document.getElementById("bulkPurchasePage").classList.remove("active-page");
   if (document.getElementById("bulkOpeningPage")) document.getElementById("bulkOpeningPage").classList.remove("active-page");
   if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
+  if (document.getElementById("removeItemsPage")) document.getElementById("removeItemsPage").classList.remove("active-page");
+  if (document.getElementById("bulkAddItemsPage")) document.getElementById("bulkAddItemsPage").classList.remove("active-page");
 }
 
 function backToDashboardView() {
@@ -7057,6 +7151,8 @@ function backToDashboardView() {
   document.getElementById("bulkPurchasePage").classList.remove("active-page");
   if (document.getElementById("bulkOpeningPage")) document.getElementById("bulkOpeningPage").classList.remove("active-page");
   if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
+  if (document.getElementById("removeItemsPage")) document.getElementById("removeItemsPage").classList.remove("active-page");
+  if (document.getElementById("bulkAddItemsPage")) document.getElementById("bulkAddItemsPage").classList.remove("active-page");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -7696,7 +7792,7 @@ function startRowResize(e, rowIdx) {
 
 // ==================== FULL-PAGE FORM SWITCHER (ZERO POP-UPS FOR ENTRIES/EDITS) ====================
 const FULL_PAGE_IDS = [
-  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "dailyListPage", "itemModal", "quickCellEditModal",
+  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "dailyListPage", "removeItemsPage", "bulkAddItemsPage", "itemModal", "quickCellEditModal",
   "recipientsModal", "manageUnitsModal", "categoryModal", "highlightColorsModal"
 ];
 
@@ -8095,6 +8191,8 @@ deleteMasterItem = function(itemId) {
     itemUnit: item.unit,
     payload: { item: { ...item }, txs: itemTxs }
   });
+  if (!Array.isArray(appData.deletedSeedNames)) appData.deletedSeedNames = [];
+  if (!appData.deletedSeedNames.includes(item.name.trim().toLowerCase())) appData.deletedSeedNames.push(item.name.trim().toLowerCase());
   appData.items = appData.items.filter(i => i.id !== itemId);
   appData.transactions = appData.transactions.filter(t => t.itemId !== itemId);
   selectedStockIds.delete(itemId);
@@ -10065,6 +10163,223 @@ function submitDailyPurchase() {
   refreshAllViews();
   backToDashboardView();
   if (typeof showToast === "function") showToast(`${saved} Daily Purchase entries save ho gayi!`);
+}
+
+
+// ==================== BULK REMOVE ITEMS (PERMANENT, INCLUDING BUILT-IN SEED ITEMS) ====================
+let removeItemsChecked = new Set();
+
+function openRemoveItemsPage() {
+  removeItemsChecked.clear();
+  const catSel = document.getElementById("remItemsCatFilter");
+  catSel.innerHTML = `<option value="ALL">All Categories (All Items)</option>` +
+    getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  if (selectedCategory !== "ALL") catSel.value = selectedCategory;
+  document.getElementById("remItemsSearchInput").value = "";
+  renderRemoveItemsList();
+  openFullPagePanel("removeItemsPage");
+}
+
+function renderRemoveItemsList() {
+  const catFilter = document.getElementById("remItemsCatFilter").value;
+  const q = (document.getElementById("remItemsSearchInput").value || "").trim().toLowerCase();
+  const items = appData.items
+    .filter(i => (catFilter === "ALL" || i.category === catFilter) && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const wrap = document.getElementById("removeItemsListContainer");
+  if (!items.length) {
+    wrap.innerHTML = `<div style="padding:16px; text-align:center; color:var(--muted);">Koi item nahi mila.</div>`;
+    updateRemoveItemsCount();
+    return;
+  }
+  wrap.innerHTML = items.map(it => {
+    const chk = removeItemsChecked.has(it.id);
+    const m = computeItemMetrics(it.id);
+    return `
+      <div class="bulk-item-row">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; margin:0;">
+          <input type="checkbox" ${chk ? "checked" : ""} onchange="toggleSingleRemoveItem('${it.id}', this.checked)">
+          <div>
+            <strong>${escapeHtml(it.name)}</strong>
+            <span class="suggestion-cat">${escapeHtml(it.category)}</span>
+            <div style="font-size:0.72rem; color:#64748b;">Unit: ${escapeHtml(it.unit)} | Stock: ${formatQty(m ? m.closingQty : 0, it.unit)}</div>
+          </div>
+        </label>
+      </div>`;
+  }).join("");
+  updateRemoveItemsCount();
+}
+
+function toggleSingleRemoveItem(id, checked) {
+  if (checked) removeItemsChecked.add(id);
+  else removeItemsChecked.delete(id);
+  updateRemoveItemsCount();
+}
+
+function toggleAllRemoveItems(flag) {
+  const catFilter = document.getElementById("remItemsCatFilter").value;
+  const q = (document.getElementById("remItemsSearchInput").value || "").trim().toLowerCase();
+  appData.items.forEach(i => {
+    if ((catFilter === "ALL" || i.category === catFilter) && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))) {
+      if (flag) removeItemsChecked.add(i.id);
+      else removeItemsChecked.delete(i.id);
+    }
+  });
+  renderRemoveItemsList();
+}
+
+function updateRemoveItemsCount() {
+  const el = document.getElementById("remItemsSelectedCount");
+  if (el) el.textContent = removeItemsChecked.size;
+}
+
+function confirmBulkRemoveItems() {
+  const count = removeItemsChecked.size;
+  if (count === 0) {
+    alert("Kam se kam 1 item select karein!");
+    return;
+  }
+  if (!confirm(`Kya aap ${count} selected items ko PERMANENTLY delete karna chahte hain? Yeh wapas nahi aayenge.`)) return;
+
+  if (!Array.isArray(appData.deletedSeedNames)) appData.deletedSeedNames = [];
+  const delSet = new Set(appData.deletedSeedNames.map(x => String(x).toLowerCase().trim()));
+
+  appData.items.forEach(it => {
+    if (removeItemsChecked.has(it.id)) {
+      delSet.add(it.name.trim().toLowerCase());
+    }
+  });
+  appData.deletedSeedNames = Array.from(delSet);
+  appData.items = appData.items.filter(it => !removeItemsChecked.has(it.id));
+  appData.transactions = appData.transactions.filter(tx => !removeItemsChecked.has(tx.itemId));
+  if (Array.isArray(appData.dailyItems)) {
+    appData.dailyItems = appData.dailyItems.filter(id => !removeItemsChecked.has(id));
+  }
+  removeItemsChecked.forEach(id => selectedStockIds.delete(id));
+  removeItemsChecked.clear();
+
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderRemoveItemsList();
+  if (typeof showToast === "function") showToast(`${count} items permanently delete ho gaye!`);
+}
+
+// ==================== BULK ADD MULTIPLE ITEMS AT ONCE ====================
+let bulkAddRows = [];
+
+function openBulkAddItemsPage() {
+  const cats = getCategoryNamesList();
+  const units = getAvailableUnits();
+  const defCatSel = document.getElementById("bulkAddDefaultCat");
+  const defUnitSel = document.getElementById("bulkAddDefaultUnit");
+  defCatSel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  if (selectedCategory !== "ALL") defCatSel.value = selectedCategory;
+  defUnitSel.innerHTML = units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("");
+  defUnitSel.value = "pcs";
+
+  document.getElementById("bulkAddPasteNames").value = "";
+  bulkAddRows = [
+    { name: "", category: defCatSel.value, unit: defUnitSel.value, qty: "" },
+    { name: "", category: defCatSel.value, unit: defUnitSel.value, qty: "" },
+    { name: "", category: defCatSel.value, unit: defUnitSel.value, qty: "" }
+  ];
+  renderBulkAddItemsTable();
+  openFullPagePanel("bulkAddItemsPage");
+}
+
+function loadPastedNamesIntoBulkAdd() {
+  const raw = document.getElementById("bulkAddPasteNames").value;
+  const defCat = document.getElementById("bulkAddDefaultCat").value;
+  const defUnit = document.getElementById("bulkAddDefaultUnit").value;
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) {
+    alert("Upar box me item names likhein ya paste karein.");
+    return;
+  }
+  bulkAddRows = bulkAddRows.filter(r => r.name.trim());
+  lines.forEach(l => {
+    bulkAddRows.push({ name: l, category: defCat, unit: defUnit, qty: "" });
+  });
+  document.getElementById("bulkAddPasteNames").value = "";
+  renderBulkAddItemsTable();
+}
+
+function addBulkAddItemRow() {
+  const defCat = document.getElementById("bulkAddDefaultCat").value;
+  const defUnit = document.getElementById("bulkAddDefaultUnit").value;
+  bulkAddRows.push({ name: "", category: defCat, unit: defUnit, qty: "" });
+  renderBulkAddItemsTable();
+}
+
+function renderBulkAddItemsTable() {
+  const cats = getCategoryNamesList();
+  const units = getAvailableUnits();
+  const tbody = document.getElementById("bulkAddItemsBody");
+  tbody.innerHTML = bulkAddRows.map((r, idx) => {
+    const cOpts = cats.map(c => `<option value="${escapeHtml(c)}" ${c === r.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+    const uOpts = units.map(u => `<option value="${escapeHtml(u)}" ${u === r.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><input type="text" value="${escapeHtml(r.name)}" placeholder="Item Name" oninput="bulkAddRows[${idx}].name = this.value" style="min-width:150px; padding:5px; border:1px solid var(--border); border-radius:6px;"></td>
+        <td><select onchange="bulkAddRows[${idx}].category = this.value" style="padding:5px; border:1px solid var(--border); border-radius:6px;">${cOpts}</select></td>
+        <td><select onchange="bulkAddRows[${idx}].unit = this.value" style="padding:5px; border:1px solid var(--border); border-radius:6px;">${uOpts}</select></td>
+        <td><input type="number" step="any" min="0" value="${r.qty}" placeholder="0" oninput="bulkAddRows[${idx}].qty = this.value" style="width:75px; padding:5px; border:1px solid var(--border); border-radius:6px;"></td>
+        <td><button type="button" class="btn-sm btn-del" onclick="bulkAddRows.splice(${idx},1); renderBulkAddItemsTable();">✕</button></td>
+      </tr>`;
+  }).join("");
+}
+
+function submitBulkAddItems() {
+  const valid = bulkAddRows.filter(r => r.name.trim());
+  if (!valid.length) {
+    alert("Kam se kam 1 item name enter karein.");
+    return;
+  }
+  let added = 0;
+  let skipped = 0;
+  const now = Date.now();
+  const today = new Date().toISOString().split("T")[0];
+  if (!Array.isArray(appData.deletedSeedNames)) appData.deletedSeedNames = [];
+
+  valid.forEach((r, idx) => {
+    const name = r.name.trim();
+    const exists = appData.items.some(i => i.name.toLowerCase() === name.toLowerCase());
+    if (exists) { skipped++; return; }
+
+    appData.deletedSeedNames = appData.deletedSeedNames.filter(d => d !== name.toLowerCase());
+    const newId = "itm_" + (now + idx) + "_" + Math.floor(Math.random() * 1000);
+    appData.items.push({
+      id: newId,
+      name,
+      category: r.category,
+      unit: r.unit,
+      minAlert: getDefaultAlertLimit(name, r.unit)
+    });
+    const opQty = parseFloat(r.qty);
+    if (opQty > 0) {
+      appData.transactions.push({
+        id: "tx_" + (now + idx + 500),
+        createdAt: now + idx,
+        date: today,
+        type: "OPENING",
+        itemId: newId,
+        qty: opQty,
+        amount: 0,
+        issuedTo: "",
+        note: "Bulk Add Opening"
+      });
+    }
+    added++;
+  });
+
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${added} naye items add ho gaye${skipped ? ` (${skipped} pehle se the)` : ""}!`);
 }
 
 </script>
