@@ -818,6 +818,14 @@
   .aag-sub-pur  { background: #f0fdf4 !important; }
   .aag-sub-iss  { background: #fff7ed !important; }
   .aag-sub-bal  { background: #fef2f2 !important; }
+  .aag-editable-cell { cursor: pointer; transition: outline 0.1s, filter 0.1s; }
+  .aag-editable-cell:hover { outline: 2px solid #2563eb; outline-offset: -2px; filter: brightness(0.96); }
+  .aag-edit-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .aag-edit-tab { padding:6px 10px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-size:0.78rem; font-weight:700; cursor:pointer; }
+  .aag-edit-tab.active { background:#1e3a8a; color:#fff; border-color:#1e3a8a; }
+  .aag-item-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px; margin-bottom:10px; font-size:0.74rem; text-align:center; }
+  .aag-item-strip b { display:block; font-size:0.84rem; color:#0f172a; }
+
 
   /* Excel-like Column & Row Resize Handles in Print Preview */
   .preview-sheet-table th {
@@ -1834,6 +1842,29 @@
     <div class="cat-move-grid" id="moveCategoryGrid"></div>
   </div>
 </div>
+<div class="modal-backdrop" id="aagSmartEditModal" style="z-index:1250;">
+  <div class="modal" style="max-width:540px; width:95%; max-height:90vh; overflow-y:auto;">
+    <div class="modal-header">
+      <div>
+        <h3 id="aagEditTitle" style="margin:0; font-size:1rem; color:#1e3a8a;">Smart Edit Item</h3>
+        <div id="aagEditSubtitle" style="font-size:0.76rem; color:#64748b; margin-top:2px;"></div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeAagSmartEdit()">&times;</button>
+    </div>
+
+    <div class="aag-item-strip" id="aagEditItemStrip"></div>
+
+    <div class="aag-edit-tabs" id="aagEditTabs">
+      <button type="button" class="aag-edit-tab" data-tab="OPENING" onclick="switchAagEditTab('OPENING')">Opening</button>
+      <button type="button" class="aag-edit-tab" data-tab="PURCHASE" onclick="switchAagEditTab('PURCHASE')">Purchases (<span id="aagTabPurCnt">0</span>)</button>
+      <button type="button" class="aag-edit-tab" data-tab="ISSUED" onclick="switchAagEditTab('ISSUED')">Outward (<span id="aagTabIssCnt">0</span>)</button>
+      <button type="button" class="aag-edit-tab" data-tab="BALANCE" onclick="switchAagEditTab('BALANCE')">Balance &amp; Item Info</button>
+    </div>
+
+    <div id="aagEditBody"></div>
+  </div>
+</div>
+
 <div class="full-entry-page" id="recipientsModal">
     <div class="card-header">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -2167,7 +2198,7 @@
         <div class="aag-cat-chips" id="aagCatChips"></div>
       </div>
       <div class="filter-bar">
-        <input type="text" id="aagSearchInput" placeholder="Search item, category, issued to..." oninput="renderAtAGlanceView()">
+        <input type="text" id="aagSearchInput" placeholder="Search item, category, issued to..." oninput="debouncedCall('aag', renderAtAGlanceView, 140)">
         <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">
           <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Non-Zero Opening/Balance
         </label>
@@ -2181,6 +2212,9 @@
         </label>
         <label>Width: <input type="range" id="aagColWidthSlider" min="38" max="320" value="120" style="width:85px;" oninput="applySelectedAagColWidth(this.value)"></label>
         <span id="aagColWidthVal" style="color:var(--primary);">120px</span>
+      </div>
+      <div style="font-size:0.75rem; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:6px 10px; margin-bottom:6px;">
+        <b>Smart Edit Active:</b> Table mein kisi bhi item, qty, date, unit, issued-to ya price par click karke wahi se edit karein (sirf us item se related options hi show honge).
       </div>
       <div class="table-wrap" id="atAGlanceContainer"></div>
     </div>
@@ -7475,6 +7509,7 @@ function getAtAGlanceData() {
     const qu = splitCompactQtyUnit(m.openingQty, m.item.unit);
     return {
       sno: idx + 1,
+      itemId: m.item.id,
       item: `${m.item.name} (${m.item.category})`,
       qty: qu.qStr,
       unit: m.openingQty > 0 ? qu.uStr : "",
@@ -7486,6 +7521,7 @@ function getAtAGlanceData() {
     const qu = splitCompactQtyUnit(m.closingQty, m.item.unit);
     return {
       sno: idx + 1,
+      itemId: m.item.id,
       item: `${m.item.name} (${m.item.category})`,
       qty: qu.qStr,
       unit: m.closingQty > 0 ? qu.uStr : "",
@@ -7511,6 +7547,8 @@ function getAtAGlanceData() {
     const qu = splitCompactQtyUnit(t.qty, it.unit);
     return {
       sno: idx + 1,
+      txId: t.id,
+      itemId: it.id,
       date: formatDateDDMMYYYY(t.date),
       item: `${it.name} (${it.category})`,
       qty: qu.qStr,
@@ -7536,6 +7574,8 @@ function getAtAGlanceData() {
     const qu = splitCompactQtyUnit(t.qty, it.unit);
     return {
       sno: idx + 1,
+      txId: t.id,
+      itemId: it.id,
       date: formatDateDDMMYYYY(t.date),
       item: `${it.name} (${it.category})`,
       qty: qu.qStr,
@@ -7594,7 +7634,8 @@ function renderAtAGlanceView() {
       const o = data.openingRows[i];
       if (o) {
         const qBg = o.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#fef08a;color:#0f172a;font-weight:700;";
-        tds += `<td class="aag-sub-open">${o.sno}</td><td class="aag-sub-open">${escapeHtml(o.item)}</td><td style="${qBg}">${o.qty}</td><td class="aag-sub-open">${escapeHtml(o.unit)}</td>`;
+        const ocO = `onclick="openAagSmartEdit('OPENING','${o.itemId}','')" title="Click karke is item ka Opening Stock edit karein"`;
+        tds += `<td class="aag-sub-open aag-editable-cell" ${ocO}>${o.sno}</td><td class="aag-sub-open aag-editable-cell" ${ocO}>${escapeHtml(o.item)}</td><td class="aag-editable-cell" style="${qBg}" ${ocO}>${o.qty}</td><td class="aag-sub-open aag-editable-cell" ${ocO}>${escapeHtml(o.unit)}</td>`;
       } else {
         tds += `<td class="aag-sub-open"></td><td class="aag-sub-open"></td><td class="aag-sub-open"></td><td class="aag-sub-open"></td>`;
       }
@@ -7602,7 +7643,8 @@ function renderAtAGlanceView() {
     if (showPur) {
       const p = data.purchaseRows[i];
       if (p) {
-        tds += `<td class="aag-sub-pur">${p.sno}</td><td class="aag-sub-pur">${p.date}</td><td class="aag-sub-pur"><b>${escapeHtml(p.item)}</b></td><td style="background:#fef08a;font-weight:700;">${p.qty}</td><td class="aag-sub-pur">${escapeHtml(p.unit)}</td><td class="aag-sub-pur"><b>₹${p.price.toFixed(2)}</b></td>`;
+        const ocP = `onclick="openAagSmartEdit('PURCHASE','${p.itemId}','${p.txId}')" title="Click karke ye Purchase entry edit karein"`;
+        tds += `<td class="aag-sub-pur aag-editable-cell" ${ocP}>${p.sno}</td><td class="aag-sub-pur aag-editable-cell" ${ocP}>${p.date}</td><td class="aag-sub-pur aag-editable-cell" ${ocP}><b>${escapeHtml(p.item)}</b></td><td class="aag-editable-cell" style="background:#fef08a;font-weight:700;" ${ocP}>${p.qty}</td><td class="aag-sub-pur aag-editable-cell" ${ocP}>${escapeHtml(p.unit)}</td><td class="aag-sub-pur aag-editable-cell" ${ocP}><b>₹${p.price.toFixed(2)}</b></td>`;
       } else {
         tds += `<td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td><td class="aag-sub-pur"></td>`;
       }
@@ -7610,7 +7652,8 @@ function renderAtAGlanceView() {
     if (showIss) {
       const u = data.outwardRows[i];
       if (u) {
-        tds += `<td class="aag-sub-iss">${u.sno}</td><td class="aag-sub-iss">${u.date}</td><td class="aag-sub-iss"><b>${escapeHtml(u.item)}</b></td><td style="background:#fef08a;font-weight:700;">${u.qty}</td><td class="aag-sub-iss">${escapeHtml(u.unit)}</td><td class="aag-sub-iss">${escapeHtml(u.issuedTo)}</td><td class="aag-sub-iss"><b>₹${u.amount.toFixed(2)}</b></td>`;
+        const ocI = `onclick="openAagSmartEdit('ISSUED','${u.itemId}','${u.txId}')" title="Click karke ye Outward/Issued entry edit karein"`;
+        tds += `<td class="aag-sub-iss aag-editable-cell" ${ocI}>${u.sno}</td><td class="aag-sub-iss aag-editable-cell" ${ocI}>${u.date}</td><td class="aag-sub-iss aag-editable-cell" ${ocI}><b>${escapeHtml(u.item)}</b></td><td class="aag-editable-cell" style="background:#fef08a;font-weight:700;" ${ocI}>${u.qty}</td><td class="aag-sub-iss aag-editable-cell" ${ocI}>${escapeHtml(u.unit)}</td><td class="aag-sub-iss aag-editable-cell" ${ocI}>${escapeHtml(u.issuedTo)}</td><td class="aag-sub-iss aag-editable-cell" ${ocI}><b>₹${u.amount.toFixed(2)}</b></td>`;
       } else {
         tds += `<td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td><td class="aag-sub-iss"></td>`;
       }
@@ -7619,7 +7662,8 @@ function renderAtAGlanceView() {
       const b = data.balanceRows[i];
       if (b) {
         const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
-        tds += `<td class="aag-sub-bal">${b.sno}</td><td class="aag-sub-bal"><b>${escapeHtml(b.item)}</b></td><td style="${bBg}">${b.qty}</td><td class="aag-sub-bal">${escapeHtml(b.unit)}</td><td class="aag-sub-bal"><b>₹${b.val.toFixed(2)}</b></td>`;
+        const ocB = `onclick="openAagSmartEdit('BALANCE','${b.itemId}','')" title="Click karke is item ka Balance breakdown aur details edit karein"`;
+        tds += `<td class="aag-sub-bal aag-editable-cell" ${ocB}>${b.sno}</td><td class="aag-sub-bal aag-editable-cell" ${ocB}><b>${escapeHtml(b.item)}</b></td><td class="aag-editable-cell" style="${bBg}" ${ocB}>${b.qty}</td><td class="aag-sub-bal aag-editable-cell" ${ocB}>${escapeHtml(b.unit)}</td><td class="aag-sub-bal aag-editable-cell" ${ocB}><b>₹${b.val.toFixed(2)}</b></td>`;
       } else {
         tds += `<td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td><td class="aag-sub-bal"></td>`;
       }
@@ -8784,7 +8828,7 @@ window.addEventListener("popstate", function() {
   }
 
   // 2. If any modal (Excel Export, Low Stock, Move Category) is open, close it
-  const openModalIds = ["excelExportModal", "lowStockModal", "changeCatModal"];
+  const openModalIds = ["aagSmartEditModal", "excelExportModal", "lowStockModal", "changeCatModal"];
   for (const mid of openModalIds) {
     const mel = document.getElementById(mid);
     if (mel && mel.style.display === "flex") {
@@ -11145,6 +11189,524 @@ function saveBulkEditedItems() {
   refreshAllViews();
   backToDashboardView();
   if (typeof showToast === "function") showToast(`${updated} items ek sath update ho gaye!`);
+}
+
+
+// ==================== AT-A-GLANCE SMART INLINE/OVERLAY EDITOR (ITEM-SCOPED & AUTO-GUARDED) ====================
+let aagEditState = { itemId: null, tab: "PURCHASE", txId: "" };
+
+function getStrictItemUnits(baseUnit) {
+  const u = (baseUnit || "").toLowerCase();
+  if (u === "gm" || u === "kg") return ["gm", "kg"];
+  if (u === "ml" || u === "ltr") return ["ml", "ltr"];
+  return baseUnit ? [baseUnit] : ["pcs"];
+}
+
+function isStrictUnitCompatible(chosenUnit, baseUnit) {
+  const allowed = getStrictItemUnits(baseUnit).map(x => x.toLowerCase());
+  return allowed.includes((chosenUnit || "").toLowerCase());
+}
+
+function simulateItemBalanceWithChange(itemId, mode, txId, newTxObj) {
+  // mode: "UPDATE" (or insert if !txId) | "DELETE"
+  const txs = appData.transactions.filter(t => t.itemId === itemId);
+  let totalIn = 0;
+  let totalOut = 0;
+  let found = false;
+  txs.forEach(t => {
+    let cur = t;
+    if (txId && t.id === txId) {
+      found = true;
+      if (mode === "DELETE") return;
+      cur = { ...t, ...newTxObj };
+    }
+    const q = Number(cur.qty) || 0;
+    if (cur.type === "OPENING" || cur.type === "PURCHASE") totalIn += q;
+    else if (cur.type === "ISSUE" || cur.type === "BREAKAGE") totalOut += q;
+  });
+  if (!found && mode === "UPDATE" && newTxObj) {
+    const q = Number(newTxObj.qty) || 0;
+    if (newTxObj.type === "OPENING" || newTxObj.type === "PURCHASE") totalIn += q;
+    else if (newTxObj.type === "ISSUE" || newTxObj.type === "BREAKAGE") totalOut += q;
+  }
+  return { totalIn, totalOut, balance: Number((totalIn - totalOut).toFixed(4)) };
+}
+
+function openAagSmartEdit(tab, itemId, txId = "") {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!item) return;
+  aagEditState = { itemId, tab: tab || "PURCHASE", txId: txId || "" };
+  renderAagSmartEditModal();
+  const modal = document.getElementById("aagSmartEditModal");
+  if (modal) modal.style.display = "flex";
+}
+
+function closeAagSmartEdit() {
+  const modal = document.getElementById("aagSmartEditModal");
+  if (modal) modal.style.display = "none";
+}
+
+function switchAagEditTab(tab) {
+  aagEditState.tab = tab;
+  aagEditState.txId = "";
+  renderAagSmartEditModal();
+}
+
+function selectAagEditTx(txId) {
+  aagEditState.txId = txId || "";
+  renderAagSmartEditModal();
+}
+
+function renderAagSmartEditModal() {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  if (!item) return;
+  const m = computeItemMetrics(item.id);
+  const purTxs = appData.transactions
+    .filter(t => t.itemId === item.id && t.type === "PURCHASE")
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const issTxs = appData.transactions
+    .filter(t => t.itemId === item.id && (t.type === "ISSUE" || t.type === "BREAKAGE"))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const openTxs = appData.transactions
+    .filter(t => t.itemId === item.id && t.type === "OPENING")
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+  document.getElementById("aagEditTitle").textContent = item.name;
+  document.getElementById("aagEditSubtitle").innerHTML =
+    `Category: <b>${escapeHtml(item.category)}</b> | Base Unit: <b>${escapeHtml(item.unit)}</b> | Avg Rate: <b>₹${m.avgUnitRate.toFixed(2)}/${escapeHtml(item.unit)}</b>`;
+
+  document.getElementById("aagEditItemStrip").innerHTML = `
+    <div>Opening<b>${formatQty(m.openingQty, item.unit)}</b></div>
+    <div>Purchase<b>${formatQty(m.purchaseQty, item.unit)}</b></div>
+    <div>Outward<b>${formatQty(m.issuedQty + m.breakageQty, item.unit)}</b></div>
+    <div>Balance<b style="color:${m.closingQty <= 0 ? '#dc2626' : '#16a34a'};">${formatQty(m.closingQty, item.unit)}</b></div>
+  `;
+
+  document.getElementById("aagTabPurCnt").textContent = purTxs.length;
+  document.getElementById("aagTabIssCnt").textContent = issTxs.length;
+  document.querySelectorAll("#aagEditTabs .aag-edit-tab").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tab === aagEditState.tab);
+  });
+
+  const body = document.getElementById("aagEditBody");
+  const strictUnits = getStrictItemUnits(item.unit);
+  const today = new Date().toISOString().split("T")[0];
+
+  if (aagEditState.tab === "OPENING") {
+    const tx = openTxs[0] || null;
+    aagEditState.txId = tx ? tx.id : "";
+    const qtyVal = tx ? tx.qty : "";
+    const amtVal = tx ? tx.amount : "";
+    const rateVal = (tx && tx.qty > 0 && tx.amount > 0) ? Number((tx.amount / tx.qty).toFixed(2)) : "";
+    const unitOpts = strictUnits.map(u => `<option value="${u}" ${u === item.unit ? "selected" : ""}>${u}</option>`).join("");
+
+    body.innerHTML = `
+      <div style="font-size:0.75rem; color:#1e40af; background:#eff6ff; padding:6px 8px; border-radius:6px; margin-bottom:10px;">
+        Sirf <b>${escapeHtml(item.name)}</b> ka Opening Stock aur uski compatible unit (<b>${strictUnits.join(" / ")}</b>) hi yahan edit hogi.
+      </div>
+      <div class="form-grid" style="gap:8px;">
+        <div class="form-group">
+          <label>Opening Date *</label>
+          <input type="date" id="aagTxDate" value="${tx ? tx.date : today}">
+        </div>
+        <div class="form-group">
+          <label>Unit (Sirf Item Compatible) *</label>
+          <select id="aagTxUnit" onchange="onAagTxCalc('UNIT')">${unitOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Opening Qty *</label>
+          <input type="number" step="any" id="aagTxQty" value="${qtyVal}" placeholder="e.g. 5" oninput="onAagTxCalc('QTY')">
+        </div>
+        <div class="form-group">
+          <label>Rate per Unit (₹)</label>
+          <input type="number" step="any" id="aagTxRate" value="${rateVal}" placeholder="Auto" oninput="onAagTxCalc('RATE')">
+        </div>
+        <div class="form-group">
+          <label>Opening Value (₹)</label>
+          <input type="number" step="any" id="aagTxAmt" value="${amtVal}" placeholder="0" oninput="onAagTxCalc('AMT')">
+        </div>
+        <div class="form-group">
+          <label>Note (Optional)</label>
+          <input type="text" id="aagTxNote" value="${escapeHtml(tx ? (tx.note || '') : '')}" placeholder="Remark...">
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:12px; justify-content:space-between;">
+        ${tx ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteAagSmartTx()">Delete Opening</button>` : `<span></span>`}
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="closeAagSmartEdit()">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="saveAagSmartTx('OPENING')">Save Opening</button>
+        </div>
+      </div>
+    `;
+  } else if (aagEditState.tab === "PURCHASE") {
+    let tx = purTxs.find(t => t.id === aagEditState.txId) || null;
+    if (!tx && aagEditState.txId !== "__NEW__" && purTxs.length > 0) {
+      tx = purTxs[0];
+      aagEditState.txId = tx.id;
+    }
+    const isNew = !tx;
+    const selHtml = purTxs.length > 0 ? `
+      <div class="form-group" style="margin-bottom:10px;">
+        <label style="color:#166534;">Is Item ki Purchase Entries (${purTxs.length}) — Select karein:</label>
+        <div style="display:flex; gap:6px;">
+          <select id="aagTxPicker" onchange="selectAagEditTx(this.value)" style="flex:1;">
+            ${purTxs.map(t => `<option value="${t.id}" ${tx && tx.id === t.id ? "selected" : ""}>${formatDateDDMMYYYY(t.date)} — ${formatQty(t.qty, item.unit)} — ₹${(t.amount || 0).toFixed(2)} ${t.note ? '(' + escapeHtml(t.note) + ')' : ''}</option>`).join("")}
+            <option value="__NEW__" ${isNew ? "selected" : ""}>+ Nayi Purchase Entry Add Karein</option>
+          </select>
+        </div>
+      </div>` : `<div style="font-size:0.76rem; color:#166534; margin-bottom:8px;">Is item ki abhi koi Purchase entry nahi hai — nayi add karein:</div>`;
+
+    const qtyVal = tx ? tx.qty : "";
+    const amtVal = tx ? tx.amount : "";
+    const rateVal = (tx && tx.qty > 0 && tx.amount > 0) ? Number((tx.amount / tx.qty).toFixed(2)) : "";
+    const unitOpts = strictUnits.map(u => `<option value="${u}" ${u === item.unit ? "selected" : ""}>${u}</option>`).join("");
+    const vendorOpts = (appData.vendors || []).map(v => `<option value="${escapeHtml(v)}">`).join("");
+
+    body.innerHTML = `
+      ${selHtml}
+      <div class="form-grid" style="gap:8px;">
+        <div class="form-group">
+          <label>Purchase Date *</label>
+          <input type="date" id="aagTxDate" value="${tx ? tx.date : today}">
+        </div>
+        <div class="form-group">
+          <label>Unit (Sirf Item Compatible) *</label>
+          <select id="aagTxUnit" onchange="onAagTxCalc('UNIT')">${unitOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Purchase Qty *</label>
+          <input type="number" step="any" id="aagTxQty" value="${qtyVal}" placeholder="e.g. 2" oninput="onAagTxCalc('QTY')">
+        </div>
+        <div class="form-group">
+          <label>Rate per Unit (₹)</label>
+          <input type="number" step="any" id="aagTxRate" value="${rateVal}" placeholder="Auto" oninput="onAagTxCalc('RATE')">
+        </div>
+        <div class="form-group">
+          <label>Total Price (₹) *</label>
+          <input type="number" step="any" id="aagTxAmt" value="${amtVal}" placeholder="0" oninput="onAagTxCalc('AMT')">
+        </div>
+        <div class="form-group">
+          <label>Vendor / Note (Optional)</label>
+          <input type="text" id="aagTxNote" list="aagVendorDatalist" value="${escapeHtml(tx ? (tx.note || '') : '')}" placeholder="Vendor / Bill no...">
+          <datalist id="aagVendorDatalist">${vendorOpts}</datalist>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:12px; justify-content:space-between;">
+        ${tx ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteAagSmartTx()">Delete Entry</button>` : `<span></span>`}
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="closeAagSmartEdit()">Cancel</button>
+          <button type="button" class="btn btn-sm btn-success" onclick="saveAagSmartTx('PURCHASE')">${tx ? 'Update Purchase' : 'Add Purchase'}</button>
+        </div>
+      </div>
+    `;
+  } else if (aagEditState.tab === "ISSUED") {
+    let tx = issTxs.find(t => t.id === aagEditState.txId) || null;
+    if (!tx && aagEditState.txId !== "__NEW__" && issTxs.length > 0) {
+      tx = issTxs[0];
+      aagEditState.txId = tx.id;
+    }
+    const isNew = !tx;
+    const selHtml = issTxs.length > 0 ? `
+      <div class="form-group" style="margin-bottom:10px;">
+        <label style="color:#9a3412;">Is Item ki Outward/Issued Entries (${issTxs.length}) — Select karein:</label>
+        <select id="aagTxPicker" onchange="selectAagEditTx(this.value)">
+          ${issTxs.map(t => `<option value="${t.id}" ${tx && tx.id === t.id ? "selected" : ""}>${formatDateDDMMYYYY(t.date)} — ${formatQty(t.qty, item.unit)} — ${escapeHtml(t.issuedTo || '-')} — ₹${(t.amount || 0).toFixed(2)}</option>`).join("")}
+          <option value="__NEW__" ${isNew ? "selected" : ""}>+ Nayi Issue Entry Add Karein</option>
+        </select>
+      </div>` : `<div style="font-size:0.76rem; color:#9a3412; margin-bottom:8px;">Is item ki abhi koi Outward entry nahi hai — nayi add karein:</div>`;
+
+    const qtyVal = tx ? tx.qty : "";
+    const amtVal = tx ? tx.amount : "";
+    const curType = tx ? tx.type : "ISSUE";
+    const curPerson = tx ? (tx.issuedTo || "") : "";
+    const unitOpts = strictUnits.map(u => `<option value="${u}" ${u === item.unit ? "selected" : ""}>${u}</option>`).join("");
+
+    const allRecs = [...new Set([...(appData.recipients || []), ...(curPerson ? [curPerson] : [])])];
+    const recOpts = `<option value="">-- Kisko Issue Kiya Select Karein --</option>` +
+      allRecs.map(r => `<option value="${escapeHtml(r)}" ${r === curPerson ? "selected" : ""}>${escapeHtml(r)}</option>`).join("") +
+      `<option value="__ADD_REC__">+ Add New Person...</option>`;
+
+    body.innerHTML = `
+      ${selHtml}
+      <div class="form-grid" style="gap:8px;">
+        <div class="form-group">
+          <label>Entry Type *</label>
+          <select id="aagOutType">
+            <option value="ISSUE" ${curType === "ISSUE" ? "selected" : ""}>Issue / Used</option>
+            <option value="BREAKAGE" ${curType === "BREAKAGE" ? "selected" : ""}>Breakage / Missing</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Date *</label>
+          <input type="date" id="aagTxDate" value="${tx ? tx.date : today}">
+        </div>
+        <div class="form-group">
+          <label>Outward Qty *</label>
+          <input type="number" step="any" id="aagTxQty" value="${qtyVal}" placeholder="e.g. 1" oninput="onAagOutwardQtyChange()">
+        </div>
+        <div class="form-group">
+          <label>Unit (Sirf Item Compatible) *</label>
+          <select id="aagTxUnit" onchange="onAagOutwardQtyChange()">${unitOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Issued To (Saved List) *</label>
+          <select id="aagTxIssuedTo" onchange="onAagRecipientChange(this)">${recOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Amount (₹) — Auto-calculated</label>
+          <input type="number" step="any" id="aagTxAmt" value="${amtVal}" placeholder="Auto">
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Note (Optional)</label>
+          <input type="text" id="aagTxNote" value="${escapeHtml(tx ? (tx.note || '') : '')}" placeholder="Remark...">
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:12px; justify-content:space-between;">
+        ${tx ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteAagSmartTx()">Delete Entry</button>` : `<span></span>`}
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="closeAagSmartEdit()">Cancel</button>
+          <button type="button" class="btn btn-sm btn-warning" onclick="saveAagSmartTx('ISSUED')">${tx ? 'Update Outward' : 'Add Outward'}</button>
+        </div>
+      </div>
+    `;
+  } else {
+    // BALANCE & ITEM INFO
+    const catOpts = appData.categoryDefs.map(c => `<option value="${escapeHtml(c.name)}" ${c.name === item.category ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("");
+    const unitOpts = getAvailableUnits().map(u => `<option value="${escapeHtml(u)}" ${u === item.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+
+    body.innerHTML = `
+      <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px; margin-bottom:12px; font-size:0.78rem; color:#991b1b;">
+        <b>Auto Balance Formula:</b> Opening (${formatQty(m.openingQty, item.unit)}) + Purchase (${formatQty(m.purchaseQty, item.unit)}) - Outward (${formatQty(m.issuedQty + m.breakageQty, item.unit)}) = <b>${formatQty(m.closingQty, item.unit)}</b> (₹${m.closingVal.toFixed(2)})<br>
+        <span style="color:#475569;">Balance Stock directly edit nahi hota — upar <b>Opening</b>, <b>Purchases</b> ya <b>Outward</b> tab par click karke entries edit karein, Balance apne aap update ho jayega.</span>
+      </div>
+      <div class="form-grid" style="gap:8px;">
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Item Name *</label>
+          <input type="text" id="aagMasterName" value="${escapeHtml(item.name)}">
+        </div>
+        <div class="form-group">
+          <label>Category (Saved List) *</label>
+          <select id="aagMasterCat">${catOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Base Unit *</label>
+          <select id="aagMasterUnit">${unitOpts}</select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Low Stock Alert Limit (${escapeHtml(item.unit)})</label>
+          <input type="number" step="any" id="aagMasterAlert" value="${item.minAlert ?? 0}">
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:12px; justify-content:flex-end;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeAagSmartEdit()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="saveAagMasterItemInfo()">Save Item Details</button>
+      </div>
+    `;
+  }
+}
+
+function onAagTxCalc(src) {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  if (!item) return;
+  const rawQty = parseFloat(document.getElementById("aagTxQty")?.value) || 0;
+  const chosenUnit = document.getElementById("aagTxUnit")?.value || item.unit;
+  const baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
+  const rateEl = document.getElementById("aagTxRate");
+  const amtEl = document.getElementById("aagTxAmt");
+  if (!rateEl || !amtEl) return;
+
+  if (src === "RATE" || src === "QTY" || src === "UNIT") {
+    const r = parseFloat(rateEl.value);
+    if (!isNaN(r) && r >= 0 && baseQty > 0) {
+      amtEl.value = Number((baseQty * r).toFixed(2));
+    }
+  } else if (src === "AMT") {
+    const a = parseFloat(amtEl.value);
+    if (!isNaN(a) && a >= 0 && baseQty > 0) {
+      rateEl.value = Number((a / baseQty).toFixed(2));
+    }
+  }
+}
+
+function onAagOutwardQtyChange() {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  if (!item) return;
+  const rawQty = parseFloat(document.getElementById("aagTxQty")?.value) || 0;
+  const chosenUnit = document.getElementById("aagTxUnit")?.value || item.unit;
+  const baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
+  const m = computeItemMetrics(item.id);
+  const amtEl = document.getElementById("aagTxAmt");
+  if (amtEl && m) {
+    amtEl.value = Number((baseQty * m.avgUnitRate).toFixed(2));
+  }
+}
+
+function onAagRecipientChange(sel) {
+  if (sel.value === "__ADD_REC__") {
+    const np = prompt("Naya Recipient / Person naam likhein (e.g. Room 105, Kitchen):");
+    if (np && np.trim()) {
+      const clean = np.trim();
+      rememberRecipient(clean);
+      populateRecipientDropdowns();
+      const opt = document.createElement("option");
+      opt.value = clean;
+      opt.textContent = clean;
+      sel.insertBefore(opt, sel.lastElementChild);
+      sel.value = clean;
+    } else {
+      sel.value = "";
+    }
+  }
+}
+
+function saveAagSmartTx(mode) {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  if (!item) return;
+
+  const date = document.getElementById("aagTxDate")?.value;
+  const rawQty = parseFloat(document.getElementById("aagTxQty")?.value);
+  const chosenUnit = document.getElementById("aagTxUnit")?.value;
+  const amount = parseFloat(document.getElementById("aagTxAmt")?.value) || 0;
+  const note = (document.getElementById("aagTxNote")?.value || "").trim();
+
+  if (!date) { alert("⚠️ Alert: Sahi Date select karein!"); return; }
+  if (!isStrictUnitCompatible(chosenUnit, item.unit)) {
+    alert(`⚠️ Alert: Unit "${chosenUnit}" is item (${item.name} - ${item.unit}) se match nahi karti!`);
+    return;
+  }
+  if (isNaN(rawQty) || rawQty <= 0) {
+    alert("⚠️ Alert: Qty 0 se zyada honi chahiye! Entry hatane ke liye Delete button use karein.");
+    return;
+  }
+  if (amount < 0) {
+    alert("⚠️ Alert: Amount negative nahi ho sakta!");
+    return;
+  }
+
+  const baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
+  const txId = aagEditState.txId && aagEditState.txId !== "__NEW__" ? aagEditState.txId : "";
+
+  if (mode === "ISSUED") {
+    const outType = document.getElementById("aagOutType")?.value || "ISSUE";
+    const issuedTo = (document.getElementById("aagTxIssuedTo")?.value || "").trim();
+    if (outType === "ISSUE" && (!issuedTo || issuedTo === "__ADD_REC__")) {
+      alert("⚠️ Alert: Kisko Issue kiya (Recipient) select karein!");
+      return;
+    }
+    const sim = simulateItemBalanceWithChange(item.id, "UPDATE", txId, { type: outType, qty: baseQty });
+    if (sim.balance < -0.0001) {
+      const avail = Number((sim.balance + baseQty).toFixed(4));
+      alert(`⚠️ Alert: Stock se zyada issue nahi kar sakte! Is item ka available stock sirf ${formatQty(Math.max(0, avail), item.unit)} hai.`);
+      return;
+    }
+    if (txId) {
+      const idx = appData.transactions.findIndex(t => t.id === txId);
+      if (idx !== -1) {
+        appData.transactions[idx] = { ...appData.transactions[idx], type: outType, date, qty: baseQty, amount, issuedTo, note };
+      }
+    } else {
+      appData.transactions.push({
+        id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        createdAt: Date.now(), date, type: outType, itemId: item.id, qty: baseQty, amount, issuedTo, note
+      });
+    }
+    if (issuedTo) rememberRecipient(issuedTo);
+  } else {
+    // OPENING or PURCHASE
+    const txType = mode === "OPENING" ? "OPENING" : "PURCHASE";
+    const sim = simulateItemBalanceWithChange(item.id, "UPDATE", txId, { type: txType, qty: baseQty });
+    if (sim.balance < -0.0001) {
+      alert(`⚠️ Alert: Is ${txType} Qty ko itna kam nahi kar sakte! Is item ka Balance Stock negative (${formatQty(sim.balance, item.unit)}) ho jayega. Pehle Outward/Issued entries check karein.`);
+      return;
+    }
+    if (txId) {
+      const idx = appData.transactions.findIndex(t => t.id === txId);
+      if (idx !== -1) {
+        appData.transactions[idx] = { ...appData.transactions[idx], date, qty: baseQty, amount, note };
+      }
+    } else {
+      appData.transactions.push({
+        id: "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        createdAt: Date.now(), date, type: txType, itemId: item.id, qty: baseQty, amount, issuedTo: "", note
+      });
+    }
+    if (note && typeof rememberVendor === "function") rememberVendor(note);
+  }
+
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  closeAagSmartEdit();
+  if (typeof showToast === "function") showToast("At-a-Glance entry update ho gayi!");
+}
+
+function deleteAagSmartTx() {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  const txId = aagEditState.txId;
+  if (!item || !txId || txId === "__NEW__") return;
+
+  const sim = simulateItemBalanceWithChange(item.id, "DELETE", txId, null);
+  if (sim.balance < -0.0001) {
+    alert(`⚠️ Alert: Is entry ko delete karne par ${item.name} ka Balance Stock negative (${formatQty(sim.balance, item.unit)}) ho jayega! Pehle Outward entries check karein.`);
+    return;
+  }
+  if (!confirm("Kya aap is entry ko Recycle Bin mein bhejna chahte hain?")) return;
+  const tx = appData.transactions.find(t => t.id === txId);
+  if (tx && typeof moveTxToRecycleBin === "function") moveTxToRecycleBin(tx);
+  appData.transactions = appData.transactions.filter(t => t.id !== txId);
+
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  closeAagSmartEdit();
+  if (typeof showToast === "function") showToast("Entry Recycle Bin mein bhej di gayi!");
+}
+
+function saveAagMasterItemInfo() {
+  const item = appData.items.find(i => i.id === aagEditState.itemId);
+  if (!item) return;
+  const newName = (document.getElementById("aagMasterName")?.value || "").trim();
+  const newCat = document.getElementById("aagMasterCat")?.value || "";
+  const newUnit = document.getElementById("aagMasterUnit")?.value || item.unit;
+  const newAlert = parseFloat(document.getElementById("aagMasterAlert")?.value);
+
+  if (!newName) { alert("⚠️ Alert: Item Name khali nahi ho sakta!"); return; }
+  const dup = appData.items.find(i => i.id !== item.id && i.name.trim().toLowerCase() === newName.toLowerCase());
+  if (dup) { alert(`⚠️ Alert: "${newName}" naam ka item pehle se maujood hai!`); return; }
+  if (!appData.categoryDefs.some(c => c.name === newCat)) {
+    alert("⚠️ Alert: Sirf list mein maujood valid Category hi select karein!");
+    return;
+  }
+  if (!isNaN(newAlert) && newAlert < 0) {
+    alert("⚠️ Alert: Low Stock Alert Limit negative nahi ho sakti!");
+    return;
+  }
+
+  const oldUnit = item.unit;
+  if (newUnit !== oldUnit) {
+    const compat = isStrictUnitCompatible(newUnit, oldUnit);
+    if (!compat && !confirm(`Warning: "${oldUnit}" se "${newUnit}" alag unit type hai. Kya aap sach mein base unit badalna chahte hain?`)) {
+      return;
+    }
+    if (compat) {
+      appData.transactions.forEach(t => {
+        if (t.itemId === item.id) t.qty = convertQtyToBaseUnit(t.qty, oldUnit, newUnit);
+      });
+    }
+    item.unit = newUnit;
+  }
+
+  item.name = newName;
+  item.category = newCat;
+  if (!isNaN(newAlert) && newAlert >= 0) item.minAlert = newAlert;
+
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  closeAagSmartEdit();
+  if (typeof showToast === "function") showToast("Item details update ho gayi!");
 }
 
 </script>
