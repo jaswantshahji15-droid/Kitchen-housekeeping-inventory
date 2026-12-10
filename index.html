@@ -1169,6 +1169,7 @@
         <button class="btn btn-sm btn-info" onclick="openAvailableStockView()">Available Stock</button>
         <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
         <button class="btn btn-sm btn-success" onclick="openBulkAddItemsPage()">+ Bulk Add Items</button>
+        <button class="btn btn-sm btn-edit" onclick="openBulkEditItemsPage(false)">Bulk Edit Items</button>
         <button class="btn btn-sm btn-del" onclick="openRemoveItemsPage()">Remove Items</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
@@ -1451,7 +1452,7 @@
       <select id="bulkCatFilter" onchange="renderBulkIssueList()">
         <option value="ALL">All Categories (Item-Wise Search)</option>
       </select>
-      <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkIssueList()">
+      <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bi', renderBulkIssueList)">
       <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" id="bulkOnlyInStock" checked onchange="renderBulkIssueList()"> Only In-Stock Items
       </label>
@@ -1472,7 +1473,8 @@
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#eff6ff; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem;">
       <span>Selected Items: <strong id="bulkSelectedCount">0</strong> (Apni category se auto-minus honge)</span>
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-sm btn-primary" id="btnBiAssignPersons" onclick="toggleBulkIssueAssignView()">Selected Items &amp; Assign Persons (0)</button>
         <button type="button" class="btn-sm btn-secondary" onclick="fillAllAvailableInBulk()">Fill Full Available Qty for Checked</button>
         <button type="button" class="btn-sm btn-secondary" onclick="clearBulkSelection()">Uncheck All</button>
       </div>
@@ -1624,6 +1626,60 @@
     </div>
 </div>
 
+<div class="full-entry-page" id="bulkEditItemsPage">
+    <div class="card-header">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+        <h2 style="margin:0; color:#854d0e;">Bulk Edit Items — Ek Sath Kai Items Edit Karein</h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+    </div>
+
+    <div style="background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:10px; margin-bottom:10px;">
+      <div style="font-size:0.78rem; font-weight:700; color:#854d0e; margin-bottom:6px;">
+        Quick Bulk Apply (Tick kiye gaye sabhi items par ek sath Category ya Unit lagayein):
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="bulkEditApplyCat" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;"></select>
+        <button type="button" class="btn-sm btn-info" onclick="applyBulkEditPropToChecked('category')">Apply Category to Checked</button>
+        <select id="bulkEditApplyUnit" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;"></select>
+        <button type="button" class="btn-sm btn-info" onclick="applyBulkEditPropToChecked('unit')">Apply Unit to Checked</button>
+      </div>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:8px;">
+      <select id="bulkEditCatFilter" onchange="renderBulkEditTable()">
+        <option value="ALL">All Categories</option>
+      </select>
+      <input type="text" id="bulkEditSearchInput" placeholder="Search item name to edit..." oninput="debouncedCall('be', renderBulkEditTable)">
+      <button type="button" class="btn-sm btn-secondary" onclick="toggleAllBulkEdit(true)">Select All</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="toggleAllBulkEdit(false)">Clear</button>
+    </div>
+
+    <div class="table-wrap" style="max-height:380px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Use</th>
+            <th>Item Name *</th>
+            <th>Category *</th>
+            <th>Unit *</th>
+            <th>Alert Limit</th>
+          </tr>
+        </thead>
+        <tbody id="bulkEditItemsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+        <button type="button" class="btn btn-success" onclick="saveBulkEditedItems()">Save All Bulk Edits</button>
+      </div>
+    </div>
+</div>
+
 <div class="full-entry-page" id="bulkOpeningPage">
     <div class="card-header">
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -1654,7 +1710,7 @@
       <select id="bulkOpenCatFilter" onchange="renderBulkOpeningList()">
         <option value="ALL">All Categories (Auto-Detect Category)</option>
       </select>
-      <input type="text" id="bulkOpenSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkOpeningList()">
+      <input type="text" id="bulkOpenSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bo', renderBulkOpeningList)">
       <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkOpening()" style="white-space:nowrap;">+ Add New Item</button>
       <button type="button" class="btn btn-sm btn-primary" onclick="toggleExcelPasteBox('bo')" style="white-space:nowrap;">📋 Paste from Excel</button>
     </div>
@@ -1731,7 +1787,7 @@
       <select id="bulkPurCatFilter" onchange="renderBulkPurchaseList()">
         <option value="ALL">All Categories (Auto-Detect Category)</option>
       </select>
-      <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="renderBulkPurchaseList()">
+      <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bp', renderBulkPurchaseList)">
       <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkPurchase()" style="white-space:nowrap;">+ Add New Item</button>
       <button type="button" class="btn btn-sm btn-primary" onclick="toggleExcelPasteBox('bp')" style="white-space:nowrap;">📋 Paste from Excel</button>
     </div>
@@ -2034,12 +2090,13 @@
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllStock(false)">Clear</button>
           <button type="button" class="btn-sm btn-info" id="btnBulkMoveCat" onclick="openBulkMoveCategoryModal()" style="font-weight:700;">Move Selected Category (0)</button>
+          <button type="button" class="btn-sm btn-edit" id="btnBulkEditSel" onclick="openBulkEditItemsPage(true)" style="font-weight:700;">Bulk Edit Selected (0)</button>
           <button type="button" class="btn-sm btn-success" id="stockExcelBtn" onclick="openExcelExportModal()">Export Excel</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="filter-bar">
-        <input type="text" id="stockFilterSearch" placeholder="Filter by item name, issued to, or note..." oninput="renderStockTable()">
+        <input type="text" id="stockFilterSearch" placeholder="Filter by item name, issued to, or note..." oninput="debouncedCall('st', renderStockTable)">
         <select id="stockFilterStatus" onchange="renderStockTable()">
           <option value="ALL">All Stock Status</option>
           <option value="LOW">Low Stock Only</option>
@@ -7172,6 +7229,7 @@ function hideDashboardForEntry() {
   if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
   if (document.getElementById("removeItemsPage")) document.getElementById("removeItemsPage").classList.remove("active-page");
   if (document.getElementById("bulkAddItemsPage")) document.getElementById("bulkAddItemsPage").classList.remove("active-page");
+  if (document.getElementById("bulkEditItemsPage")) document.getElementById("bulkEditItemsPage").classList.remove("active-page");
 }
 
 function backToDashboardView() {
@@ -7187,6 +7245,7 @@ function backToDashboardView() {
   if (document.getElementById("dailyListPage")) document.getElementById("dailyListPage").classList.remove("active-page");
   if (document.getElementById("removeItemsPage")) document.getElementById("removeItemsPage").classList.remove("active-page");
   if (document.getElementById("bulkAddItemsPage")) document.getElementById("bulkAddItemsPage").classList.remove("active-page");
+  if (document.getElementById("bulkEditItemsPage")) document.getElementById("bulkEditItemsPage").classList.remove("active-page");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -7826,7 +7885,7 @@ function startRowResize(e, rowIdx) {
 
 // ==================== FULL-PAGE FORM SWITCHER (ZERO POP-UPS FOR ENTRIES/EDITS) ====================
 const FULL_PAGE_IDS = [
-  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "dailyListPage", "removeItemsPage", "bulkAddItemsPage", "itemModal", "quickCellEditModal",
+  "bulkIssuePage", "bulkPurchasePage", "bulkOpeningPage", "dailyListPage", "removeItemsPage", "bulkAddItemsPage", "bulkEditItemsPage", "itemModal", "quickCellEditModal",
   "recipientsModal", "manageUnitsModal", "categoryModal", "highlightColorsModal"
 ];
 
@@ -10692,6 +10751,401 @@ refreshAllViews = function() {
     }
   }
 };
+
+
+// ==================== FAST PERFORMANCE DEBOUNCE & CHUNKED RENDERING ====================
+const _debounceTimers = {};
+function debouncedCall(key, fn, delayMs = 140) {
+  clearTimeout(_debounceTimers[key]);
+  _debounceTimers[key] = setTimeout(() => { fn(); }, delayMs);
+}
+
+let _bulkShowAllFlags = { issue: false, purchase: false, opening: false };
+
+function showAllBulkItems(mode) {
+  _bulkShowAllFlags[mode] = true;
+  if (mode === "issue") renderBulkIssueList();
+  else if (mode === "purchase") renderBulkPurchaseList();
+  else if (mode === "opening") renderBulkOpeningList();
+}
+
+// ==================== BULK ISSUE: PER-ITEM ASSIGN PERSON + FAST SEARCH ====================
+let _bulkIssueOnlySelectedView = false;
+
+function toggleBulkIssueAssignView() {
+  if (!_bulkIssueOnlySelectedView && Object.keys(bulkCheckedMap).length === 0) {
+    alert("Pehle kam se kam 1 item par checkbox tick karein!");
+    return;
+  }
+  _bulkIssueOnlySelectedView = !_bulkIssueOnlySelectedView;
+  renderBulkIssueList();
+}
+
+const _origOpenBiV26 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  _bulkIssueOnlySelectedView = false;
+  _bulkShowAllFlags.issue = false;
+  _origOpenBiV26();
+};
+
+const _origOpenBpV26 = openBulkPurchasePage;
+openBulkPurchasePage = function() {
+  _bulkShowAllFlags.purchase = false;
+  _origOpenBpV26();
+};
+
+const _origOpenBoV26 = openBulkOpeningPage;
+openBulkOpeningPage = function() {
+  _bulkShowAllFlags.opening = false;
+  _origOpenBoV26();
+};
+
+function updateBulkIssueItemPerson(itemId, personVal) {
+  const item = appData.items.find(i => i.id === itemId);
+  if (!bulkCheckedMap[itemId]) {
+    const m = computeItemMetrics(itemId);
+    bulkCheckedMap[itemId] = { qty: (m && m.closingQty > 0 ? m.closingQty : 1), unit: item ? item.unit : "pcs", issuedTo: personVal };
+  } else if (typeof bulkCheckedMap[itemId] === "object") {
+    bulkCheckedMap[itemId].issuedTo = personVal;
+  } else {
+    bulkCheckedMap[itemId] = { qty: bulkCheckedMap[itemId], unit: item ? item.unit : "pcs", issuedTo: personVal };
+  }
+  updateBulkCountBadge();
+}
+
+updateBulkCountBadge = function() {
+  const cnt = Object.keys(bulkCheckedMap).length;
+  const el = document.getElementById("bulkSelectedCount");
+  if (el) el.textContent = cnt;
+  const btn = document.getElementById("btnBiAssignPersons");
+  if (btn) {
+    btn.textContent = _bulkIssueOnlySelectedView
+      ? `← Show All Items (${cnt} Selected)`
+      : `Selected Items & Assign Persons (${cnt})`;
+    btn.className = _bulkIssueOnlySelectedView ? "btn-sm btn-warning" : "btn-sm btn-primary";
+  }
+};
+
+renderBulkIssueList = function() {
+  const catFilter = document.getElementById("bulkCatFilter").value;
+  const q = document.getElementById("bulkSearchInput").value.trim().toLowerCase();
+  const onlyInStock = document.getElementById("bulkOnlyInStock").checked;
+
+  let items = appData.items
+    .filter(i => {
+      if (_bulkIssueOnlySelectedView) return i.id in bulkCheckedMap;
+      return catFilter === "ALL" || i.category === catFilter;
+    })
+    .map(i => computeItemMetrics(i.id))
+    .filter(m => {
+      if (!m) return false;
+      if (_bulkIssueOnlySelectedView) return true;
+      if (onlyInStock && m.closingQty <= 0 && !(m.item.id in bulkCheckedMap)) return false;
+      if (q && !m.item.name.toLowerCase().includes(q) && !m.item.category.toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => ((b.item.id in bulkCheckedMap) - (a.item.id in bulkCheckedMap)) || ((b.closingQty > 0 ? 1 : 0) - (a.closingQty > 0 ? 1 : 0)) || a.item.name.localeCompare(b.item.name));
+
+  const container = document.getElementById("bulkItemsListContainer");
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Koi item nahi mila (Filter check karein ya 'Only In-Stock Items' uncheck karein).</div>`;
+    updateBulkCountBadge();
+    return;
+  }
+
+  const limit = (!q && !_bulkIssueOnlySelectedView && !_bulkShowAllFlags.issue) ? 80 : items.length;
+  const visibleItems = items.slice(0, limit);
+  const allRecipients = getAllKnownRecipients();
+  const datalistHtml = `<datalist id="bulkPersonDatalist">${allRecipients.map(r => `<option value="${escapeHtml(r)}">`).join("")}</datalist>`;
+
+  container.innerHTML = datalistHtml + visibleItems.map(m => {
+    const id = m.item.id;
+    const isChecked = id in bulkCheckedMap;
+    const entryObj = isChecked ? bulkCheckedMap[id] : { qty: (m.closingQty > 0 ? m.closingQty : ""), unit: m.item.unit, issuedTo: "" };
+    const qtyVal = typeof entryObj === "object" ? entryObj.qty : entryObj;
+    const selUnit = typeof entryObj === "object" ? entryObj.unit : m.item.unit;
+    const personVal = (typeof entryObj === "object" && entryObj.issuedTo) ? entryObj.issuedTo : "";
+    const compatUnits = getCompatibleUnits(m.item.unit);
+    const unitOptionsHtml = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === selUnit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("") + `<option value="__ADD_MORE__">+ Add More Unit...</option>`;
+
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap; ${isChecked ? 'background:#eff6ff;' : ''}">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:170px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkItem('${id}', this.checked, ${m.closingQty}, '${escapeHtml(m.item.unit)}')">
+          <div>
+            <strong>${escapeHtml(m.item.name)}</strong> <span class="suggestion-cat">${escapeHtml(m.item.category)}</span>
+            <div style="font-size:0.73rem; color:#475569;">Available: <b>${formatQty(m.closingQty, m.item.unit)}</b> (@ ₹${m.avgUnitRate.toFixed(2)}/${escapeHtml(m.item.unit)})</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" step="any" min="0.01" placeholder="Qty"
+            value="${qtyVal}" oninput="updateBulkItemQty('${id}', this.value)">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;" onchange="updateBulkItemUnit('${id}', this.value)">
+            ${unitOptionsHtml}
+          </select>
+          <input type="text" list="bulkPersonDatalist" placeholder="Kisko Issue? (Optional)"
+            value="${escapeHtml(personVal)}"
+            oninput="updateBulkIssueItemPerson('${id}', this.value)"
+            style="width:145px; padding:5px 7px; border:1px solid #93c5fd; border-radius:6px; font-size:0.78rem; background:#fff;"
+            title="Is product ke liye alag person/room chunein">
+        </div>
+      </div>
+    `;
+  }).join("") + (items.length > visibleItems.length ? `
+    <div style="padding:10px; text-align:center; background:#f8fafc;">
+      <button type="button" class="btn btn-sm btn-primary" onclick="showAllBulkItems('issue')">Show All ${items.length} Items (${items.length - visibleItems.length} more)</button>
+    </div>` : "");
+
+  updateBulkCountBadge();
+};
+
+submitBulkIssue = function() {
+  const date = document.getElementById("bulkDate").value;
+  const globalIssuedTo = document.getElementById("bulkIssuedToInput").value.trim() || document.getElementById("bulkIssuedToSelect").value.trim();
+  const note = document.getElementById("bulkNote").value.trim();
+  const selectedIds = Object.keys(bulkCheckedMap);
+
+  if (selectedIds.length === 0) {
+    alert("Kam se kam 1 item select karein.");
+    return;
+  }
+
+  // Check if every selected item has either its own issuedTo OR globalIssuedTo
+  const missingPerson = selectedIds.some(id => {
+    const e = bulkCheckedMap[id];
+    const perItem = (typeof e === "object" && e.issuedTo) ? e.issuedTo.trim() : "";
+    return !perItem && !globalIssuedTo;
+  });
+  if (missingPerson) {
+    alert("Kripya har selected item ke bagal mein 'Kisko Issue' likhein, ya upar main 'Kisko Issue Kiya' box bharein.");
+    document.getElementById("bulkIssuedToInput").focus();
+    return;
+  }
+
+  let savedCount = 0;
+  const now = Date.now();
+
+  selectedIds.forEach((itemId, index) => {
+    const entry = bulkCheckedMap[itemId];
+    const rawQty = typeof entry === "object" ? parseFloat(entry.qty) : parseFloat(entry);
+    const enteredUnit = typeof entry === "object" ? entry.unit : null;
+    const itemPerson = (typeof entry === "object" && entry.issuedTo && entry.issuedTo.trim()) ? entry.issuedTo.trim() : globalIssuedTo;
+    if (!rawQty || rawQty <= 0) return;
+    const metrics = computeItemMetrics(itemId);
+    if (!metrics) return;
+    const qty = enteredUnit ? convertQtyToBaseUnit(rawQty, enteredUnit, metrics.item.unit) : rawQty;
+    const amount = Number((qty * metrics.avgUnitRate).toFixed(2));
+
+    appData.transactions.push({
+      id: "tx_" + (now + index),
+      createdAt: now + index,
+      date,
+      type: "ISSUE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: itemPerson,
+      note
+    });
+    if (itemPerson) rememberRecipient(itemPerson);
+    savedCount++;
+  });
+
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${savedCount} items alag-alag/selected logo ko issue ho gaye!`);
+};
+
+// Optimize renderBulkPurchaseList with fast 80-item chunking when search is empty (instant clear!)
+const _origRenderBpV26 = renderBulkPurchaseList;
+renderBulkPurchaseList = function() {
+  const catFilter = document.getElementById("bulkPurCatFilter").value;
+  const q = document.getElementById("bulkPurSearchInput").value.trim().toLowerCase();
+  const items = appData.items
+    .filter(i => catFilter === "ALL" || i.category === catFilter)
+    .filter(i => !q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+    .sort((a, b) => ((b.id in bulkPurchaseMap) - (a.id in bulkPurchaseMap)) || a.name.localeCompare(b.name));
+
+  const container = document.getElementById("bulkPurchaseListContainer");
+  if (items.length === 0) {
+    _origRenderBpV26();
+    return;
+  }
+  const limit = (!q && !_bulkShowAllFlags.purchase) ? 80 : items.length;
+  const visible = items.slice(0, limit);
+
+  container.innerHTML = visible.map(item => {
+    const m = computeItemMetrics(item.id);
+    const isChecked = item.id in bulkPurchaseMap;
+    const entry = isChecked ? bulkPurchaseMap[item.id] : { qty: "", unit: item.unit, amount: "" };
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("") + `<option value="__ADD_MORE__">+ Add More Unit...</option>`;
+
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkPurchaseItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong>
+            <button type="button" class="btn-sm btn-edit" style="padding:1px 6px; font-size:0.68rem; margin-left:4px;" onclick="event.preventDefault(); event.stopPropagation(); renameItemEverywhere('${item.id}')">Edit Name</button>
+            <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <div style="font-size:0.72rem; color:#64748b;">Current Stock: ${formatQty(m ? m.closingQty : 0, item.unit)}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" id="bpQty_${item.id}" step="any" min="0.01" placeholder="Qty"
+            value="${entry.qty}" oninput="updateBulkPurchaseAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;"
+            onchange="updateBulkPurchaseAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">
+            ${unitOpts}
+          </select>
+          <input type="number" class="bulk-qty-input" id="bpRate_${item.id}" step="any" min="0" placeholder="Rate ₹"
+            value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateBulkPurchaseAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="bpAmt_${item.id}" step="any" min="0" placeholder="Total ₹"
+            value="${entry.amount}" oninput="updateBulkPurchaseAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+        </div>
+      </div>`;
+  }).join("") + (items.length > visible.length ? `
+    <div style="padding:10px; text-align:center; background:#f8fafc;">
+      <button type="button" class="btn btn-sm btn-primary" onclick="showAllBulkItems('purchase')">Show All ${items.length} Items (${items.length - visible.length} more)</button>
+    </div>` : "");
+  updateBulkPurchaseSummary();
+};
+
+// ==================== BULK EDIT MULTIPLE ITEMS AT ONCE ====================
+let bulkEditMap = {}; // { itemId: { checked, name, category, unit, minAlert } }
+
+const _origUpdateMoveBtnV26 = updateBulkMoveCatBtn;
+updateBulkMoveCatBtn = function() {
+  _origUpdateMoveBtnV26();
+  const eb = document.getElementById("btnBulkEditSel");
+  if (eb) eb.textContent = `Bulk Edit Selected (${selectedStockIds.size})`;
+};
+
+function openBulkEditItemsPage(onlySelectedFromStock) {
+  bulkEditMap = {};
+  const cats = getCategoryNamesList();
+  const units = getAvailableUnits();
+
+  document.getElementById("bulkEditApplyCat").innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  document.getElementById("bulkEditApplyUnit").innerHTML = units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("");
+
+  const catSel = document.getElementById("bulkEditCatFilter");
+  catSel.innerHTML = `<option value="ALL">All Categories</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+  if (selectedCategory !== "ALL") catSel.value = selectedCategory;
+  document.getElementById("bulkEditSearchInput").value = "";
+
+  if (onlySelectedFromStock && selectedStockIds.size > 0) {
+    appData.items.forEach(it => {
+      if (selectedStockIds.has(it.id)) {
+        bulkEditMap[it.id] = { checked: true, name: it.name, category: it.category, unit: it.unit, minAlert: it.minAlert };
+      }
+    });
+  }
+  renderBulkEditTable(onlySelectedFromStock && selectedStockIds.size > 0);
+  openFullPagePanel("bulkEditItemsPage");
+}
+
+function renderBulkEditTable(onlyPreselected = false) {
+  const catFilter = document.getElementById("bulkEditCatFilter").value;
+  const q = (document.getElementById("bulkEditSearchInput").value || "").trim().toLowerCase();
+  const cats = getCategoryNamesList();
+  const units = getAvailableUnits();
+
+  let items = appData.items.filter(it => {
+    if (onlyPreselected && !(it.id in bulkEditMap)) return false;
+    if (catFilter !== "ALL" && it.category !== catFilter) return false;
+    if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => ((b.id in bulkEditMap && bulkEditMap[b.id].checked) - (a.id in bulkEditMap && bulkEditMap[a.id].checked)) || a.name.localeCompare(b.name));
+
+  const visible = (!q && !onlyPreselected) ? items.slice(0, 80) : items;
+  const tbody = document.getElementById("bulkEditItemsBody");
+  tbody.innerHTML = visible.map(it => {
+    const ed = bulkEditMap[it.id] || { checked: false, name: it.name, category: it.category, unit: it.unit, minAlert: it.minAlert };
+    const cOpts = cats.map(c => `<option value="${escapeHtml(c)}" ${c === ed.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+    const uOpts = units.map(u => `<option value="${escapeHtml(u)}" ${u === ed.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <tr>
+        <td><input type="checkbox" ${ed.checked ? "checked" : ""} onchange="setBulkEditField('${it.id}', 'checked', this.checked)"></td>
+        <td><input type="text" value="${escapeHtml(ed.name)}" oninput="setBulkEditField('${it.id}', 'name', this.value)" style="min-width:150px; padding:4px 6px; border:1px solid var(--border); border-radius:5px;"></td>
+        <td><select onchange="setBulkEditField('${it.id}', 'category', this.value)" style="padding:4px 6px; border:1px solid var(--border); border-radius:5px;">${cOpts}</select></td>
+        <td><select onchange="setBulkEditField('${it.id}', 'unit', this.value)" style="padding:4px 6px; border:1px solid var(--border); border-radius:5px;">${uOpts}</select></td>
+        <td><input type="number" step="any" min="0" value="${ed.minAlert}" oninput="setBulkEditField('${it.id}', 'minAlert', this.value)" style="width:70px; padding:4px 6px; border:1px solid var(--border); border-radius:5px;"></td>
+      </tr>`;
+  }).join("");
+}
+
+function setBulkEditField(itemId, field, val) {
+  const it = appData.items.find(i => i.id === itemId);
+  if (!it) return;
+  if (!bulkEditMap[itemId]) {
+    bulkEditMap[itemId] = { checked: true, name: it.name, category: it.category, unit: it.unit, minAlert: it.minAlert };
+  }
+  bulkEditMap[itemId][field] = val;
+  if (field !== "checked") bulkEditMap[itemId].checked = true;
+}
+
+function toggleAllBulkEdit(flag) {
+  const catFilter = document.getElementById("bulkEditCatFilter").value;
+  const q = (document.getElementById("bulkEditSearchInput").value || "").trim().toLowerCase();
+  appData.items.forEach(it => {
+    if ((catFilter === "ALL" || it.category === catFilter) && (!q || it.name.toLowerCase().includes(q))) {
+      if (flag) {
+        bulkEditMap[it.id] = bulkEditMap[it.id] || { checked: true, name: it.name, category: it.category, unit: it.unit, minAlert: it.minAlert };
+        bulkEditMap[it.id].checked = true;
+      } else if (bulkEditMap[it.id]) {
+        bulkEditMap[it.id].checked = false;
+      }
+    }
+  });
+  renderBulkEditTable();
+}
+
+function applyBulkEditPropToChecked(prop) {
+  const val = document.getElementById(prop === "category" ? "bulkEditApplyCat" : "bulkEditApplyUnit").value;
+  let cnt = 0;
+  Object.keys(bulkEditMap).forEach(id => {
+    if (bulkEditMap[id].checked) {
+      bulkEditMap[id][prop] = val;
+      cnt++;
+    }
+  });
+  if (!cnt) { alert("Pehle kam se kam 1 item tick karein!"); return; }
+  renderBulkEditTable();
+  if (typeof showToast === "function") showToast(`${cnt} items par ${prop} "${val}" apply ho gaya — Save dabaein!`);
+}
+
+function saveBulkEditedItems() {
+  let updated = 0;
+  Object.keys(bulkEditMap).forEach(id => {
+    const ed = bulkEditMap[id];
+    if (!ed.checked) return;
+    const it = appData.items.find(i => i.id === id);
+    if (!it) return;
+    if (ed.name && ed.name.trim()) it.name = ed.name.trim();
+    if (ed.category) it.category = ed.category;
+    if (ed.unit && ed.unit !== it.unit) {
+      const oldU = it.unit;
+      it.unit = ed.unit;
+      appData.transactions.forEach(t => {
+        if (t.itemId === id) t.qty = convertQtyToBaseUnit(t.qty, oldU, ed.unit);
+      });
+    }
+    const al = parseFloat(ed.minAlert);
+    if (!isNaN(al) && al >= 0) it.minAlert = al;
+    updated++;
+  });
+  if (!updated) { alert("Koi item edit/select nahi hua!"); return; }
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${updated} items ek sath update ho gaye!`);
+}
 
 </script>
 
