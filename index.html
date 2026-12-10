@@ -1158,10 +1158,18 @@
     <button class="bell-btn" onclick="exportJsonBackup()" title="Download JSON Backup for PC/Mobile Transfer">Backup JSON</button>
     <button class="bell-btn" onclick="document.getElementById('jsonRestoreInput').click()" title="Restore JSON Backup">Restore JSON</button>
     <input type="file" id="jsonRestoreInput" accept=".json,application/json" style="display:none;" onchange="importJsonBackup(event)">
+    <button class="bell-btn" id="btnGbStorageInfo" style="background:#0f766e;" onclick="openGbStorageModal()" title="GB Storage & Auto-Backup Status">💾 GB Storage</button>
   </div>
 </header>
 
 <div class="container">
+  <div id="autoBackupReminderBar" style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; padding:10px 14px; margin-bottom:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.82rem; color:#92400e;">
+    <span id="autoBackupReminderText"><b>💡 Auto Backup Reminder:</b> Kaafi nayi entries / din ho gaye hain — apna Backup JSON download kar lein.</span>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" class="btn-sm btn-success" onclick="exportJsonBackup(); hideAutoBackupBanner();">⬇️ Download Backup JSON</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="hideAutoBackupBanner()">Dismiss</button>
+    </div>
+  </div>
   <!-- Category & Section Buttons Panel -->
   <div class="nav-panel" id="navPanelCard">
     <div class="nav-panel-header">
@@ -1186,40 +1194,61 @@
     <div class="cat-btn-grid" id="categoryButtonGrid"></div>
   </div>
 
-  <!-- Global Date / Month / Year Filter Bar (Unlimited Years) -->
-  <div class="date-filter-bar" id="dateFilterCard">
-    <label>Data Filter:</label>
-    <select id="globalDateFilterMode" onchange="onGlobalDateFilterChange()">
-      <option value="ALL">All Dates (Sabhi Entries)</option>
-      <option value="DATE">Single Date (dd-mm-yyyy)</option>
-      <option value="RANGE">Date Range (From → To)</option>
-      <option value="MONTH">Month &amp; Year Wise</option>
-      <option value="YEAR">Full Year Wise</option>
-    </select>
-    <input type="date" id="globalFilterDate" style="display:none;" onchange="refreshAllViews()">
-    <span id="globalRangeInputs" style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
-      <span style="font-size:0.75rem; font-weight:700;">From:</span>
-      <input type="date" id="globalFilterFromDate" onchange="refreshAllViews()">
-      <span style="font-size:0.75rem; font-weight:700;">To:</span>
-      <input type="date" id="globalFilterToDate" onchange="refreshAllViews()">
-    </span>
-    <select id="globalFilterMonth" style="display:none;" onchange="refreshAllViews()">
-      <option value="01">January (01)</option>
-      <option value="02">February (02)</option>
-      <option value="03">March (03)</option>
-      <option value="04">April (04)</option>
-      <option value="05">May (05)</option>
-      <option value="06">June (06)</option>
-      <option value="07">July (07)</option>
-      <option value="08">August (08)</option>
-      <option value="09">September (09)</option>
-      <option value="10">October (10)</option>
-      <option value="11">November (11)</option>
-      <option value="12">December (12)</option>
-    </select>
-    <input type="number" id="globalFilterYear" min="1900" max="9999" placeholder="Year (e.g. 2026)" style="width:95px; display:none;" oninput="refreshAllViews()">
-    <span id="globalFilterBadge" style="font-size:0.75rem; font-weight:700; color:var(--primary);"></span>
-    <button type="button" class="btn-sm btn-secondary" onclick="resetGlobalDateFilter()">Show All</button>
+  <!-- Global Date / Month / Year / Range Filter Bar (Month-Wise Workspace) -->
+  <div class="date-filter-bar" id="dateFilterCard" style="flex-direction:column; align-items:stretch; gap:8px;">
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <label>Working Month / Filter:</label>
+      <select id="workingMonthQuick" onchange="selectWorkingMonth(this.value)" style="border:1px solid #2563eb; background:#eff6ff; color:#1e3a8a; font-weight:700;" title="Kisi bhi mahine ko open karein — entries aur totals usi mahine ke dikhenge">
+        <option value="">All Months (Complete Data)</option>
+      </select>
+      <select id="globalDateFilterMode" onchange="onGlobalDateFilterChange()">
+        <option value="ALL">All Dates (Sabhi Entries)</option>
+        <option value="DATE">Single Date (dd-mm-yyyy)</option>
+        <option value="RANGE">Date Range (e.g. 15 se 20)</option>
+        <option value="MONTH">Month &amp; Year Wise</option>
+        <option value="MONTH_RANGE">Month Range (e.g. Jan → Mar)</option>
+        <option value="YEAR">Full Year Wise</option>
+      </select>
+      <input type="date" id="globalFilterDate" style="display:none;" onchange="applyGlobalDateFilterNow()">
+      <span id="globalRangeInputs" style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.75rem; font-weight:700;">From:</span>
+        <input type="date" id="globalFilterFromDate" onchange="applyGlobalDateFilterNow()">
+        <span style="font-size:0.75rem; font-weight:700;">To:</span>
+        <input type="date" id="globalFilterToDate" onchange="applyGlobalDateFilterNow()">
+      </span>
+      <select id="globalFilterMonth" style="display:none;" onchange="applyGlobalDateFilterNow()">
+        <option value="01">January (01)</option>
+        <option value="02">February (02)</option>
+        <option value="03">March (03)</option>
+        <option value="04">April (04)</option>
+        <option value="05">May (05)</option>
+        <option value="06">June (06)</option>
+        <option value="07">July (07)</option>
+        <option value="08">August (08)</option>
+        <option value="09">September (09)</option>
+        <option value="10">October (10)</option>
+        <option value="11">November (11)</option>
+        <option value="12">December (12)</option>
+      </select>
+      <span id="globalMonthRangeInputs" style="display:none; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.75rem; font-weight:700;">From Month:</span>
+        <input type="month" id="globalFromMonth" onchange="applyGlobalDateFilterNow()">
+        <span style="font-size:0.75rem; font-weight:700;">To Month:</span>
+        <input type="month" id="globalToMonth" onchange="applyGlobalDateFilterNow()">
+      </span>
+      <input type="number" id="globalFilterYear" min="1900" max="9999" placeholder="Year (e.g. 2026)" style="width:95px; display:none;" oninput="applyGlobalDateFilterNow()">
+      <span id="globalFilterBadge" style="font-size:0.75rem; font-weight:700; color:var(--primary);"></span>
+      <button type="button" class="btn-sm btn-secondary" onclick="resetGlobalDateFilter()">Show All</button>
+    </div>
+    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; font-size:0.74rem;">
+      <span style="font-weight:700; color:#475569;">Quick Check:</span>
+      <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('THIS_MONTH')">Is Mahine</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('LAST_MONTH')">Pichla Mahina</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('THIS_YEAR')">Is Saal</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('LAST_YEAR')">Pichla Saal</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="stepWorkingMonth(-1)">← Prev Month</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="stepWorkingMonth(1)">Next Month →</button>
+    </div>
   </div>
 
   <!-- Dashboard Summary Strip: Purchase Total Amount | Issued Total Amount | Balance Total Amount -->
@@ -1461,6 +1490,10 @@
         <option value="ALL">All Categories (Item-Wise Search)</option>
       </select>
       <input type="text" id="bulkSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bi', renderBulkIssueList)">
+      <div style="display:flex; align-items:center; gap:4px;">
+        <input type="date" id="biFilterDate" onchange="renderBulkIssueList()" title="Saved Issue Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+        <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('biFilterDate').value='';renderBulkIssueList();" title="Clear Date">✕</button>
+      </div>
       <label style="display:flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
         <input type="checkbox" id="bulkOnlyInStock" checked onchange="renderBulkIssueList()"> Only In-Stock Items
       </label>
@@ -1483,6 +1516,9 @@
       <span>Selected Items: <strong id="bulkSelectedCount">0</strong> (Apni category se auto-minus honge)</span>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <button type="button" class="btn-sm btn-primary" id="btnBiAssignPersons" onclick="toggleBulkIssueAssignView()">Selected Items &amp; Assign Persons (0)</button>
+        <button type="button" class="btn-sm btn-warning" id="btnBiEditItems" onclick="openBulkEditFromBulkPage('ISSUE')">Edit Items (0)</button>
+        <button type="button" class="btn-sm btn-info" id="btnBiEditSavedTx" onclick="openBulkTxEditFromBulkPage('ISSUE')">Edit Saved Entries</button>
+        <button type="button" class="btn-sm btn-danger" id="btnBiRemoveSavedTx" onclick="removeSavedTxFromBulkPage('ISSUE')">Remove Entries</button>
         <button type="button" class="btn-sm btn-secondary" onclick="fillAllAvailableInBulk()">Fill Full Available Qty for Checked</button>
         <button type="button" class="btn-sm btn-secondary" onclick="clearBulkSelection()">Uncheck All</button>
       </div>
@@ -1719,6 +1755,10 @@
         <option value="ALL">All Categories (Auto-Detect Category)</option>
       </select>
       <input type="text" id="bulkOpenSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bo', renderBulkOpeningList)">
+      <div style="display:flex; align-items:center; gap:4px;">
+        <input type="date" id="boFilterDate" onchange="renderBulkOpeningList()" title="Saved Opening Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+        <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('boFilterDate').value='';renderBulkOpeningList();" title="Clear Date">✕</button>
+      </div>
       <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkOpening()" style="white-space:nowrap;">+ Add New Item</button>
       <button type="button" class="btn btn-sm btn-primary" onclick="toggleExcelPasteBox('bo')" style="white-space:nowrap;">📋 Paste from Excel</button>
     </div>
@@ -1738,7 +1778,12 @@
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#e0f2fe; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#0369a1;">
       <span>Selected Items: <strong id="bulkOpenSelectedCount">0</strong> | Total Opening Value: <strong id="bulkOpenTotalAmt">₹0.00</strong></span>
-      <button type="button" class="btn-sm btn-secondary" onclick="clearBulkOpeningSelection()">Uncheck All</button>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn-sm btn-warning" onclick="openBulkEditFromBulkPage('OPENING')">Edit Items</button>
+        <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromBulkPage('OPENING')">Edit Saved Entries</button>
+        <button type="button" class="btn-sm btn-danger" onclick="removeSavedTxFromBulkPage('OPENING')">Remove Entries</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="clearBulkOpeningSelection()">Uncheck All</button>
+      </div>
     </div>
 
     <div id="bulkOpeningListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
@@ -1796,6 +1841,10 @@
         <option value="ALL">All Categories (Auto-Detect Category)</option>
       </select>
       <input type="text" id="bulkPurSearchInput" placeholder="Type letters to search item from any category..." oninput="debouncedCall('bp', renderBulkPurchaseList)">
+      <div style="display:flex; align-items:center; gap:4px;">
+        <input type="date" id="bpFilterDate" onchange="renderBulkPurchaseList()" title="Saved Purchase Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+        <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('bpFilterDate').value='';renderBulkPurchaseList();" title="Clear Date">✕</button>
+      </div>
       <button type="button" class="btn btn-sm btn-info" onclick="openNewItemFromBulkPurchase()" style="white-space:nowrap;">+ Add New Item</button>
       <button type="button" class="btn btn-sm btn-primary" onclick="toggleExcelPasteBox('bp')" style="white-space:nowrap;">📋 Paste from Excel</button>
     </div>
@@ -1814,7 +1863,12 @@
 
     <div style="display:flex; justify-content:space-between; align-items:center; background:#dcfce7; padding:7px 10px; border-radius:8px; margin-bottom:8px; font-size:0.8rem; color:#166534;">
       <span>Selected Items: <strong id="bulkPurSelectedCount">0</strong> | Total Purchase: <strong id="bulkPurTotalAmt">₹0.00</strong> (Har item apni category me save hoga)</span>
-      <button type="button" class="btn-sm btn-secondary" onclick="clearBulkPurchaseSelection()">Uncheck All</button>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn-sm btn-warning" onclick="openBulkEditFromBulkPage('PURCHASE')">Edit Items</button>
+        <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromBulkPage('PURCHASE')">Edit Saved Entries</button>
+        <button type="button" class="btn-sm btn-danger" onclick="removeSavedTxFromBulkPage('PURCHASE')">Remove Entries</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="clearBulkPurchaseSelection()">Uncheck All</button>
+      </div>
     </div>
 
     <div id="bulkPurchaseListContainer" style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
@@ -1842,6 +1896,77 @@
     <div class="cat-move-grid" id="moveCategoryGrid"></div>
   </div>
 </div>
+<div class="modal-backdrop" id="gbStorageModal" style="z-index:1270;">
+  <div class="modal" style="max-width:480px; width:95%;">
+    <div class="modal-header">
+      <h3 style="margin:0; font-size:1rem; color:#0f766e;">💾 GB-Scale Storage &amp; Auto-Backup</h3>
+      <button type="button" class="close-btn" onclick="closeModal('gbStorageModal')">&times;</button>
+    </div>
+    <div id="gbStorageStatsBody" style="font-size:0.82rem; line-height:1.55; color:#1e293b; background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; padding:12px; margin:10px 0;">
+      Loading storage stats...
+    </div>
+    <div class="btn-row" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+      <button type="button" class="btn-sm btn-primary" onclick="forceSyncToGbStorage()">Sync to GB Storage</button>
+      <button type="button" class="btn-sm btn-warning" onclick="restoreFromGbStorageManual()">Restore from GB Storage</button>
+      <button type="button" class="btn-sm btn-success" onclick="exportJsonBackup(); openGbStorageModal();">⬇️ Backup JSON</button>
+      <button type="button" class="btn-sm btn-secondary" onclick="closeModal('gbStorageModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="bulkTxEditModal" style="z-index:1260;">
+  <div class="modal" style="max-width:780px; width:96%; max-height:90vh; overflow-y:auto;">
+    <div class="modal-header">
+      <div>
+        <h3 style="margin:0; font-size:1rem; color:#1e3a8a;">Bulk Edit Selected Entries (<span id="bulkTxEditCnt">0</span>)</h3>
+        <div style="font-size:0.75rem; color:#64748b;">Upar se ek sath Date / Issued-To / Note lagayein ya niche har entry alag se edit karein.</div>
+      </div>
+      <button type="button" class="close-btn" onclick="closeBulkTxEditModal()">&times;</button>
+    </div>
+
+    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 10px; margin:8px 0; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+      <div class="form-group" style="margin:0;">
+        <label style="font-size:0.72rem;">Sabhi par Date Lagayein</label>
+        <input type="date" id="bulkTxApplyDate" style="padding:4px 6px; font-size:0.78rem;">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label style="font-size:0.72rem;">Sabhi par Issued-To Lagayein</label>
+        <select id="bulkTxApplyPerson" style="padding:4px 6px; font-size:0.78rem;"><option value="">-- No Change --</option></select>
+      </div>
+      <div class="form-group" style="margin:0; flex:1; min-width:130px;">
+        <label style="font-size:0.72rem;">Sabhi par Vendor / Note Lagayein</label>
+        <input type="text" id="bulkTxApplyNote" placeholder="Optional note..." style="padding:4px 6px; font-size:0.78rem;">
+      </div>
+      <button type="button" class="btn-sm btn-primary" onclick="applyBatchToBulkTxRows()">Apply to All Below</button>
+    </div>
+
+    <div class="table-wrap" style="max-height:360px; overflow-y:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Item &amp; Type</th>
+            <th>Date</th>
+            <th>Qty</th>
+            <th>Rate (₹)</th>
+            <th>Amount (₹)</th>
+            <th>Issued To</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody id="bulkTxEditBody"></tbody>
+      </table>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px; justify-content:space-between;">
+      <button type="button" class="btn-sm btn-danger" onclick="removeFromBulkTxEditModal()">Remove All Selected</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeBulkTxEditModal()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-success" onclick="saveBulkTxEditModal()">Save All Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="aagSmartEditModal" style="z-index:1250;">
   <div class="modal" style="max-width:540px; width:95%; max-height:90vh; overflow-y:auto;">
     <div class="modal-header">
@@ -2128,6 +2253,10 @@
       </div>
       <div class="filter-bar">
         <input type="text" id="stockFilterSearch" placeholder="Filter by item name, issued to, or note..." oninput="debouncedCall('st', renderStockTable)">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input type="date" id="stockFilterDate" onchange="renderStockTable()" title="Entry Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+          <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('stockFilterDate').value='';renderStockTable();" title="Clear Date">✕</button>
+        </div>
         <select id="stockFilterStatus" onchange="renderStockTable()">
           <option value="ALL">All Stock Status</option>
           <option value="LOW">Low Stock Only</option>
@@ -2180,6 +2309,7 @@
           </select>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-primary" id="btnAagMultiSelect" onclick="toggleAagMultiSelectMode()">☑️ Select Multiple</button>
           <button type="button" class="btn-sm btn-secondary" id="btnAagCatMode" onclick="cycleAagCatMode()">Category: With Item</button>
           <button type="button" class="btn-sm btn-secondary" id="btnAagWrap" onclick="toggleAagWrap()">Wrap: ON</button>
           <button type="button" class="btn-sm btn-secondary" onclick="resetAagDragSizes()">Reset Col/Row Sizes</button>
@@ -2199,6 +2329,10 @@
       </div>
       <div class="filter-bar">
         <input type="text" id="aagSearchInput" placeholder="Search item, category, issued to..." oninput="debouncedCall('aag', renderAtAGlanceView, 140)">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input type="date" id="aagFilterDate" onchange="renderAtAGlanceView()" title="Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+          <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('aagFilterDate').value='';renderAtAGlanceView();" title="Clear Date">✕</button>
+        </div>
         <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">
           <input type="checkbox" id="aagOnlyActive" onchange="renderAtAGlanceView()"> Only Non-Zero Opening/Balance
         </label>
@@ -2216,6 +2350,15 @@
       <div style="font-size:0.75rem; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:6px 10px; margin-bottom:6px;">
         <b>Smart Edit Active:</b> Table mein kisi bhi item, qty, date, unit, issued-to ya price par click karke wahi se edit karein (sirf us item se related options hi show honge).
       </div>
+      <div id="aagMultiActionBar" style="display:none; background:#fef3c7; border:1px solid #f59e0b; border-radius:7px; padding:7px 10px; margin-bottom:6px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.78rem;">
+        <span>Selected Entries: <strong id="aagMultiSelCount">0</strong></span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-secondary" onclick="selectAllVisibleAagEntries(true)">Select All Visible</button>
+          <button type="button" class="btn-sm btn-secondary" onclick="selectAllVisibleAagEntries(false)">Clear</button>
+          <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromAag()">Edit Selected (<span id="aagMultiEditCnt">0</span>)</button>
+          <button type="button" class="btn-sm btn-danger" onclick="removeSelectedAagEntries()">Remove Entries (<span id="aagMultiRemCnt">0</span>)</button>
+        </div>
+      </div>
       <div class="table-wrap" id="atAGlanceContainer"></div>
     </div>
 
@@ -2226,14 +2369,21 @@
           Filter ya Checkbox select karke Printout ya Excel Export nikalein.
         </span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm btn-primary" id="btnHistSortOrder" onclick="toggleHistorySortOrder()" title="Date sorting badlein">Date: 1→31 (Auto)</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(false)">Clear</button>
+          <button type="button" class="btn-sm btn-info" id="btnHistBulkEditSel" onclick="openBulkTxEditFromHistory()">Edit Selected (0)</button>
+          <button type="button" class="btn-sm btn-danger" id="btnHistBulkRemoveSel" onclick="removeSelectedHistoryEntries()">Remove Entries (0)</button>
           <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
         </div>
       </div>
       <div class="filter-bar">
-        <input type="text" id="histFilterSearch" placeholder="Search item, kisko diya, note..." oninput="renderHistoryTable()">
+        <input type="text" id="histFilterSearch" placeholder="Search item, kisko diya, note..." oninput="debouncedCall('hist', renderHistoryTable, 140)">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input type="date" id="histFilterDate" onchange="renderHistoryTable()" title="Date se search karein" style="padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;">
+          <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('histFilterDate').value='';renderHistoryTable();" title="Clear Date">✕</button>
+        </div>
         <select id="histFilterType" onchange="renderHistoryTable()">
           <option value="ALL">All Entry Types</option>
           <option value="OPENING">Opening Stock</option>
@@ -3395,13 +3545,13 @@ function handleTxUnitChange() {
   const sel = document.getElementById("txUnitSelect");
   if (sel.value === "__ADD_MORE__") {
     const itemId = document.getElementById("selectedItemId").value;
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     sel.value = item ? item.unit : "gm";
     openManageUnitsModal();
     return;
   }
   const itemId = document.getElementById("selectedItemId").value;
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (item) {
     const u = sel.value;
     document.getElementById("qtyLabel").textContent = u !== item.unit
@@ -3674,7 +3824,7 @@ function deleteQuickRecipient(idx) {
 // ==================== STOCK CALCULATION ENGINE ====================
 function computeItemMetrics(itemId) {
   if (_metricsCache && _metricsCache[itemId]) return _metricsCache[itemId];
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return null;
 
   const txMap = getTxsByItemMap();
@@ -3916,7 +4066,7 @@ function cancelItemLongPress() {
 }
 
 function openChangeCategoryModal(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   movingItemId = item.id;
   document.getElementById("moveItemNameLabel").textContent = item.name;
@@ -3973,7 +4123,7 @@ function confirmMoveItemCategory(targetCatName) {
 
 // ==================== QUICK INLINE CELL EDIT (OPENING / PURCHASE / ISSUE / BREAKAGE) ====================
 function openQuickCellEdit(itemId, fieldType) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   const metrics = computeItemMetrics(itemId);
   const matchingTxs = appData.transactions
@@ -4032,12 +4182,12 @@ function updateQuickCellPreview() {
   const rawQty = parseFloat(document.getElementById("qceQty").value) || 0;
   const chosenUnit = document.getElementById("qceUnit").value;
   if (chosenUnit === "__ADD_MORE__") {
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     document.getElementById("qceUnit").value = item ? item.unit : "gm";
     openManageUnitsModal();
     return;
   }
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
 
   // If item base unit was e.g. 'pcs' and user selects 'kg' or 'gm' or any different unit in Quick Edit, update item's base unit too
@@ -4092,7 +4242,7 @@ function saveQuickCellEdit(e) {
   const issuedTo = document.getElementById("qceIssuedTo").value.trim();
   const note = document.getElementById("qceNote").value.trim();
 
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
 
   const baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
@@ -4222,7 +4372,7 @@ function toggleBulkItem(itemId, checked, defaultQty, baseUnit) {
 
 function updateBulkItemQty(itemId, val) {
   const num = parseFloat(val);
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   const existingUnit = (bulkCheckedMap[itemId] && bulkCheckedMap[itemId].unit) || (item ? item.unit : "pcs");
   if (num > 0) {
     bulkCheckedMap[itemId] = { qty: num, unit: existingUnit };
@@ -4238,7 +4388,7 @@ function updateBulkItemUnit(itemId, newUnit) {
     if (nu && nu.trim()) {
       const cleanU = nu.trim().toLowerCase();
       if (!appData.units.includes(cleanU)) appData.units.push(cleanU);
-      const item = appData.items.find(i => i.id === itemId);
+      const item = getItemById(itemId);
       if (!bulkCheckedMap[itemId]) bulkCheckedMap[itemId] = { qty: 1, unit: cleanU };
       else if (typeof bulkCheckedMap[itemId] === "object") bulkCheckedMap[itemId].unit = cleanU;
       else bulkCheckedMap[itemId] = { qty: bulkCheckedMap[itemId], unit: cleanU };
@@ -4248,7 +4398,7 @@ function updateBulkItemUnit(itemId, newUnit) {
     renderBulkIssueList();
     return;
   }
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (bulkCheckedMap[itemId]) {
     bulkCheckedMap[itemId].unit = newUnit;
   } else if (item) {
@@ -4379,7 +4529,7 @@ document.addEventListener("click", (e) => {
 });
 
 function selectItem(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
 
   document.getElementById("selectedItemId").value = item.id;
@@ -4624,7 +4774,7 @@ function onNewItemCatChange() {
 }
 
 function editMasterItem(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   const metrics = computeItemMetrics(item.id);
   document.getElementById("itemModalTitle").textContent = "Edit Item Details";
@@ -4645,7 +4795,7 @@ function editMasterItem(itemId) {
 }
 
 function deleteMasterItem(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   if (!confirm(`"${item.name}" aur iski saari entries delete ho jayengi. Confirm karein?`)) return;
   if (!Array.isArray(appData.deletedSeedNames)) appData.deletedSeedNames = [];
@@ -4688,13 +4838,21 @@ function saveMasterItem(e) {
     const idx = appData.items.findIndex(i => i.id === editId);
     if (idx !== -1) {
       const oldUnit = appData.items[idx].unit;
-      // If user changed unit between kg<->gm or ltr<->ml, convert existing transactions seamlessly
       if (oldUnit !== unit) {
-        appData.transactions.forEach(t => {
-          if (t.itemId === editId) {
-            t.qty = convertQtyToBaseUnit(t.qty, oldUnit, unit);
+        const isPair = (isStrictUnitCompatible(unit, oldUnit));
+        if (isPair) {
+          appData.transactions.forEach(t => {
+            if (t.itemId === editId) t.qty = convertQtyToBaseUnit(t.qty, oldUnit, unit);
+          });
+        } else {
+          const factor = promptNonConvertibleMultiplier(editId, oldUnit, unit);
+          if (factor === null) return;
+          if (factor !== 1) {
+            appData.transactions.forEach(t => {
+              if (t.itemId === editId) t.qty = Number(((Number(t.qty) || 0) * factor).toFixed(4));
+            });
           }
-        });
+        }
       }
       appData.items[idx] = { ...appData.items[idx], name, category, unit, minAlert };
 
@@ -4933,7 +5091,7 @@ function openLowStockModal() {
 
 function quickPurchase(itemId) {
   closeModal("lowStockModal");
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   if (selectedCategory !== "ALL" && selectedCategory !== item.category) {
     selectCategoryButton(item.category);
@@ -4987,7 +5145,7 @@ function getFilteredTransactions() {
   return appData.transactions
     .filter(t => {
       if (!txMatchesGlobalDateFilter(t.date)) return false;
-      const item = appData.items.find(i => i.id === t.itemId);
+      const item = getItemById(t.itemId);
       if (selectedCategory !== "ALL" && (!item || item.category !== selectedCategory)) return false;
       const itemName = item ? item.name.toLowerCase() : "";
       if (typeFilter !== "ALL" && t.type !== typeFilter) return false;
@@ -5196,7 +5354,7 @@ function renderHistoryTable() {
   const tbody = document.getElementById("historyTableBody");
   tbody.innerHTML = txs.map(t => {
     const isSel = selectedHistoryIds.has(t.id);
-    const item = appData.items.find(i => i.id === t.itemId) || { name: "Deleted Item", category: "-", unit: "" };
+    const item = getItemById(t.itemId) || { name: "Deleted Item", category: "-", unit: "" };
     const unitRate = t.qty > 0 ? (t.amount / t.qty) : 0;
     const issuedBadge = t.issuedTo
       ? `<span class="issued-badge">${escapeHtml(t.issuedTo)}</span>`
@@ -5263,7 +5421,7 @@ function renderIssuedReportTable() {
   appData.transactions.forEach(t => {
     if (!txMatchesGlobalDateFilter(t.date)) return;
     if (t.type !== "ISSUE" && t.type !== "BREAKAGE") return;
-    const item = appData.items.find(i => i.id === t.itemId);
+    const item = getItemById(t.itemId);
     if (selectedCategory !== "ALL" && (!item || item.category !== selectedCategory)) return;
 
     const person = (t.issuedTo && t.issuedTo.trim()) ? t.issuedTo.trim() : "Unassigned / General";
@@ -5355,14 +5513,16 @@ function exportSingleCategoryExcel(catName) {
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stockRows), "Stock Details");
 
-  // Sheet 3: Entries Ledger of this Category
+  // Sheet 3: Entries Ledger of this Category (respects active Month/Year/Range filter & sorted by Date 1->31)
   const txRows = appData.transactions
     .filter(t => {
-      const it = appData.items.find(i => i.id === t.itemId);
+      if (!txMatchesGlobalDateFilter(t.date)) return false;
+      const it = getItemById(t.itemId);
       return it && it.category === catName;
     })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
     .map(t => {
-      const item = appData.items.find(i => i.id === t.itemId);
+      const item = getItemById(t.itemId);
       return {
         "Date": t.date,
         "Category": catName,
@@ -5402,7 +5562,29 @@ function exportAllCategoriesExcel() {
       "Balance Total Amount (Rs)": Number(fin.bal.toFixed(2))
     };
   });
+  const exCh = typeof getExtraChargesTotals === "function" ? getExtraChargesTotals() : { total: 0, list: [] };
+  if (exCh.total > 0) {
+    catRows.push({
+      "Category": "Extra Order Charges (Handling / Service / Surge)",
+      "Total Items": exCh.list.length,
+      "Opening Value (Rs)": 0,
+      "Purchase Total Amount (Rs)": Number(exCh.total.toFixed(2)),
+      "Issued Total Amount (Rs)": 0,
+      "Balance Total Amount (Rs)": 0
+    });
+  }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows), "All Categories Summary");
+  if (exCh.list.length > 0) {
+    const chRows = exCh.list.map(c => ({
+      "Date": formatDateDDMMYYYY(c.date),
+      "Vendor / Note": c.vendor || "-",
+      "Handling Charge (Rs)": Number((c.handling || 0).toFixed(2)),
+      "Service Charge (Rs)": Number((c.service || 0).toFixed(2)),
+      "Surge / Delivery (Rs)": Number((c.surge || 0).toFixed(2)),
+      "Total Extra Charge (Rs)": Number((c.total || 0).toFixed(2))
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(chRows), "Extra Order Charges");
+  }
 
   // Sheet 2: Complete Item Stock Report (if checkboxes selected in ALL view, export selected; else all)
   let itemsToExport = appData.items;
@@ -5431,9 +5613,12 @@ function exportAllCategoriesExcel() {
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stockRows), "All Items Stock");
 
-  // Sheet 3: All Entries Ledger
-  const txRows = appData.transactions.map(t => {
-    const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+  // Sheet 3: All Entries Ledger (respects active Month/Year/Range filter & sorted by Date 1->31)
+  const txRows = appData.transactions
+    .filter(t => txMatchesGlobalDateFilter(t.date))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+    .map(t => {
+    const item = getItemById(t.itemId) || { name: "Unknown", category: "-", unit: "" };
     return {
       "Date": t.date,
       "Category": item.category,
@@ -5531,7 +5716,7 @@ function printCurrentView() {
 
     let totalAmt = 0;
     const bodyRows = txs.map((t, idx) => {
-      const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+      const item = getItemById(t.itemId) || { name: "Unknown", category: "-", unit: "" };
       totalAmt += Number(t.amount) || 0;
       return `
         <tr>
@@ -6080,7 +6265,7 @@ function submitBulkPurchase() {
     const entry = bulkPurchaseMap[itemId];
     const rawQty = parseFloat(entry.qty);
     if (!rawQty || rawQty <= 0) return;
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     if (!item) return;
     const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
     const amount = parseFloat(entry.amount) || 0;
@@ -6250,7 +6435,7 @@ function runCustomExcelExport() {
     const txRows = appData.transactions
       .filter(t => exportItemIds.has(t.itemId))
       .map(t => {
-        const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+        const item = getItemById(t.itemId) || { name: "Unknown", category: "-", unit: "" };
         return {
           "Date": formatDateDDMMYYYY(t.date),
           "Category": item.category,
@@ -6933,7 +7118,7 @@ runCustomExcelExport = function() {
     const txRows = appData.transactions
       .filter(t => exportItemIds.has(t.itemId) && matchExcelDate(t.date))
       .map(t => {
-        const item = appData.items.find(i => i.id === t.itemId) || { name: "Unknown", category: "-", unit: "" };
+        const item = getItemById(t.itemId) || { name: "Unknown", category: "-", unit: "" };
         return {
           "Date": formatDateDDMMYYYY(t.date),
           "Entry Type": t.type,
@@ -7535,7 +7720,7 @@ function getAtAGlanceData() {
     .filter(t => {
       if (t.type !== "PURCHASE") return false;
       if (!txMatchesGlobalDateFilter(t.date)) return false;
-      const it = appData.items.find(i => i.id === t.itemId);
+      const it = getItemById(t.itemId);
       if (!it || !isAllowedCat(it.category)) return false;
       if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q) && !(t.note || "").toLowerCase().includes(q)) return false;
       return true;
@@ -7543,7 +7728,7 @@ function getAtAGlanceData() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 
   const purchaseRows = purchaseTxs.map((t, idx) => {
-    const it = appData.items.find(i => i.id === t.itemId);
+    const it = getItemById(t.itemId);
     const qu = splitCompactQtyUnit(t.qty, it.unit);
     return {
       sno: idx + 1,
@@ -7562,7 +7747,7 @@ function getAtAGlanceData() {
     .filter(t => {
       if (t.type !== "ISSUE" && t.type !== "BREAKAGE") return false;
       if (!txMatchesGlobalDateFilter(t.date)) return false;
-      const it = appData.items.find(i => i.id === t.itemId);
+      const it = getItemById(t.itemId);
       if (!it || !isAllowedCat(it.category)) return false;
       if (q && !it.name.toLowerCase().includes(q) && !it.category.toLowerCase().includes(q) && !(t.issuedTo || "").toLowerCase().includes(q)) return false;
       return true;
@@ -7570,7 +7755,7 @@ function getAtAGlanceData() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 
   const outwardRows = outwardTxs.map((t, idx) => {
-    const it = appData.items.find(i => i.id === t.itemId);
+    const it = getItemById(t.itemId);
     const qu = splitCompactQtyUnit(t.qty, it.unit);
     return {
       sno: idx + 1,
@@ -8314,7 +8499,7 @@ deleteTransaction = function(txId) {
 };
 
 deleteMasterItem = function(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   if (!confirm(`"${item.name}" aur iski saari entries Recycle Bin me move ho jayengi. Confirm karein?`)) return;
   ensureRecycleAndVendors();
@@ -8485,7 +8670,7 @@ saveMasterItem = function(e) {
 };
 
 function renameItemEverywhere(itemId) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   const newName = prompt(`"${item.name}" ka naya naam likhein (ye sabhi jagah change ho jayega):`, item.name);
   if (!newName || !newName.trim() || newName.trim() === item.name) return;
@@ -8713,7 +8898,7 @@ function renderQceEntriesList(itemId, fieldType) {
   document.getElementById("btnQceDeleteSingle").style.display = curTxId ? "inline-block" : "none";
   document.getElementById("btnQceDeleteAll").style.display = matchingTxs.length > 0 ? "inline-block" : "none";
 
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   const unit = item ? item.unit : "";
   const wrap = document.getElementById("qceEntriesListWrap");
 
@@ -8828,7 +9013,7 @@ window.addEventListener("popstate", function() {
   }
 
   // 2. If any modal (Excel Export, Low Stock, Move Category) is open, close it
-  const openModalIds = ["aagSmartEditModal", "excelExportModal", "lowStockModal", "changeCatModal"];
+  const openModalIds = ["gbStorageModal", "bulkTxEditModal", "aagSmartEditModal", "excelExportModal", "lowStockModal", "changeCatModal"];
   for (const mid of openModalIds) {
     const mel = document.getElementById(mid);
     if (mel && mel.style.display === "flex") {
@@ -9936,7 +10121,7 @@ function submitBulkOpening() {
     const entry = bulkOpeningMap[itemId];
     const rawQty = parseFloat(entry.qty);
     if (!rawQty || rawQty <= 0) return;
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     if (!item) return;
     const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
     const amount = parseFloat(entry.amount) || 0;
@@ -10283,7 +10468,7 @@ function submitDailyPurchase() {
     const entry = dailyEntryMap[itemId];
     const rawQty = parseFloat(entry.qty);
     if (!rawQty || rawQty <= 0) return;
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     if (!item) return;
     const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
     const amount = parseFloat(entry.amount) || 0;
@@ -10674,7 +10859,7 @@ submitBulkPurchase = function() {
     const entry = bulkPurchaseMap[itemId];
     const rawQty = parseFloat(entry.qty);
     if (!rawQty || rawQty <= 0) return;
-    const item = appData.items.find(i => i.id === itemId);
+    const item = getItemById(itemId);
     if (!item) return;
     const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
     const amount = parseFloat(entry.amount) || 0;
@@ -10850,7 +11035,7 @@ openBulkOpeningPage = function() {
 };
 
 function updateBulkIssueItemPerson(itemId, personVal) {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!bulkCheckedMap[itemId]) {
     const m = computeItemMetrics(itemId);
     bulkCheckedMap[itemId] = { qty: (m && m.closingQty > 0 ? m.closingQty : 1), unit: item ? item.unit : "pcs", issuedTo: personVal };
@@ -11238,7 +11423,7 @@ function simulateItemBalanceWithChange(itemId, mode, txId, newTxObj) {
 }
 
 function openAagSmartEdit(tab, itemId, txId = "") {
-  const item = appData.items.find(i => i.id === itemId);
+  const item = getItemById(itemId);
   if (!item) return;
   aagEditState = { itemId, tab: tab || "PURCHASE", txId: txId || "" };
   renderAagSmartEditModal();
@@ -11713,6 +11898,1280 @@ function saveAagMasterItemInfo() {
   closeAagSmartEdit();
   if (typeof showToast === "function") showToast("Item details update ho gayi!");
 }
+
+
+// ==================== V28: DATE SEARCH EVERYWHERE + MULTI-SELECT EDIT & REMOVE ENTRIES ====================
+let aagMultiSelectMode = false;
+let aagSelectedTxIds = new Set();
+let _bulkTxEditIds = [];
+
+function itemHasTxOnDate(itemId, dateStr, typesArr) {
+  if (!dateStr) return true;
+  return appData.transactions.some(t =>
+    t.itemId === itemId &&
+    t.date === dateStr &&
+    (!typesArr || typesArr.includes(t.type))
+  );
+}
+
+// 1. Entry History: Date filter + selection count badges
+const _origGetFilteredTxsV28 = getFilteredTransactions;
+getFilteredTransactions = function() {
+  const res = _origGetFilteredTxsV28();
+  const dVal = document.getElementById("histFilterDate")?.value || "";
+  if (!dVal) return res;
+  return res.filter(t => t.date === dVal);
+};
+
+function updateHistBulkButtons() {
+  const cnt = selectedHistoryIds.size;
+  const eb = document.getElementById("btnHistBulkEditSel");
+  const rb = document.getElementById("btnHistBulkRemoveSel");
+  if (eb) eb.textContent = `Edit Selected (${cnt})`;
+  if (rb) rb.textContent = `Remove Entries (${cnt})`;
+}
+
+const _origRenderHistV28 = renderHistoryTable;
+renderHistoryTable = function() {
+  _origRenderHistV28();
+  updateHistBulkButtons();
+};
+
+function openBulkTxEditFromHistory() {
+  const ids = [...selectedHistoryIds];
+  if (ids.length === 0) { alert("Pehle kam se kam 1 entry par checkbox tick karein!"); return; }
+  openBulkTxEditModal(ids);
+}
+
+function removeSelectedHistoryEntries() {
+  const ids = [...selectedHistoryIds];
+  if (ids.length === 0) { alert("Pehle kam se kam 1 entry par checkbox tick karein!"); return; }
+  if (bulkRemoveTransactionsByIds(ids)) {
+    selectedHistoryIds.clear();
+    renderHistoryTable();
+  }
+}
+
+// 2. Current Stock Summary: Date filter
+const _origGetFilteredStockV28 = getFilteredStockMetrics;
+getFilteredStockMetrics = function() {
+  const res = _origGetFilteredStockV28();
+  const dVal = document.getElementById("stockFilterDate")?.value || "";
+  if (!dVal) return res;
+  return res.filter(m => itemHasTxOnDate(m.item.id, dVal, null));
+};
+
+// 3. At-a-Glance: Date filter + Multi-Select Mode
+const _origGetAagDataV28 = getAtAGlanceData;
+getAtAGlanceData = function() {
+  const data = _origGetAagDataV28();
+  const dVal = document.getElementById("aagFilterDate")?.value || "";
+  if (!dVal) return data;
+  const targetDDMM = formatDateDDMMYYYY(dVal);
+  const activeItemIds = new Set(
+    appData.transactions.filter(t => t.date === dVal).map(t => t.itemId)
+  );
+  return {
+    openingRows: data.openingRows.filter(r => r.itemId && activeItemIds.has(r.itemId)),
+    purchaseRows: data.purchaseRows.filter(r => r.date === targetDDMM),
+    outwardRows: data.outwardRows.filter(r => r.date === targetDDMM),
+    balanceRows: data.balanceRows.filter(r => r.itemId && activeItemIds.has(r.itemId))
+  };
+};
+
+function toggleAagMultiSelectMode() {
+  aagMultiSelectMode = !aagMultiSelectMode;
+  if (!aagMultiSelectMode) aagSelectedTxIds.clear();
+  const btn = document.getElementById("btnAagMultiSelect");
+  const bar = document.getElementById("aagMultiActionBar");
+  if (btn) {
+    btn.className = aagMultiSelectMode ? "btn-sm btn-warning" : "btn-sm btn-primary";
+    btn.textContent = aagMultiSelectMode ? "✕ Exit Select Mode" : "☑️ Select Multiple";
+  }
+  if (bar) bar.style.display = aagMultiSelectMode ? "flex" : "none";
+  updateAagMultiBadges();
+  renderAtAGlanceView();
+}
+
+function updateAagMultiBadges() {
+  const cnt = aagSelectedTxIds.size;
+  const c1 = document.getElementById("aagMultiSelCount");
+  const c2 = document.getElementById("aagMultiEditCnt");
+  const c3 = document.getElementById("aagMultiRemCnt");
+  if (c1) c1.textContent = cnt;
+  if (c2) c2.textContent = cnt;
+  if (c3) c3.textContent = cnt;
+}
+
+function toggleAagTxCheckbox(txId, checked) {
+  if (!txId) return;
+  if (checked) aagSelectedTxIds.add(txId);
+  else aagSelectedTxIds.delete(txId);
+  updateAagMultiBadges();
+}
+
+function selectAllVisibleAagEntries(selectAll) {
+  if (!selectAll) {
+    aagSelectedTxIds.clear();
+  } else {
+    const data = getAtAGlanceData();
+    data.purchaseRows.forEach(p => { if (p.txId) aagSelectedTxIds.add(p.txId); });
+    data.outwardRows.forEach(u => { if (u.txId) aagSelectedTxIds.add(u.txId); });
+    data.openingRows.forEach(o => {
+      if (o.itemId) {
+        const opTx = appData.transactions.find(t => t.itemId === o.itemId && t.type === "OPENING");
+        if (opTx) aagSelectedTxIds.add(opTx.id);
+      }
+    });
+  }
+  updateAagMultiBadges();
+  renderAtAGlanceView();
+}
+
+function openBulkTxEditFromAag() {
+  const ids = [...aagSelectedTxIds];
+  if (ids.length === 0) { alert("Pehle kam se kam 1 entry select karein!"); return; }
+  openBulkTxEditModal(ids);
+}
+
+function removeSelectedAagEntries() {
+  const ids = [...aagSelectedTxIds];
+  if (ids.length === 0) { alert("Pehle kam se kam 1 entry select karein!"); return; }
+  if (bulkRemoveTransactionsByIds(ids)) {
+    aagSelectedTxIds.clear();
+    updateAagMultiBadges();
+  }
+}
+
+// Wrap active renderAtAGlanceView to inject checkboxes when aagMultiSelectMode is ON
+const _origRenderAagV28 = renderAtAGlanceView;
+renderAtAGlanceView = function() {
+  _origRenderAagV28();
+  if (!aagMultiSelectMode) return;
+  const container = document.getElementById("atAGlanceContainer");
+  if (!container) return;
+  const sec = document.getElementById("aagSectionFilter").value;
+  const data = getAtAGlanceData();
+  const showOpen = sec === "ALL" || sec === "OPENING";
+  const showPur  = sec === "ALL" || sec === "PURCHASE";
+  const showIss  = sec === "ALL" || sec === "ISSUED";
+  const isSep = aagCatMode === "SEPARATE";
+
+  const rows = container.querySelectorAll("tbody tr");
+  rows.forEach((tr, i) => {
+    const cells = tr.querySelectorAll("td");
+    let colOffset = 0;
+    if (showOpen) {
+      const o = data.openingRows[i];
+      if (o && o.itemId && cells[colOffset]) {
+        const opTx = appData.transactions.find(t => t.itemId === o.itemId && t.type === "OPENING");
+        if (opTx) {
+          const chk = aagSelectedTxIds.has(opTx.id) ? "checked" : "";
+          cells[colOffset].innerHTML = `<input type="checkbox" ${chk} onclick="event.stopPropagation(); toggleAagTxCheckbox('${opTx.id}', this.checked)" style="margin-right:4px;">` + cells[colOffset].innerHTML;
+        }
+      }
+      colOffset += isSep ? 5 : 4;
+    }
+    if (showPur) {
+      const p = data.purchaseRows[i];
+      if (p && p.txId && cells[colOffset]) {
+        const chk = aagSelectedTxIds.has(p.txId) ? "checked" : "";
+        cells[colOffset].innerHTML = `<input type="checkbox" ${chk} onclick="event.stopPropagation(); toggleAagTxCheckbox('${p.txId}', this.checked)" style="margin-right:4px;">` + cells[colOffset].innerHTML;
+      }
+      colOffset += isSep ? 7 : 6;
+    }
+    if (showIss) {
+      const u = data.outwardRows[i];
+      if (u && u.txId && cells[colOffset]) {
+        const chk = aagSelectedTxIds.has(u.txId) ? "checked" : "";
+        cells[colOffset].innerHTML = `<input type="checkbox" ${chk} onclick="event.stopPropagation(); toggleAagTxCheckbox('${u.txId}', this.checked)" style="margin-right:4px;">` + cells[colOffset].innerHTML;
+      }
+    }
+  });
+};
+
+// 4. Bulk Issue, Bulk Purchase, Bulk Opening: Date Search + Edit Items + Edit/Remove Saved Entries
+const _origRenderBiV28 = renderBulkIssueList;
+renderBulkIssueList = function() {
+  const dVal = document.getElementById("biFilterDate")?.value || "";
+  if (!dVal) {
+    _origRenderBiV28();
+    const b = document.getElementById("btnBiEditItems");
+    if (b) b.textContent = `Edit Items (${Object.keys(bulkCheckedMap).length})`;
+    return;
+  }
+  const catFilter = document.getElementById("bulkCatFilter").value;
+  const q = document.getElementById("bulkSearchInput").value.trim().toLowerCase();
+  const items = appData.items
+    .filter(i => catFilter === "ALL" || i.category === catFilter)
+    .filter(i => itemHasTxOnDate(i.id, dVal, ["ISSUE", "BREAKAGE"]))
+    .map(i => computeItemMetrics(i.id))
+    .filter(m => m && (!q || m.item.name.toLowerCase().includes(q) || m.item.category.toLowerCase().includes(q)));
+
+  const container = document.getElementById("bulkItemsListContainer");
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Date ${formatDateDDMMYYYY(dVal)} par koi Issued entry nahi mili.</div>`;
+    updateBulkCountBadge();
+    return;
+  }
+  const allRecipients = getAllKnownRecipients();
+  const datalistHtml = `<datalist id="bulkPersonDatalist">${allRecipients.map(r => `<option value="${escapeHtml(r)}">`).join("")}</datalist>`;
+  container.innerHTML = datalistHtml + items.map(m => {
+    const id = m.item.id;
+    const isChecked = id in bulkCheckedMap;
+    const entryObj = isChecked ? bulkCheckedMap[id] : { qty: (m.closingQty > 0 ? m.closingQty : ""), unit: m.item.unit, issuedTo: "" };
+    const qtyVal = typeof entryObj === "object" ? entryObj.qty : entryObj;
+    const selUnit = typeof entryObj === "object" ? entryObj.unit : m.item.unit;
+    const personVal = (typeof entryObj === "object" && entryObj.issuedTo) ? entryObj.issuedTo : "";
+    const compatUnits = getCompatibleUnits(m.item.unit);
+    const unitOptionsHtml = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === selUnit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap; ${isChecked ? 'background:#eff6ff;' : ''}">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:170px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkItem('${id}', this.checked, ${m.closingQty}, '${escapeHtml(m.item.unit)}')">
+          <div>
+            <strong>${escapeHtml(m.item.name)}</strong> <span class="suggestion-cat">${escapeHtml(m.item.category)}</span>
+            <div style="font-size:0.73rem; color:#475569;">Date ${formatDateDDMMYYYY(dVal)} par issued | Available: <b>${formatQty(m.closingQty, m.item.unit)}</b></div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" step="any" min="0.01" placeholder="Qty" value="${qtyVal}" oninput="updateBulkItemQty('${id}', this.value)">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;" onchange="updateBulkItemUnit('${id}', this.value)">${unitOptionsHtml}</select>
+          <input type="text" list="bulkPersonDatalist" placeholder="Kisko Issue?" value="${escapeHtml(personVal)}" oninput="updateBulkIssueItemPerson('${id}', this.value)" style="width:145px; padding:5px 7px; border:1px solid #93c5fd; border-radius:6px; font-size:0.78rem; background:#fff;">
+        </div>
+      </div>`;
+  }).join("");
+  updateBulkCountBadge();
+  const b = document.getElementById("btnBiEditItems");
+  if (b) b.textContent = `Edit Items (${Object.keys(bulkCheckedMap).length})`;
+};
+
+const _origUpdateBiCntV28 = updateBulkCountBadge;
+updateBulkCountBadge = function() {
+  _origUpdateBiCntV28();
+  const b = document.getElementById("btnBiEditItems");
+  if (b) b.textContent = `Edit Items (${Object.keys(bulkCheckedMap).length})`;
+};
+
+const _origRenderBpV28 = renderBulkPurchaseList;
+renderBulkPurchaseList = function() {
+  const dVal = document.getElementById("bpFilterDate")?.value || "";
+  if (!dVal) { _origRenderBpV28(); return; }
+  const catFilter = document.getElementById("bulkPurCatFilter").value;
+  const q = document.getElementById("bulkPurSearchInput").value.trim().toLowerCase();
+  const items = appData.items
+    .filter(i => catFilter === "ALL" || i.category === catFilter)
+    .filter(i => itemHasTxOnDate(i.id, dVal, ["PURCHASE"]))
+    .filter(i => !q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const container = document.getElementById("bulkPurchaseListContainer");
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Date ${formatDateDDMMYYYY(dVal)} par koi Purchase entry nahi mili.</div>`;
+    updateBulkPurchaseSummary();
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const m = computeItemMetrics(item.id);
+    const isChecked = item.id in bulkPurchaseMap;
+    const entry = isChecked ? bulkPurchaseMap[item.id] : { qty: "", unit: item.unit, amount: "" };
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkPurchaseItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <div style="font-size:0.72rem; color:#64748b;">Date ${formatDateDDMMYYYY(dVal)} par purchased | Stock: ${formatQty(m ? m.closingQty : 0, item.unit)}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" id="bpQty_${item.id}" step="any" min="0.01" placeholder="Qty" value="${entry.qty}" oninput="updateBulkPurchaseAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;" onchange="updateBulkPurchaseAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">${unitOpts}</select>
+          <input type="number" class="bulk-qty-input" id="bpRate_${item.id}" step="any" min="0" placeholder="Rate ₹" value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateBulkPurchaseAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="bpAmt_${item.id}" step="any" min="0" placeholder="Total ₹" value="${entry.amount}" oninput="updateBulkPurchaseAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+        </div>
+      </div>`;
+  }).join("");
+  updateBulkPurchaseSummary();
+};
+
+const _origRenderBoV28 = renderBulkOpeningList;
+renderBulkOpeningList = function() {
+  const dVal = document.getElementById("boFilterDate")?.value || "";
+  if (!dVal) {
+    // Also apply fast chunking when search is empty
+    const catFilter = bulkOpeningMode === "CAT_WISE" ? document.getElementById("bulkOpenCatFilter").value : "ALL";
+    const q = (document.getElementById("bulkOpenSearchInput").value || "").trim().toLowerCase();
+    const items = appData.items
+      .filter(item => (catFilter === "ALL" || item.category === catFilter) && (!q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)))
+      .sort((a, b) => ((b.id in bulkOpeningMap) - (a.id in bulkOpeningMap)) || a.name.localeCompare(b.name));
+    if (items.length <= 80 || q || _bulkShowAllFlags.opening) {
+      _origRenderBoV28();
+      return;
+    }
+    const container = document.getElementById("bulkOpeningListContainer");
+    const visible = items.slice(0, 80);
+    container.innerHTML = visible.map(item => {
+      const m = computeItemMetrics(item.id);
+      const isChecked = item.id in bulkOpeningMap;
+      const entry = isChecked ? bulkOpeningMap[item.id] : { qty: "", unit: item.unit, rate: "", amount: "" };
+      const compatUnits = getCompatibleUnits(item.unit);
+      const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("") + `<option value="__ADD_MORE__">+ Add More Unit...</option>`;
+      return `
+        <div class="bulk-item-row" style="flex-wrap:wrap;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+            <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkOpeningItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+            <div>
+              <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+              <div style="font-size:0.72rem; color:#64748b;">Current Opening: ${formatQty(m ? m.openingQty : 0, item.unit)}</div>
+            </div>
+          </label>
+          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+            <input type="number" class="bulk-qty-input" id="boQty_${item.id}" step="any" min="0.01" placeholder="Opening Qty" value="${entry.qty}" oninput="updateBulkOpeningAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+            <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;" onchange="updateBulkOpeningAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">${unitOpts}</select>
+            <input type="number" class="bulk-qty-input" id="boRate_${item.id}" step="any" min="0" placeholder="Rate ₹" value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateBulkOpeningAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+            <input type="number" class="bulk-qty-input" id="boAmt_${item.id}" step="any" min="0" placeholder="Value ₹" value="${entry.amount}" oninput="updateBulkOpeningAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+          </div>
+        </div>`;
+    }).join("") + `<div style="padding:10px; text-align:center; background:#f8fafc;"><button type="button" class="btn btn-sm btn-primary" onclick="showAllBulkItems('opening')">Show All ${items.length} Items (${items.length - visible.length} more)</button></div>`;
+    updateBulkOpeningSummary();
+    return;
+  }
+
+  const catFilter = bulkOpeningMode === "CAT_WISE" ? document.getElementById("bulkOpenCatFilter").value : "ALL";
+  const q = (document.getElementById("bulkOpenSearchInput").value || "").trim().toLowerCase();
+  const items = appData.items
+    .filter(item => (catFilter === "ALL" || item.category === catFilter) && itemHasTxOnDate(item.id, dVal, ["OPENING"]) && (!q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const container = document.getElementById("bulkOpeningListContainer");
+  if (items.length === 0) {
+    container.innerHTML = `<div style="padding:14px; color:var(--muted); text-align:center;">Date ${formatDateDDMMYYYY(dVal)} par koi Opening entry nahi mili.</div>`;
+    updateBulkOpeningSummary();
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const m = computeItemMetrics(item.id);
+    const isChecked = item.id in bulkOpeningMap;
+    const entry = isChecked ? bulkOpeningMap[item.id] : { qty: "", unit: item.unit, rate: "", amount: "" };
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <div class="bulk-item-row" style="flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:180px; margin:0;">
+          <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleBulkOpeningItem('${item.id}', this.checked, '${escapeHtml(item.unit)}')">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <div style="font-size:0.72rem; color:#64748b;">Date ${formatDateDDMMYYYY(dVal)} opening | Total Opening: ${formatQty(m ? m.openingQty : 0, item.unit)}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <input type="number" class="bulk-qty-input" id="boQty_${item.id}" step="any" min="0.01" placeholder="Opening Qty" value="${entry.qty}" oninput="updateBulkOpeningAuto('${item.id}', 'qty', this.value, '${escapeHtml(item.unit)}')">
+          <select style="padding:5px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem;" onchange="updateBulkOpeningAuto('${item.id}', 'unit', this.value, '${escapeHtml(item.unit)}')">${unitOpts}</select>
+          <input type="number" class="bulk-qty-input" id="boRate_${item.id}" step="any" min="0" placeholder="Rate ₹" value="${entry.rate !== undefined ? entry.rate : ''}" oninput="updateBulkOpeningAuto('${item.id}', 'rate', this.value, '${escapeHtml(item.unit)}')">
+          <input type="number" class="bulk-qty-input" id="boAmt_${item.id}" step="any" min="0" placeholder="Value ₹" value="${entry.amount}" oninput="updateBulkOpeningAuto('${item.id}', 'amount', this.value, '${escapeHtml(item.unit)}')">
+        </div>
+      </div>`;
+  }).join("");
+  updateBulkOpeningSummary();
+};
+
+function getCheckedIdsFromBulkPage(mode) {
+  if (mode === "ISSUE") return Object.keys(bulkCheckedMap);
+  if (mode === "PURCHASE") return Object.keys(bulkPurchaseMap);
+  if (mode === "OPENING") return Object.keys(bulkOpeningMap);
+  return [];
+}
+
+function getMatchingSavedTxIdsForBulkPage(mode) {
+  const itemIds = getCheckedIdsFromBulkPage(mode);
+  if (itemIds.length === 0) return { itemIds: [], txIds: [] };
+  const dVal = mode === "ISSUE"
+    ? (document.getElementById("biFilterDate")?.value || "")
+    : (mode === "PURCHASE" ? (document.getElementById("bpFilterDate")?.value || "") : (document.getElementById("boFilterDate")?.value || ""));
+  const types = mode === "ISSUE" ? ["ISSUE", "BREAKAGE"] : [mode];
+  const txIds = appData.transactions
+    .filter(t => itemIds.includes(t.itemId) && types.includes(t.type) && (!dVal || t.date === dVal))
+    .map(t => t.id);
+  return { itemIds, txIds };
+}
+
+function openBulkEditFromBulkPage(mode) {
+  const ids = getCheckedIdsFromBulkPage(mode);
+  if (ids.length === 0) { alert("Pehle kam se kam 1 item par checkbox tick karein!"); return; }
+  selectedStockIds = new Set(ids);
+  openBulkEditItemsPage(true);
+}
+
+function openBulkTxEditFromBulkPage(mode) {
+  const { itemIds, txIds } = getMatchingSavedTxIdsForBulkPage(mode);
+  if (itemIds.length === 0) { alert("Pehle kam se kam 1 item par checkbox tick karein!"); return; }
+  if (txIds.length === 0) { alert("Selected items ke liye koi saved entry nahi mili (Date filter check karein)."); return; }
+  openBulkTxEditModal(txIds);
+}
+
+function removeSavedTxFromBulkPage(mode) {
+  const { itemIds, txIds } = getMatchingSavedTxIdsForBulkPage(mode);
+  if (itemIds.length === 0) { alert("Pehle kam se kam 1 item par checkbox tick karein!"); return; }
+  if (txIds.length === 0) { alert("Selected items ke liye koi saved entry nahi mili."); return; }
+  if (bulkRemoveTransactionsByIds(txIds)) {
+    if (mode === "ISSUE") { clearBulkSelection(); renderBulkIssueList(); }
+    else if (mode === "PURCHASE") { clearBulkPurchaseSelection(); renderBulkPurchaseList(); }
+    else if (mode === "OPENING") { clearBulkOpeningSelection(); renderBulkOpeningList(); }
+  }
+}
+
+// 5. Shared Bulk Transaction Edit Modal + Safe Bulk Remove
+function bulkRemoveTransactionsByIds(txIds) {
+  if (!txIds || txIds.length === 0) return false;
+  const idSet = new Set(txIds);
+  const affectedItemIds = [...new Set(appData.transactions.filter(t => idSet.has(t.id)).map(t => t.itemId))];
+
+  // Check if deleting any Purchase/Opening makes an item's Balance Stock negative
+  for (const itemId of affectedItemIds) {
+    const remaining = appData.transactions.filter(t => t.itemId === itemId && !idSet.has(t.id));
+    let inQ = 0, outQ = 0;
+    remaining.forEach(t => {
+      if (t.type === "OPENING" || t.type === "PURCHASE") inQ += (Number(t.qty) || 0);
+      else outQ += (Number(t.qty) || 0);
+    });
+    if (inQ - outQ < -0.0001) {
+      const it = appData.items.find(i => i.id === itemId);
+      alert(`⚠️ Alert: "${it ? it.name : itemId}" ki entries delete karne par Balance Stock negative (${formatQty(inQ - outQ, it ? it.unit : "")}) ho jayega! Pehle Outward entries check karein.`);
+      return false;
+    }
+  }
+
+  if (!confirm(`Kya aap ${txIds.length} selected entries ko Recycle Bin mein remove karna chahte hain?`)) return false;
+  appData.transactions.forEach(t => {
+    if (idSet.has(t.id) && typeof moveTxToRecycleBin === "function") moveTxToRecycleBin(t);
+  });
+  appData.transactions = appData.transactions.filter(t => !idSet.has(t.id));
+
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  if (typeof showToast === "function") showToast(`${txIds.length} entries Recycle Bin mein remove ho gayi!`);
+  return true;
+}
+
+function openBulkTxEditModal(txIds) {
+  _bulkTxEditIds = [...txIds];
+  document.getElementById("bulkTxEditCnt").textContent = _bulkTxEditIds.length;
+  document.getElementById("bulkTxApplyDate").value = "";
+  document.getElementById("bulkTxApplyNote").value = "";
+
+  const recs = getAllKnownRecipients();
+  const applyPersonSel = document.getElementById("bulkTxApplyPerson");
+  applyPersonSel.innerHTML = `<option value="">-- No Change --</option>` + recs.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+
+  const tbody = document.getElementById("bulkTxEditBody");
+  tbody.innerHTML = _bulkTxEditIds.map(txId => {
+    const tx = appData.transactions.find(t => t.id === txId);
+    if (!tx) return "";
+    const item = appData.items.find(i => i.id === tx.itemId) || { name: "Unknown", unit: "" };
+    const rate = tx.qty > 0 ? Number((tx.amount / tx.qty).toFixed(2)) : 0;
+    const isOut = tx.type === "ISSUE" || tx.type === "BREAKAGE";
+    const personHtml = isOut
+      ? `<select id="btxPerson_${txId}" style="padding:4px 5px; font-size:0.78rem; max-width:130px;">
+           <option value="">-- Select --</option>
+           ${[...new Set([...recs, ...(tx.issuedTo ? [tx.issuedTo] : [])])].map(r => `<option value="${escapeHtml(r)}" ${r === tx.issuedTo ? "selected" : ""}>${escapeHtml(r)}</option>`).join("")}
+         </select>`
+      : `<span style="color:#94a3b8; font-size:0.74rem;">-</span>`;
+
+    return `
+      <tr>
+        <td>
+          <b>${escapeHtml(item.name)}</b><br>
+          <span style="font-size:0.7rem; color:#475569;">${tx.type} (${escapeHtml(item.unit)})</span>
+        </td>
+        <td><input type="date" id="btxDate_${txId}" value="${tx.date}" style="padding:4px; font-size:0.76rem;"></td>
+        <td><input type="number" step="any" min="0.0001" id="btxQty_${txId}" value="${tx.qty}" oninput="onBulkTxRowCalc('${txId}','QTY')" style="width:72px; padding:4px; font-size:0.78rem;"></td>
+        <td><input type="number" step="any" min="0" id="btxRate_${txId}" value="${rate}" oninput="onBulkTxRowCalc('${txId}','RATE')" style="width:72px; padding:4px; font-size:0.78rem;"></td>
+        <td><input type="number" step="any" min="0" id="btxAmt_${txId}" value="${tx.amount}" oninput="onBulkTxRowCalc('${txId}','AMT')" style="width:80px; padding:4px; font-size:0.78rem;"></td>
+        <td>${personHtml}</td>
+        <td><input type="text" id="btxNote_${txId}" value="${escapeHtml(tx.note || '')}" style="width:110px; padding:4px; font-size:0.76rem;"></td>
+      </tr>`;
+  }).join("");
+
+  document.getElementById("bulkTxEditModal").style.display = "flex";
+}
+
+function closeBulkTxEditModal() {
+  const m = document.getElementById("bulkTxEditModal");
+  if (m) m.style.display = "none";
+}
+
+function onBulkTxRowCalc(txId, src) {
+  const q = parseFloat(document.getElementById("btxQty_" + txId)?.value) || 0;
+  const rEl = document.getElementById("btxRate_" + txId);
+  const aEl = document.getElementById("btxAmt_" + txId);
+  if (!rEl || !aEl) return;
+  if (src === "QTY" || src === "RATE") {
+    const r = parseFloat(rEl.value);
+    if (!isNaN(r) && q > 0) aEl.value = Number((q * r).toFixed(2));
+  } else if (src === "AMT") {
+    const a = parseFloat(aEl.value);
+    if (!isNaN(a) && q > 0) rEl.value = Number((a / q).toFixed(2));
+  }
+}
+
+function applyBatchToBulkTxRows() {
+  const d = document.getElementById("bulkTxApplyDate")?.value || "";
+  const p = document.getElementById("bulkTxApplyPerson")?.value || "";
+  const n = document.getElementById("bulkTxApplyNote")?.value || "";
+  _bulkTxEditIds.forEach(txId => {
+    if (d && document.getElementById("btxDate_" + txId)) document.getElementById("btxDate_" + txId).value = d;
+    if (p && document.getElementById("btxPerson_" + txId)) document.getElementById("btxPerson_" + txId).value = p;
+    if (n && document.getElementById("btxNote_" + txId)) document.getElementById("btxNote_" + txId).value = n;
+  });
+}
+
+function saveBulkTxEditModal() {
+  const proposed = {};
+  for (const txId of _bulkTxEditIds) {
+    const tx = appData.transactions.find(t => t.id === txId);
+    if (!tx) continue;
+    const item = appData.items.find(i => i.id === tx.itemId);
+    const date = document.getElementById("btxDate_" + txId)?.value;
+    const qty = parseFloat(document.getElementById("btxQty_" + txId)?.value);
+    const amount = parseFloat(document.getElementById("btxAmt_" + txId)?.value) || 0;
+    const personEl = document.getElementById("btxPerson_" + txId);
+    const issuedTo = personEl ? personEl.value.trim() : (tx.issuedTo || "");
+    const note = (document.getElementById("btxNote_" + txId)?.value || "").trim();
+
+    if (!date) { alert(`⚠️ Alert: "${item ? item.name : ''}" ki Date sahi select karein!`); return; }
+    if (isNaN(qty) || qty <= 0) { alert(`⚠️ Alert: "${item ? item.name : ''}" ki Qty 0 se zyada honi chahiye!`); return; }
+    if (amount < 0) { alert(`⚠️ Alert: "${item ? item.name : ''}" ka Amount negative nahi ho sakta!`); return; }
+    if (tx.type === "ISSUE" && !issuedTo) { alert(`⚠️ Alert: "${item ? item.name : ''}" ke liye Issued To select karein!`); return; }
+    proposed[txId] = { date, qty, amount, issuedTo, note };
+  }
+
+  // Validate negative stock across all affected items after proposed edits
+  const affectedItems = [...new Set(_bulkTxEditIds.map(id => appData.transactions.find(t => t.id === id)?.itemId).filter(Boolean))];
+  for (const itemId of affectedItems) {
+    let inQ = 0, outQ = 0;
+    appData.transactions.filter(t => t.itemId === itemId).forEach(t => {
+      const q = proposed[t.id] ? proposed[t.id].qty : (Number(t.qty) || 0);
+      if (t.type === "OPENING" || t.type === "PURCHASE") inQ += q;
+      else outQ += q;
+    });
+    if (inQ - outQ < -0.0001) {
+      const it = appData.items.find(i => i.id === itemId);
+      alert(`⚠️ Alert: "${it ? it.name : itemId}" ki updated Qty ke baad Balance Stock negative (${formatQty(inQ - outQ, it ? it.unit : "")}) ho raha hai!`);
+      return;
+    }
+  }
+
+  let saved = 0;
+  _bulkTxEditIds.forEach(txId => {
+    const idx = appData.transactions.findIndex(t => t.id === txId);
+    if (idx !== -1 && proposed[txId]) {
+      appData.transactions[idx] = { ...appData.transactions[idx], ...proposed[txId] };
+      if (proposed[txId].issuedTo) rememberRecipient(proposed[txId].issuedTo);
+      if (proposed[txId].note && typeof rememberVendor === "function") rememberVendor(proposed[txId].note);
+      saved++;
+    }
+  });
+
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  closeBulkTxEditModal();
+  if (typeof showToast === "function") showToast(`${saved} entries ek sath update ho gayi!`);
+}
+
+function removeFromBulkTxEditModal() {
+  if (bulkRemoveTransactionsByIds(_bulkTxEditIds)) {
+    selectedHistoryIds.clear();
+    aagSelectedTxIds.clear();
+    closeBulkTxEditModal();
+  }
+}
+
+
+// ==================== V29: O(1) ITEM MAP, PAGINATION (HISTORY/STOCK/AAG), INDEXEDDB MIRROR, BACKUP REMINDER & UNIT GUARD ====================
+let _itemsByIdMap = null;
+function getItemById(itemId) {
+  if (!_itemsByIdMap || _itemsByIdMap.size !== appData.items.length) {
+    _itemsByIdMap = new Map();
+    appData.items.forEach(it => _itemsByIdMap.set(it.id, it));
+  }
+  return _itemsByIdMap.get(itemId);
+}
+
+const _origInvCacheV29 = invalidateMetricsCache;
+invalidateMetricsCache = function() {
+  _itemsByIdMap = null;
+  _origInvCacheV29();
+};
+
+function promptNonConvertibleMultiplier(itemId, oldUnit, newUnit) {
+  const txCnt = appData.transactions.filter(t => t.itemId === itemId).length;
+  if (txCnt === 0) return 1;
+  const ans = prompt(
+    `⚠️ "${oldUnit}" se "${newUnit}" alag unit type hai (is item ki ${txCnt} purani entries hain).\nPurani Qty ko kis number se multiply karein?\n(e.g. 1 ${oldUnit} = 10 ${newUnit} ho to 10 likhein, ya same rakhne ke liye 1 chhodein):`,
+    "1"
+  );
+  if (ans === null) return null;
+  const num = parseFloat(ans);
+  if (isNaN(num) || num <= 0) {
+    alert("⚠️ Alert: Sahi positive number daalein!");
+    return null;
+  }
+  return num;
+}
+
+// Update saveAagMasterItemInfo to use multiplier prompt too
+const _origSaveAagMasterV29 = saveAagMasterItemInfo;
+saveAagMasterItemInfo = function() {
+  const item = getItemById(aagEditState.itemId);
+  if (!item) return;
+  const newUnit = document.getElementById("aagMasterUnit")?.value || item.unit;
+  if (newUnit !== item.unit && !isStrictUnitCompatible(newUnit, item.unit)) {
+    const factor = promptNonConvertibleMultiplier(item.id, item.unit, newUnit);
+    if (factor === null) return;
+    if (factor !== 1) {
+      appData.transactions.forEach(t => {
+        if (t.itemId === item.id) t.qty = Number(((Number(t.qty) || 0) * factor).toFixed(4));
+      });
+    }
+    // Temporarily align old unit so base handler won't double-confirm
+    item.unit = newUnit;
+  }
+  _origSaveAagMasterV29();
+};
+
+// --- IndexedDB Mirror + Safe saveStorage + Backup Reminder ---
+const IDB_NAME = "homestay_inv_idb_v1";
+const IDB_STORE = "backups";
+const LAST_BACKUP_KEY = "homestay_last_backup_v1";
+const TX_SINCE_BACKUP_KEY = "homestay_tx_since_backup_v1";
+
+function idbMirrorSave(payload) {
+  try {
+    if (!window.indexedDB) return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(ev) {
+      try {
+        const db = ev.target.result;
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put({ savedAt: Date.now(), data: payload }, "latest");
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+
+function idbTryRestoreIfLocalEmpty() {
+  try {
+    if (localStorage.getItem(STORAGE_KEY) || !window.indexedDB) return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(ev) {
+      try {
+        const db = ev.target.result;
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const getReq = tx.objectStore(IDB_STORE).get("latest");
+        getReq.onsuccess = function() {
+          const rec = getReq.result;
+          if (rec && rec.data && Array.isArray(rec.data.transactions) && rec.data.transactions.length > 0) {
+            if (confirm("Browser localStorage khali mila, lekin IndexedDB mein aapka purana backup mila hai. Kya aap use restore karna chahte hain?")) {
+              appData = rec.data;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+              invalidateMetricsCache();
+              renderCategoryButtons();
+              refreshAllViews();
+              if (typeof showToast === "function") showToast("IndexedDB se data restore ho gaya!");
+            }
+          }
+        };
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+
+let _backupReminderShownThisSession = false;
+saveStorage = function() {
+  invalidateMetricsCache();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  } catch (err) {
+    alert("⚠️ Alert: Browser storage (5MB limit) full ho rahi hai! Turant 'Backup JSON' download karein taaki data safe rahe.");
+  }
+  idbMirrorSave(appData);
+
+  // Check backup reminder (> 7 days or > 50 changes)
+  if (!_backupReminderShownThisSession) {
+    const lastBkp = parseInt(localStorage.getItem(LAST_BACKUP_KEY) || "0", 10);
+    const cnt = parseInt(localStorage.getItem(TX_SINCE_BACKUP_KEY) || "0", 10) + 1;
+    try { localStorage.setItem(TX_SINCE_BACKUP_KEY, String(cnt)); } catch (e) {}
+    const daysSince = lastBkp ? (Date.now() - lastBkp) / 86400000 : 99;
+    if ((daysSince >= 7 || cnt >= 50) && appData.transactions.length >= 20) {
+      _backupReminderShownThisSession = true;
+      if (typeof showToast === "function") {
+        setTimeout(() => showToast("💡 Reminder: Kaafi nayi entries ho gayi hain — Backup JSON download kar lein!"), 1200);
+      }
+    }
+  }
+};
+
+const _origExportJsonV29 = exportJsonBackup;
+exportJsonBackup = function() {
+  _origExportJsonV29();
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+    localStorage.setItem(TX_SINCE_BACKUP_KEY, "0");
+  } catch (e) {}
+};
+
+// Run IndexedDB recovery check after initial load
+setTimeout(idbTryRestoreIfLocalEmpty, 600);
+
+// --- Fast 100-Row Pagination for Entry History, Stock Summary & At-a-Glance ---
+const _viewShowAll = { history: false, stock: false, aag: false };
+function showAllTableRows(viewKey) {
+  _viewShowAll[viewKey] = true;
+  if (viewKey === "history") renderHistoryTable();
+  else if (viewKey === "stock") renderStockTable();
+  else if (viewKey === "aag") renderAtAGlanceView();
+}
+
+// Entry History 100-row chunking when unfiltered
+const _origRenderHistV29 = renderHistoryTable;
+renderHistoryTable = function() {
+  const q = (document.getElementById("histFilterSearch")?.value || "").trim();
+  const dVal = document.getElementById("histFilterDate")?.value || "";
+  const typeF = document.getElementById("histFilterType")?.value || "ALL";
+  const recF = document.getElementById("histFilterRecipient")?.value || "ALL";
+  const txs = getFilteredTransactions();
+
+  if (_viewShowAll.history || q || dVal || typeF !== "ALL" || recF !== "ALL" || txs.length <= 100) {
+    _origRenderHistV29();
+    return;
+  }
+
+  // Temporarily slice txs via getFilteredTransactions override for fast render
+  const origFn = getFilteredTransactions;
+  getFilteredTransactions = () => txs.slice(0, 100);
+  _origRenderHistV29();
+  getFilteredTransactions = origFn;
+
+  const tbody = document.getElementById("historyTableBody");
+  if (tbody) {
+    tbody.innerHTML += `<tr><td colspan="11" style="text-align:center; padding:10px; background:#f8fafc;">
+      Showing latest 100 of <b>${txs.length}</b> entries —
+      <button type="button" class="btn btn-sm btn-primary" onclick="showAllTableRows('history')">Show All ${txs.length} Entries</button>
+    </td></tr>`;
+  }
+};
+
+// Stock Summary 100-row chunking when unfiltered
+const _origRenderStockV29 = renderStockTable;
+renderStockTable = function() {
+  const q = (document.getElementById("stockFilterSearch")?.value || "").trim();
+  const dVal = document.getElementById("stockFilterDate")?.value || "";
+  const statusF = document.getElementById("stockFilterStatus")?.value || "ALL";
+  const rows = getFilteredStockMetrics();
+
+  if (_viewShowAll.stock || q || dVal || statusF !== "ALL" || rows.length <= 100) {
+    _origRenderStockV29();
+    return;
+  }
+
+  const sorted = [...rows].sort((a, b) => (selectedStockIds.has(b.item.id) - selectedStockIds.has(a.item.id)));
+  const origFn = getFilteredStockMetrics;
+  getFilteredStockMetrics = () => sorted.slice(0, 100);
+  _origRenderStockV29();
+  getFilteredStockMetrics = origFn;
+
+  const tbody = document.getElementById("stockTableBody");
+  if (tbody) {
+    tbody.innerHTML += `<tr><td colspan="16" style="text-align:center; padding:10px; background:#f8fafc;">
+      Showing 100 of <b>${rows.length}</b> items —
+      <button type="button" class="btn btn-sm btn-primary" onclick="showAllTableRows('stock')">Show All ${rows.length} Items</button>
+    </td></tr>`;
+  }
+};
+
+// At-a-Glance 100-row chunking when unfiltered
+const _origRenderAagV29 = renderAtAGlanceView;
+renderAtAGlanceView = function() {
+  const q = (document.getElementById("aagSearchInput")?.value || "").trim();
+  const dVal = document.getElementById("aagFilterDate")?.value || "";
+  const fullData = getAtAGlanceData();
+  const maxLen = Math.max(fullData.openingRows.length, fullData.purchaseRows.length, fullData.outwardRows.length, fullData.balanceRows.length);
+
+  if (_viewShowAll.aag || q || dVal || maxLen <= 100) {
+    _origRenderAagV29();
+    return;
+  }
+
+  const origFn = getAtAGlanceData;
+  getAtAGlanceData = () => ({
+    openingRows: fullData.openingRows.slice(0, 100),
+    purchaseRows: fullData.purchaseRows.slice(0, 100),
+    outwardRows: fullData.outwardRows.slice(0, 100),
+    balanceRows: fullData.balanceRows.slice(0, 100)
+  });
+  _origRenderAagV29();
+  getAtAGlanceData = origFn;
+
+  const container = document.getElementById("atAGlanceContainer");
+  if (container) {
+    container.innerHTML += `<div style="padding:10px; text-align:center; background:#f8fafc; border-top:1px solid #cbd5e1;">
+      Showing first 100 of <b>${maxLen}</b> rows (fast mode) —
+      <button type="button" class="btn btn-sm btn-primary" onclick="showAllTableRows('aag')">Show All ${maxLen} Rows</button>
+    </div>`;
+  }
+};
+
+
+// ==================== V30: FULL GB-SCALE INDEXEDDB STORAGE + AUTO-BACKUP REMINDER ====================
+const IDB_PRIMARY_FLAG = "homestay_idb_primary_v1";
+
+// Request persistent storage so mobile browser never auto-evicts IndexedDB
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+
+function hideAutoBackupBanner() {
+  const b = document.getElementById("autoBackupReminderBar");
+  if (b) b.style.display = "none";
+}
+
+function showAutoBackupBannerIfDue(txCountSince) {
+  const lastBkp = parseInt(localStorage.getItem(LAST_BACKUP_KEY) || "0", 10);
+  const daysSince = lastBkp ? Math.floor((Date.now() - lastBkp) / 86400000) : 999;
+  if ((daysSince >= 7 || txCountSince >= 50) && appData.transactions.length >= 15) {
+    const bar = document.getElementById("autoBackupReminderBar");
+    const txt = document.getElementById("autoBackupReminderText");
+    if (bar && txt) {
+      txt.innerHTML = `<b>💡 Auto Backup Reminder:</b> ${lastBkp ? (daysSince + ' din pehle') : 'Abhi tak'} Backup JSON liya gaya tha (${txCountSince} nayi entries). Data safe rakhne ke liye Backup JSON download karein!`;
+      bar.style.display = "flex";
+    }
+  }
+}
+
+idbMirrorSave = function(payload, onDone) {
+  try {
+    if (!window.indexedDB) { if (onDone) onDone(false); return; }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(ev) {
+      try {
+        const db = ev.target.result;
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        const rec = {
+          savedAt: Date.now(),
+          txCount: (payload.transactions || []).length,
+          itemCount: (payload.items || []).length,
+          data: payload
+        };
+        tx.objectStore(IDB_STORE).put(rec, "latest");
+        tx.oncomplete = () => { if (onDone) onDone(true); };
+        tx.onerror = () => { if (onDone) onDone(false); };
+      } catch (e) { if (onDone) onDone(false); }
+    };
+    req.onerror = () => { if (onDone) onDone(false); };
+  } catch (e) { if (onDone) onDone(false); }
+};
+
+saveStorage = function() {
+  invalidateMetricsCache();
+  const jsonStr = JSON.stringify(appData);
+  try {
+    localStorage.setItem(STORAGE_KEY, jsonStr);
+    localStorage.removeItem(IDB_PRIMARY_FLAG);
+  } catch (err) {
+    // 5MB localStorage limit reached -> switch seamlessly to GB-scale IndexedDB Primary Mode!
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    try { localStorage.setItem(IDB_PRIMARY_FLAG, "1"); } catch (e) {}
+    if (typeof showToast === "function") {
+      showToast("💾 5MB localStorage full — data IndexedDB (GB Storage) mein safely save ho raha hai!");
+    }
+  }
+  idbMirrorSave(appData);
+
+  const cnt = parseInt(localStorage.getItem(TX_SINCE_BACKUP_KEY) || "0", 10) + 1;
+  try { localStorage.setItem(TX_SINCE_BACKUP_KEY, String(cnt)); } catch (e) {}
+  showAutoBackupBannerIfDue(cnt);
+};
+
+function idbAutoSyncOnBoot() {
+  try {
+    if (!window.indexedDB) return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = function(ev) {
+      try {
+        const db = ev.target.result;
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const getReq = tx.objectStore(IDB_STORE).get("latest");
+        getReq.onsuccess = function() {
+          const rec = getReq.result;
+          if (!rec || !rec.data || !Array.isArray(rec.data.transactions)) return;
+          const isPrimary = localStorage.getItem(IDB_PRIMARY_FLAG) === "1";
+          const localEmpty = !localStorage.getItem(STORAGE_KEY);
+          const idbHasMore = rec.data.transactions.length > (appData.transactions || []).length;
+
+          if (isPrimary || (localEmpty && rec.data.transactions.length > 0)) {
+            appData = rec.data;
+            invalidateMetricsCache();
+            renderCategoryButtons();
+            refreshAllViews();
+            if (typeof showToast === "function") showToast("💾 GB Storage (IndexedDB) se aapka data load ho gaya!");
+          } else if (idbHasMore) {
+            if (confirm(`IndexedDB (GB Storage) mein zyada entries (${rec.data.transactions.length}) mili hain. Kya aap unhe load karna chahte hain?`)) {
+              appData = rec.data;
+              invalidateMetricsCache();
+              renderCategoryButtons();
+              refreshAllViews();
+            }
+          }
+        };
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+setTimeout(idbAutoSyncOnBoot, 450);
+
+// Check backup reminder on boot too
+setTimeout(() => {
+  const cnt = parseInt(localStorage.getItem(TX_SINCE_BACKUP_KEY) || "0", 10);
+  showAutoBackupBannerIfDue(cnt);
+}, 900);
+
+async function openGbStorageModal() {
+  document.getElementById("gbStorageModal").style.display = "flex";
+  const body = document.getElementById("gbStorageStatsBody");
+  const isPrimary = localStorage.getItem(IDB_PRIMARY_FLAG) === "1";
+  const lastBkp = parseInt(localStorage.getItem(LAST_BACKUP_KEY) || "0", 10);
+  const lastBkpStr = lastBkp ? new Date(lastBkp).toLocaleString() : "Abhi tak nahi liya gaya";
+  const newCnt = parseInt(localStorage.getItem(TX_SINCE_BACKUP_KEY) || "0", 10);
+  const approxKB = (new Blob([JSON.stringify(appData)]).size / 1024).toFixed(1);
+
+  let quotaHtml = "<i>Browser storage quota info unavailable</i>";
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(2);
+      const quotaGB = ((est.quota || 0) / (1024 * 1024 * 1024)).toFixed(2);
+      quotaHtml = `<b>Used:</b> ${usedMB} MB | <b>Available Limit:</b> ~${quotaGB} GB`;
+    } catch (e) {}
+  }
+
+  body.innerHTML = `
+    <div><b>Active Mode:</b> ${isPrimary ? "IndexedDB GB Primary (5MB localStorage full hone par auto-switched)" : "Dual Safe Mode (localStorage + IndexedDB GB Mirror)"}</div>
+    <div><b>GB Storage Capacity:</b> ${quotaHtml}</div>
+    <div><b>Current Data Size:</b> ${approxKB} KB (${appData.items.length} items, ${appData.transactions.length} entries)</div>
+    <div><b>Last JSON Backup:</b> ${escapeHtml(lastBkpStr)} (${newCnt} changes since backup)</div>
+    <div style="margin-top:6px; color:#0f766e; font-size:0.76rem;">
+      Har save par aapka data automatically GB-scale IndexedDB mein save hota hai. Agar saalo baad localStorage 5MB full bhi ho jaye, tab bhi app bina ruke IndexedDB mein save karti rahegi.
+    </div>
+  `;
+}
+
+function forceSyncToGbStorage() {
+  idbMirrorSave(appData, ok => {
+    if (ok) {
+      if (typeof showToast === "function") showToast("💾 Data IndexedDB (GB Storage) mein sync ho gaya!");
+      openGbStorageModal();
+    } else {
+      alert("IndexedDB sync nahi ho paya.");
+    }
+  });
+}
+
+function restoreFromGbStorageManual() {
+  if (!window.indexedDB) { alert("Is browser mein IndexedDB available nahi hai."); return; }
+  const req = indexedDB.open(IDB_NAME, 1);
+  req.onsuccess = function(ev) {
+    const db = ev.target.result;
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const getReq = tx.objectStore(IDB_STORE).get("latest");
+    getReq.onsuccess = function() {
+      const rec = getReq.result;
+      if (!rec || !rec.data) { alert("GB Storage mein abhi koi saved backup nahi mila."); return; }
+      if (!confirm(`GB Storage backup (${new Date(rec.savedAt).toLocaleString()} — ${rec.txCount} entries) restore karein?`)) return;
+      appData = rec.data;
+      saveStorage();
+      renderCategoryButtons();
+      refreshAllViews();
+      openGbStorageModal();
+      if (typeof showToast === "function") showToast("GB Storage se data restore ho gaya!");
+    };
+  };
+}
+
+
+// ==================== V31: MONTH-WISE WORKSPACE, DATE/MONTH RANGE, AUTO CHRONOLOGICAL SORT (4->5) & FILTERED EXCEL ====================
+let historySortAsc = true; // true = 1->31 (4 tarikh pehle, 5 tarikh baad mein)
+
+function toggleHistorySortOrder() {
+  historySortAsc = !historySortAsc;
+  const btn = document.getElementById("btnHistSortOrder");
+  if (btn) btn.textContent = historySortAsc ? "Date: 1→31 (Auto)" : "Date: 31→1 (Latest)";
+  renderHistoryTable();
+}
+
+// Chronological ascending sort by default in Entry History
+const _origGetFilteredTxsV31 = getFilteredTransactions;
+getFilteredTransactions = function() {
+  const res = _origGetFilteredTxsV31();
+  return [...res].sort((a, b) => {
+    const cmp = historySortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+    return cmp || (historySortAsc ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
+  });
+};
+
+// Fix txMatchesGlobalDateFilter to support RANGE & MONTH_RANGE + DATE + MONTH + YEAR
+txMatchesGlobalDateFilter = function(txDate) {
+  const modeEl = document.getElementById("globalDateFilterMode");
+  if (!modeEl || modeEl.value === "ALL") return true;
+  const mode = modeEl.value;
+  if (!txDate) return false;
+  if (mode === "DATE") {
+    const d = document.getElementById("globalFilterDate")?.value || "";
+    return !d || txDate === d;
+  }
+  if (mode === "RANGE") {
+    const fromD = document.getElementById("globalFilterFromDate")?.value || "";
+    const toD = document.getElementById("globalFilterToDate")?.value || "";
+    if (fromD && txDate < fromD) return false;
+    if (toD && txDate > toD) return false;
+    return true;
+  }
+  if (mode === "MONTH") {
+    const m = document.getElementById("globalFilterMonth")?.value || "";
+    const y = (document.getElementById("globalFilterYear")?.value || "").trim();
+    if (!y) return txDate.slice(5, 7) === m;
+    return txDate.startsWith(`${y}-${m}`);
+  }
+  if (mode === "MONTH_RANGE") {
+    const fm = document.getElementById("globalFromMonth")?.value || "";
+    const tm = document.getElementById("globalToMonth")?.value || "";
+    const txYM = txDate.slice(0, 7);
+    if (fm && txYM < fm) return false;
+    if (tm && txYM > tm) return false;
+    return true;
+  }
+  if (mode === "YEAR") {
+    const y = (document.getElementById("globalFilterYear")?.value || "").trim();
+    return !y || txDate.startsWith(`${y}-`);
+  }
+  return true;
+};
+
+function updateGlobalFilterBadge() {
+  const badge = document.getElementById("globalFilterBadge");
+  if (!badge) return;
+  const mode = document.getElementById("globalDateFilterMode")?.value || "ALL";
+  if (mode === "ALL") { badge.textContent = ""; return; }
+  if (mode === "DATE") {
+    const d = document.getElementById("globalFilterDate")?.value || "";
+    badge.textContent = d ? `Active: ${formatDateDDMMYYYY(d)}` : "";
+  } else if (mode === "RANGE") {
+    const f = document.getElementById("globalFilterFromDate")?.value || "";
+    const t = document.getElementById("globalFilterToDate")?.value || "";
+    badge.textContent = `Active: ${f ? formatDateDDMMYYYY(f) : '...'} → ${t ? formatDateDDMMYYYY(t) : '...'}`;
+  } else if (mode === "MONTH") {
+    const mEl = document.getElementById("globalFilterMonth");
+    const mTxt = mEl ? mEl.options[mEl.selectedIndex]?.text : "";
+    const y = document.getElementById("globalFilterYear")?.value || "";
+    badge.textContent = `Working Month: ${mTxt} ${y}`;
+  } else if (mode === "MONTH_RANGE") {
+    const fm = document.getElementById("globalFromMonth")?.value || "...";
+    const tm = document.getElementById("globalToMonth")?.value || "...";
+    badge.textContent = `Active: ${fm} → ${tm}`;
+  } else if (mode === "YEAR") {
+    const y = document.getElementById("globalFilterYear")?.value || "";
+    badge.textContent = y ? `Active Year: ${y}` : "";
+  }
+}
+
+function applyGlobalDateFilterNow() {
+  invalidateMetricsCache();
+  renderCategoryButtons();
+  refreshAllViews();
+  updateGlobalFilterBadge();
+}
+
+onGlobalDateFilterChange = function() {
+  const mode = document.getElementById("globalDateFilterMode").value;
+  document.getElementById("globalFilterDate").style.display = mode === "DATE" ? "inline-block" : "none";
+  document.getElementById("globalRangeInputs").style.display = mode === "RANGE" ? "inline-flex" : "none";
+  document.getElementById("globalFilterMonth").style.display = mode === "MONTH" ? "inline-block" : "none";
+  document.getElementById("globalMonthRangeInputs").style.display = mode === "MONTH_RANGE" ? "inline-flex" : "none";
+  document.getElementById("globalFilterYear").style.display = (mode === "MONTH" || mode === "YEAR") ? "inline-block" : "none";
+  if (mode === "MONTH" && !document.getElementById("globalFilterYear").value) {
+    document.getElementById("globalFilterYear").value = new Date().getFullYear();
+  }
+  if (mode === "YEAR" && !document.getElementById("globalFilterYear").value) {
+    document.getElementById("globalFilterYear").value = new Date().getFullYear();
+  }
+  applyGlobalDateFilterNow();
+};
+
+resetGlobalDateFilter = function() {
+  document.getElementById("globalDateFilterMode").value = "ALL";
+  const wm = document.getElementById("workingMonthQuick");
+  if (wm) wm.value = "";
+  onGlobalDateFilterChange();
+};
+
+function populateWorkingMonthDropdown() {
+  const sel = document.getElementById("workingMonthQuick");
+  if (!sel) return;
+  const curVal = sel.value;
+  const ymSet = new Set();
+  const now = new Date();
+  for (let offset = -2; offset <= 1; offset++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    ymSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  (appData.transactions || []).forEach(t => {
+    if (t.date && t.date.length >= 7) ymSet.add(t.date.slice(0, 7));
+  });
+  const sorted = [...ymSet].sort((a, b) => b.localeCompare(a));
+  const mNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  sel.innerHTML = `<option value="">All Months (Complete Data)</option>` + sorted.map(ym => {
+    const [y, m] = ym.split("-");
+    const label = `${mNames[parseInt(m, 10) - 1] || m} ${y}`;
+    return `<option value="${ym}">${label}</option>`;
+  }).join("");
+  if (curVal && sorted.includes(curVal)) sel.value = curVal;
+}
+
+function selectWorkingMonth(ym) {
+  if (!ym) {
+    resetGlobalDateFilter();
+    return;
+  }
+  const [y, m] = ym.split("-");
+  document.getElementById("globalDateFilterMode").value = "MONTH";
+  document.getElementById("globalFilterMonth").value = m;
+  document.getElementById("globalFilterYear").value = y;
+  onGlobalDateFilterChange();
+  syncEntryDatesToWorkingMonth(ym);
+}
+
+function getDefaultDateForWorkingMonth() {
+  const mode = document.getElementById("globalDateFilterMode")?.value;
+  const today = new Date().toISOString().split("T")[0];
+  if (mode !== "MONTH") return today;
+  const y = (document.getElementById("globalFilterYear")?.value || "").trim();
+  const m = document.getElementById("globalFilterMonth")?.value || "";
+  if (!y || !m) return today;
+  const ym = `${y}-${m}`;
+  if (today.startsWith(ym)) return today;
+  // Pick latest transaction date in that month, or 1st of that month
+  const inMonth = appData.transactions.filter(t => t.date && t.date.startsWith(ym)).map(t => t.date).sort();
+  return inMonth.length ? inMonth[inMonth.length - 1] : `${ym}-01`;
+}
+
+function syncEntryDatesToWorkingMonth(ym) {
+  const targetDate = getDefaultDateForWorkingMonth();
+  ["txDate", "bulkDate", "bulkPurDate", "bulkOpenDate", "dailyPurDate"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && (!el.value || !el.value.startsWith(ym))) {
+      el.value = targetDate;
+    }
+  });
+}
+
+// Auto-apply working month default date when opening Bulk Purchase / Bulk Issue / Bulk Opening / Daily List
+const _origOpenBiV31 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  _origOpenBiV31();
+  const el = document.getElementById("bulkDate");
+  if (el) el.value = getDefaultDateForWorkingMonth();
+};
+const _origOpenBpV31 = openBulkPurchasePage;
+openBulkPurchasePage = function() {
+  _origOpenBpV31();
+  const el = document.getElementById("bulkPurDate");
+  if (el) el.value = getDefaultDateForWorkingMonth();
+};
+const _origOpenBoV31 = openBulkOpeningPage;
+openBulkOpeningPage = function() {
+  _origOpenBoV31();
+  const el = document.getElementById("bulkOpenDate");
+  if (el) el.value = getDefaultDateForWorkingMonth();
+};
+
+function quickSetPeriod(kind) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const wm = document.getElementById("workingMonthQuick");
+  if (kind === "THIS_MONTH") {
+    selectWorkingMonth(`${y}-${m}`);
+    if (wm) wm.value = `${y}-${m}`;
+  } else if (kind === "LAST_MONTH") {
+    const prev = new Date(y, now.getMonth() - 1, 1);
+    const pym = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    selectWorkingMonth(pym);
+    if (wm) wm.value = pym;
+  } else if (kind === "THIS_YEAR") {
+    if (wm) wm.value = "";
+    document.getElementById("globalDateFilterMode").value = "YEAR";
+    document.getElementById("globalFilterYear").value = y;
+    onGlobalDateFilterChange();
+  } else if (kind === "LAST_YEAR") {
+    if (wm) wm.value = "";
+    document.getElementById("globalDateFilterMode").value = "YEAR";
+    document.getElementById("globalFilterYear").value = y - 1;
+    onGlobalDateFilterChange();
+  }
+}
+
+function stepWorkingMonth(delta) {
+  let y = new Date().getFullYear();
+  let mIdx = new Date().getMonth();
+  if (document.getElementById("globalDateFilterMode")?.value === "MONTH") {
+    const cy = parseInt(document.getElementById("globalFilterYear")?.value || y, 10);
+    const cm = parseInt(document.getElementById("globalFilterMonth")?.value || (mIdx + 1), 10) - 1;
+    if (!isNaN(cy) && !isNaN(cm)) { y = cy; mIdx = cm; }
+  }
+  const d = new Date(y, mIdx + delta, 1);
+  const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  populateWorkingMonthDropdown();
+  const wm = document.getElementById("workingMonthQuick");
+  if (wm) {
+    if (![...wm.options].some(o => o.value === ym)) {
+      const opt = document.createElement("option");
+      opt.value = ym; opt.textContent = ym;
+      wm.appendChild(opt);
+    }
+    wm.value = ym;
+  }
+  selectWorkingMonth(ym);
+}
+
+// Refresh Working Month options whenever views refresh
+const _origRefreshV31 = refreshAllViews;
+refreshAllViews = function() {
+  populateWorkingMonthDropdown();
+  _origRefreshV31();
+  updateGlobalFilterBadge();
+};
+setTimeout(populateWorkingMonthDropdown, 300);
 
 </script>
 
