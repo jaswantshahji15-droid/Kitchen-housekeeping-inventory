@@ -9856,10 +9856,11 @@ function applyExcelPasteToBulk(mode) {
   const txt = document.getElementById(txtId).value;
   const lines = txt.split(/\r?\n/).filter(l => l.trim());
   let matchedCount = 0;
+  let repeatedCount = 0;
   const unmatched = [];
   let firstDate = "";
 
-  lines.forEach(line => {
+  lines.forEach((line, lineIdx) => {
     const p = parseExcelTabRow(line);
     if (!p || !p.name || p.qty <= 0) return;
     if (!firstDate && p.dateIso) firstDate = p.dateIso;
@@ -9872,14 +9873,36 @@ function applyExcelPasteToBulk(mode) {
       matchedCount++;
       if (isPur) {
         const rate = p.qty > 0 && p.amount > 0 ? Number((p.amount / p.qty).toFixed(2)) : "";
-        bulkPurchaseMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "", date: p.dateIso || "" };
+        if (!(found.id in bulkPurchaseMap)) {
+          bulkPurchaseMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "", date: p.dateIso || "" };
+        } else {
+          repeatedCount++;
+          bulkPurchaseExtraRows.push({
+            uid: "bp_ex_" + Date.now() + "_" + lineIdx + "_" + Math.floor(Math.random() * 1000),
+            itemId: found.id,
+            qty: p.qty,
+            unit: p.unit || found.unit,
+            rate,
+            amount: p.amount || "",
+            date: p.dateIso || ""
+          });
+        }
       } else if (isOpen) {
         const rate = p.qty > 0 && p.amount > 0 ? Number((p.amount / p.qty).toFixed(2)) : "";
         bulkOpeningMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, rate, amount: p.amount || "", date: p.dateIso || "" };
       } else {
-        bulkCheckedMap[found.id] = { qty: p.qty, unit: p.unit || found.unit };
-        if (p.note && document.getElementById("bulkIssuedToInput") && !document.getElementById("bulkIssuedToInput").value) {
-          document.getElementById("bulkIssuedToInput").value = p.note;
+        if (!(found.id in bulkCheckedMap)) {
+          bulkCheckedMap[found.id] = { qty: p.qty, unit: p.unit || found.unit, issuedTo: p.note || "", date: p.dateIso || "" };
+        } else {
+          repeatedCount++;
+          bulkIssueExtraRows.push({
+            uid: "bi_ex_" + Date.now() + "_" + lineIdx + "_" + Math.floor(Math.random() * 1000),
+            itemId: found.id,
+            qty: p.qty,
+            unit: p.unit || found.unit,
+            issuedTo: p.note || "",
+            date: p.dateIso || ""
+          });
         }
       }
     } else {
@@ -9888,7 +9911,7 @@ function applyExcelPasteToBulk(mode) {
   });
 
   if (firstDate) {
-    const dEl = document.getElementById(isPur ? "bulkPurDate" : (isOpen ? "bulkOpenDate" : "bulkIssueDate"));
+    const dEl = document.getElementById(isPur ? "bulkPurDate" : (isOpen ? "bulkOpenDate" : "bulkDate"));
     if (dEl) dEl.value = firstDate;
   }
   saveStorage();
@@ -9899,7 +9922,7 @@ function applyExcelPasteToBulk(mode) {
 
   const stEl = document.getElementById(isPur ? "bpPasteStatus" : (isOpen ? "boPasteStatus" : "biPasteStatus"));
   const dateDisp = firstDate ? firstDate.split("-").reverse().join("-") : "";
-  stEl.textContent = `${matchedCount} items auto-fill hue` + (unmatched.length ? `, ${unmatched.length} unmatched` : "") + (dateDisp ? ` (Date: ${dateDisp})` : "") + "!";
+  stEl.textContent = `${matchedCount} rows auto-fill hue` + (repeatedCount ? ` (${repeatedCount} repeated rows alag add hui)` : "") + (unmatched.length ? `, ${unmatched.length} unmatched` : "") + (dateDisp ? ` (Date: ${dateDisp})` : "") + "!";
 
   window._lastUnmatchedPaste = window._lastUnmatchedPaste || {};
   window._lastUnmatchedPaste[mode] = unmatched;
@@ -9938,12 +9961,20 @@ function batchAddSelectedPastedItems(mode) {
     }
     if (mode === "purchase") {
       const rate = u.qty > 0 && u.amount > 0 ? Number((u.amount / u.qty).toFixed(2)) : "";
-      bulkPurchaseMap[existing.id] = { qty: u.qty, unit: unit, rate, amount: u.amount || "" };
+      if (!(existing.id in bulkPurchaseMap)) {
+        bulkPurchaseMap[existing.id] = { qty: u.qty, unit: unit, rate, amount: u.amount || "", date: u.dateIso || "" };
+      } else {
+        bulkPurchaseExtraRows.push({ uid: "bp_ex_" + Date.now() + "_" + idx, itemId: existing.id, qty: u.qty, unit: unit, rate, amount: u.amount || "", date: u.dateIso || "" });
+      }
     } else if (mode === "opening") {
       const rate = u.qty > 0 && u.amount > 0 ? Number((u.amount / u.qty).toFixed(2)) : "";
-      bulkOpeningMap[existing.id] = { qty: u.qty, unit: unit, rate, amount: u.amount || "" };
+      bulkOpeningMap[existing.id] = { qty: u.qty, unit: unit, rate, amount: u.amount || "", date: u.dateIso || "" };
     } else {
-      bulkCheckedMap[existing.id] = { qty: u.qty, unit: unit };
+      if (!(existing.id in bulkCheckedMap)) {
+        bulkCheckedMap[existing.id] = { qty: u.qty, unit: unit, issuedTo: u.note || "", date: u.dateIso || "" };
+      } else {
+        bulkIssueExtraRows.push({ uid: "bi_ex_" + Date.now() + "_" + idx, itemId: existing.id, qty: u.qty, unit: unit, issuedTo: u.note || "", date: u.dateIso || "" });
+      }
     }
   });
   if (!added) {
@@ -13185,6 +13216,412 @@ refreshAllViews = function() {
   _origRefreshV31();
   updateGlobalFilterBadge();
 };
+
+// ==================== V33: MULTI-ROW / REPEATED ENTRIES IN BULK ISSUE & BULK PURCHASE ====================
+let bulkIssueExtraRows = [];    // [{ uid, itemId, qty, unit, issuedTo, date }]
+let bulkPurchaseExtraRows = []; // [{ uid, itemId, qty, unit, rate, amount, date }]
+
+function addExtraBulkIssueRow(itemId, preset) {
+  const item = getItemById(itemId);
+  if (!item) return;
+  const p = preset || {};
+  bulkIssueExtraRows.push({
+    uid: "bi_ex_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+    itemId,
+    qty: p.qty !== undefined ? p.qty : "",
+    unit: p.unit || item.unit,
+    issuedTo: p.issuedTo || "",
+    date: p.date || ""
+  });
+  renderBulkIssueList();
+}
+
+function updateExtraBulkIssueRow(uid, field, val) {
+  const row = bulkIssueExtraRows.find(r => r.uid === uid);
+  if (!row) return;
+  row[field] = val;
+  updateBulkCountBadge();
+}
+
+function removeExtraBulkIssueRow(uid) {
+  bulkIssueExtraRows = bulkIssueExtraRows.filter(r => r.uid !== uid);
+  renderBulkIssueList();
+}
+
+function addExtraBulkPurchaseRow(itemId, preset) {
+  const item = getItemById(itemId);
+  if (!item) return;
+  const p = preset || {};
+  bulkPurchaseExtraRows.push({
+    uid: "bp_ex_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+    itemId,
+    qty: p.qty !== undefined ? p.qty : "",
+    unit: p.unit || item.unit,
+    rate: p.rate !== undefined ? p.rate : "",
+    amount: p.amount !== undefined ? p.amount : "",
+    date: p.date || ""
+  });
+  renderBulkPurchaseList();
+}
+
+function updateExtraBulkPurchaseRow(uid, field, val) {
+  const row = bulkPurchaseExtraRows.find(r => r.uid === uid);
+  if (!row) return;
+  row[field] = val;
+  if (field === "qty" || field === "rate") {
+    const q = parseFloat(row.qty) || 0;
+    const rt = parseFloat(row.rate) || 0;
+    if (q > 0 && rt > 0) row.amount = Number((q * rt).toFixed(2));
+  } else if (field === "amount") {
+    const q = parseFloat(row.qty) || 0;
+    const amt = parseFloat(row.amount) || 0;
+    if (q > 0 && amt > 0) row.rate = Number((amt / q).toFixed(2));
+  }
+  updateBulkPurchaseSummary();
+}
+
+function removeExtraBulkPurchaseRow(uid) {
+  bulkPurchaseExtraRows = bulkPurchaseExtraRows.filter(r => r.uid !== uid);
+  renderBulkPurchaseList();
+}
+
+function renderExtraBulkIssueSectionHtml() {
+  if (!bulkIssueExtraRows.length) return "";
+  const allRecipients = getAllKnownRecipients();
+  const dlId = document.getElementById("bulkPersonDatalist") ? "bulkPersonDatalist" : "bulkExtraPersonDatalist";
+  const dlHtml = dlId === "bulkExtraPersonDatalist"
+    ? `<datalist id="bulkExtraPersonDatalist">${allRecipients.map(r => `<option value="${escapeHtml(r)}">`).join("")}</datalist>`
+    : "";
+  const rowsHtml = bulkIssueExtraRows.map((r, idx) => {
+    const item = getItemById(r.itemId);
+    if (!item) return "";
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === r.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:6px 8px; border-top:1px dashed #fed7aa; background:#fffbeb;">
+        <span style="font-size:0.75rem; font-weight:700; color:#9a3412; min-width:140px; flex:1;">#${idx + 1} ${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.category)})</span></span>
+        <input type="date" value="${escapeHtml(r.date || '')}" onchange="updateExtraBulkIssueRow('${r.uid}', 'date', this.value)" title="Optional alag date" style="padding:4px 6px; border:1px solid #fdba74; border-radius:6px; font-size:0.75rem;">
+        <input type="number" step="any" min="0.01" placeholder="Qty" value="${r.qty}" oninput="updateExtraBulkIssueRow('${r.uid}', 'qty', this.value)" style="width:72px; padding:4px 6px; border:1px solid #fdba74; border-radius:6px; font-size:0.78rem;">
+        <select onchange="updateExtraBulkIssueRow('${r.uid}', 'unit', this.value)" style="padding:4px; border:1px solid #fdba74; border-radius:6px; font-size:0.76rem;">${unitOpts}</select>
+        <input type="text" list="${dlId}" placeholder="Kisko Issue? (Room/Staff)" value="${escapeHtml(r.issuedTo || '')}" oninput="updateExtraBulkIssueRow('${r.uid}', 'issuedTo', this.value)" style="width:155px; padding:4px 7px; border:1px solid #93c5fd; border-radius:6px; font-size:0.78rem; background:#fff;">
+        <button type="button" class="btn-sm btn-danger" onclick="removeExtraBulkIssueRow('${r.uid}')" style="padding:3px 8px; font-size:0.74rem;">✕</button>
+      </div>`;
+  }).join("");
+  return `${dlHtml}<div style="background:#fff7ed; border:1px solid #fdba74; border-radius:8px; margin:6px; overflow:hidden;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#ffedd5; font-size:0.78rem; font-weight:700; color:#9a3412;">
+      <span>Repeated / Multiple Issue Entries (${bulkIssueExtraRows.length}) — Same Item Alag Room/Staff/Date</span>
+      <button type="button" class="btn-sm btn-secondary" onclick="bulkIssueExtraRows=[];renderBulkIssueList();" style="padding:2px 7px; font-size:0.72rem;">Clear Repeated</button>
+    </div>
+    ${rowsHtml}
+  </div>`;
+}
+
+function renderExtraBulkPurchaseSectionHtml() {
+  if (!bulkPurchaseExtraRows.length) return "";
+  const rowsHtml = bulkPurchaseExtraRows.map((r, idx) => {
+    const item = getItemById(r.itemId);
+    if (!item) return "";
+    const compatUnits = getCompatibleUnits(item.unit);
+    const unitOpts = compatUnits.map(u => `<option value="${escapeHtml(u)}" ${u === r.unit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("");
+    return `
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:6px 8px; border-top:1px dashed #bae6fd; background:#f0f9ff;">
+        <span style="font-size:0.75rem; font-weight:700; color:#0369a1; min-width:140px; flex:1;">#${idx + 1} ${escapeHtml(item.name)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(item.category)})</span></span>
+        <input type="date" value="${escapeHtml(r.date || '')}" onchange="updateExtraBulkPurchaseRow('${r.uid}', 'date', this.value)" title="Optional alag date" style="padding:4px 6px; border:1px solid #7dd3fc; border-radius:6px; font-size:0.75rem;">
+        <input type="number" step="any" min="0.01" placeholder="Qty" value="${r.qty}" oninput="updateExtraBulkPurchaseRow('${r.uid}', 'qty', this.value)" style="width:72px; padding:4px 6px; border:1px solid #7dd3fc; border-radius:6px; font-size:0.78rem;">
+        <select onchange="updateExtraBulkPurchaseRow('${r.uid}', 'unit', this.value)" style="padding:4px; border:1px solid #7dd3fc; border-radius:6px; font-size:0.76rem;">${unitOpts}</select>
+        <input type="number" step="any" min="0" placeholder="Amount ₹" value="${r.amount}" oninput="updateExtraBulkPurchaseRow('${r.uid}', 'amount', this.value)" style="width:95px; padding:4px 6px; border:1px solid #7dd3fc; border-radius:6px; font-size:0.78rem;">
+        <button type="button" class="btn-sm btn-danger" onclick="removeExtraBulkPurchaseRow('${r.uid}')" style="padding:3px 8px; font-size:0.74rem;">✕</button>
+      </div>`;
+  }).join("");
+  return `<div style="background:#f0f9ff; border:1px solid #7dd3fc; border-radius:8px; margin:6px; overflow:hidden;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#e0f2fe; font-size:0.78rem; font-weight:700; color:#0369a1;">
+      <span>Repeated / Multiple Purchase Entries (${bulkPurchaseExtraRows.length}) — Same Item 2nd/3rd Entry</span>
+      <button type="button" class="btn-sm btn-secondary" onclick="bulkPurchaseExtraRows=[];renderBulkPurchaseList();" style="padding:2px 7px; font-size:0.72rem;">Clear Repeated</button>
+    </div>
+    ${rowsHtml}
+  </div>`;
+}
+
+const _origRenderBiV33 = renderBulkIssueList;
+renderBulkIssueList = function() {
+  _origRenderBiV33();
+  const container = document.getElementById("bulkItemsListContainer");
+  if (!container) return;
+  container.querySelectorAll(".bulk-item-row").forEach(row => {
+    const chk = row.querySelector('input[type="checkbox"][onchange*="toggleBulkItem("]');
+    if (!chk) return;
+    const m = (chk.getAttribute("onchange") || "").match(/toggleBulkItem\('([^']+)'/);
+    if (!m) return;
+    const itemId = m[1];
+    if (!row.querySelector('.btn-repeat-bi')) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-sm btn-info btn-repeat-bi";
+      btn.style.cssText = "padding:3px 7px; font-size:0.72rem; white-space:nowrap;";
+      btn.title = "Isi item ki 2nd / alag room ki entry add karein";
+      btn.textContent = "+ Repeat";
+      btn.onclick = function() { addExtraBulkIssueRow(itemId); };
+      const rightBox = row.querySelector("div:last-child");
+      if (rightBox) rightBox.appendChild(btn);
+      else row.appendChild(btn);
+    }
+  });
+  const extraHtml = renderExtraBulkIssueSectionHtml();
+  if (extraHtml) {
+    container.insertAdjacentHTML("afterbegin", extraHtml);
+  }
+  updateBulkCountBadge();
+};
+
+const _origRenderBpV33 = renderBulkPurchaseList;
+renderBulkPurchaseList = function() {
+  _origRenderBpV33();
+  const container = document.getElementById("bulkPurchaseListContainer");
+  if (!container) return;
+  container.querySelectorAll(".bulk-item-row").forEach(row => {
+    const chk = row.querySelector('input[type="checkbox"][onchange*="toggleBulkPurchaseItem("]');
+    if (!chk) return;
+    const m = (chk.getAttribute("onchange") || "").match(/toggleBulkPurchaseItem\('([^']+)'/);
+    if (!m) return;
+    const itemId = m[1];
+    if (!row.querySelector('.btn-repeat-bp')) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-sm btn-info btn-repeat-bp";
+      btn.style.cssText = "padding:3px 7px; font-size:0.72rem; white-space:nowrap;";
+      btn.title = "Isi item ki 2nd / multiple purchase entry add karein";
+      btn.textContent = "+ Repeat";
+      btn.onclick = function() { addExtraBulkPurchaseRow(itemId); };
+      const rightBox = row.querySelector("div:last-child");
+      if (rightBox) rightBox.appendChild(btn);
+      else row.appendChild(btn);
+    }
+  });
+  const extraHtml = renderExtraBulkPurchaseSectionHtml();
+  if (extraHtml) {
+    container.insertAdjacentHTML("afterbegin", extraHtml);
+  }
+  updateBulkPurchaseSummary();
+};
+
+const _origUpdateBiCntV33 = updateBulkCountBadge;
+updateBulkCountBadge = function() {
+  _origUpdateBiCntV33();
+  const el = document.getElementById("bulkSelectedCount");
+  if (el) {
+    el.textContent = Object.keys(bulkCheckedMap).length + bulkIssueExtraRows.length;
+  }
+};
+
+const _origUpdateBpSummaryV33 = updateBulkPurchaseSummary;
+updateBulkPurchaseSummary = function() {
+  _origUpdateBpSummaryV33();
+  const ids = Object.keys(bulkPurchaseMap);
+  let totalAmt = 0;
+  ids.forEach(id => { totalAmt += Number(bulkPurchaseMap[id].amount) || 0; });
+  bulkPurchaseExtraRows.forEach(r => { totalAmt += Number(r.amount) || 0; });
+  const cEl = document.getElementById("bulkPurSelectedCount");
+  const aEl = document.getElementById("bulkPurTotalAmt");
+  if (cEl) cEl.textContent = ids.length + bulkPurchaseExtraRows.length;
+  if (aEl) aEl.textContent = "₹" + totalAmt.toFixed(2);
+};
+
+const _origClearBiV33 = clearBulkSelection;
+clearBulkSelection = function() {
+  bulkIssueExtraRows = [];
+  _origClearBiV33();
+};
+
+const _origClearBpV33 = clearBulkPurchaseSelection;
+clearBulkPurchaseSelection = function() {
+  bulkPurchaseExtraRows = [];
+  _origClearBpV33();
+};
+
+const _origOpenBiV33 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  bulkIssueExtraRows = [];
+  _origOpenBiV33();
+};
+
+const _origOpenBpV33 = openBulkPurchasePage;
+openBulkPurchasePage = function() {
+  bulkPurchaseExtraRows = [];
+  _origOpenBpV33();
+};
+
+const _origSubmitBiV33 = submitBulkIssue;
+submitBulkIssue = function() {
+  const defaultDate = document.getElementById("bulkDate").value;
+  const globalIssuedTo = document.getElementById("bulkIssuedToInput").value.trim() || document.getElementById("bulkIssuedToSelect").value.trim();
+  const note = document.getElementById("bulkNote").value.trim();
+  const selectedIds = Object.keys(bulkCheckedMap);
+  const validExtra = bulkIssueExtraRows.filter(r => parseFloat(r.qty) > 0);
+
+  if (selectedIds.length === 0 && validExtra.length === 0) {
+    alert("Kam se kam 1 item select karein.");
+    return;
+  }
+
+  const missingInMain = selectedIds.some(id => {
+    const e = bulkCheckedMap[id];
+    const perItem = (typeof e === "object" && e.issuedTo) ? e.issuedTo.trim() : "";
+    return !perItem && !globalIssuedTo;
+  });
+  const missingInExtra = validExtra.some(r => !(r.issuedTo && r.issuedTo.trim()) && !globalIssuedTo);
+  if (missingInMain || missingInExtra) {
+    alert("Kripya har selected/repeated item ke bagal mein 'Kisko Issue' likhein, ya upar main 'Kisko Issue Kiya' box bharein.");
+    document.getElementById("bulkIssuedToInput").focus();
+    return;
+  }
+
+  let savedCount = 0;
+  const now = Date.now();
+
+  selectedIds.forEach((itemId, index) => {
+    const entry = bulkCheckedMap[itemId];
+    const rawQty = typeof entry === "object" ? parseFloat(entry.qty) : parseFloat(entry);
+    const enteredUnit = typeof entry === "object" ? entry.unit : null;
+    const itemPerson = (typeof entry === "object" && entry.issuedTo && entry.issuedTo.trim()) ? entry.issuedTo.trim() : globalIssuedTo;
+    const rowDate = (typeof entry === "object" && entry.date) ? entry.date : defaultDate;
+    if (!rawQty || rawQty <= 0) return;
+    const metrics = computeItemMetrics(itemId);
+    if (!metrics) return;
+    const qty = enteredUnit ? convertQtyToBaseUnit(rawQty, enteredUnit, metrics.item.unit) : rawQty;
+    const amount = Number((qty * metrics.avgUnitRate).toFixed(2));
+    appData.transactions.push({
+      id: "tx_" + (now + index),
+      createdAt: now + index,
+      date: rowDate,
+      type: "ISSUE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: itemPerson,
+      note
+    });
+    if (itemPerson) rememberRecipient(itemPerson);
+    savedCount++;
+  });
+
+  validExtra.forEach((r, idx) => {
+    const rawQty = parseFloat(r.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const metrics = computeItemMetrics(r.itemId);
+    if (!metrics) return;
+    const qty = r.unit ? convertQtyToBaseUnit(rawQty, r.unit, metrics.item.unit) : rawQty;
+    const amount = Number((qty * metrics.avgUnitRate).toFixed(2));
+    const itemPerson = (r.issuedTo && r.issuedTo.trim()) ? r.issuedTo.trim() : globalIssuedTo;
+    appData.transactions.push({
+      id: "tx_" + (now + selectedIds.length + idx + 100),
+      createdAt: now + selectedIds.length + idx + 100,
+      date: r.date || defaultDate,
+      type: "ISSUE",
+      itemId: r.itemId,
+      qty,
+      amount,
+      issuedTo: itemPerson,
+      note
+    });
+    if (itemPerson) rememberRecipient(itemPerson);
+    savedCount++;
+  });
+
+  bulkIssueExtraRows = [];
+  saveStorage();
+  populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${savedCount} issue entries save ho gayi!`);
+};
+
+const _origSubmitBpV33 = submitBulkPurchase;
+submitBulkPurchase = function() {
+  const defaultDate = document.getElementById("bulkPurDate").value;
+  const baseNote = document.getElementById("bulkPurNote").value.trim();
+  const ids = Object.keys(bulkPurchaseMap);
+  const validExtra = bulkPurchaseExtraRows.filter(r => parseFloat(r.qty) > 0);
+  if (ids.length === 0 && validExtra.length === 0) {
+    alert("Kam se kam 1 item select karke Qty daalein.");
+    return;
+  }
+  const ex = getBulkExtraCharges();
+  let savedCount = 0;
+  const now = Date.now();
+
+  ids.forEach((itemId, idx) => {
+    const entry = bulkPurchaseMap[itemId];
+    const rawQty = parseFloat(entry.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const item = getItemById(itemId);
+    if (!item) return;
+    const qty = convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit);
+    const amount = parseFloat(entry.amount) || 0;
+    appData.transactions.push({
+      id: "tx_" + (now + idx),
+      createdAt: now + idx,
+      date: entry.date || defaultDate,
+      type: "PURCHASE",
+      itemId,
+      qty,
+      amount,
+      issuedTo: "",
+      note: baseNote
+    });
+    savedCount++;
+  });
+
+  validExtra.forEach((r, idx) => {
+    const rawQty = parseFloat(r.qty);
+    if (!rawQty || rawQty <= 0) return;
+    const item = getItemById(r.itemId);
+    if (!item) return;
+    const qty = convertQtyToBaseUnit(rawQty, r.unit || item.unit, item.unit);
+    const amount = parseFloat(r.amount) || 0;
+    appData.transactions.push({
+      id: "tx_" + (now + ids.length + idx + 100),
+      createdAt: now + ids.length + idx + 100,
+      date: r.date || defaultDate,
+      type: "PURCHASE",
+      itemId: r.itemId,
+      qty,
+      amount,
+      issuedTo: "",
+      note: baseNote
+    });
+    savedCount++;
+  });
+
+  if (savedCount === 0) {
+    alert("Kripya valid Quantity (> 0) enter karein.");
+    return;
+  }
+
+  if (ex.total > 0) {
+    ensureExtraChargesArray();
+    appData.extraCharges.push({
+      id: "chg_" + (now + 999),
+      createdAt: now + 999,
+      date: defaultDate,
+      vendor: baseNote || "Blinkit / BigBasket",
+      handling: ex.h,
+      service: ex.s,
+      surge: ex.sg,
+      total: ex.total
+    });
+  }
+
+  bulkPurchaseExtraRows = [];
+  if (baseNote) rememberVendor(baseNote);
+  saveStorage();
+  renderVendorChips();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  if (typeof showToast === "function") showToast(`${savedCount} purchase entries save ho gayi!`);
+};
+
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
 
