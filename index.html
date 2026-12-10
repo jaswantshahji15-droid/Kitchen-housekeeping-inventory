@@ -5881,9 +5881,19 @@ function importJsonBackup(event) {
 
   const reader = new FileReader();
   reader.onload = function(e) {
+    let parsed;
     try {
-      const parsed = JSON.parse(e.target.result);
-      const importedData = parsed.data ? parsed.data : parsed;
+      const rawText = String(e.target.result || "").replace(/^\uFEFF/, "").trim();
+      parsed = JSON.parse(rawText);
+    } catch (parseErr) {
+      console.error("JSON parse error:", parseErr);
+      alert("JSON file padhne mein error aaya. File corrupt ho sakti hai.");
+      event.target.value = "";
+      return;
+    }
+
+    try {
+      const importedData = parsed && parsed.data ? parsed.data : parsed;
 
       if (!importedData || !Array.isArray(importedData.items) || !Array.isArray(importedData.transactions)) {
         alert("Invalid backup file! Kripya sahi Homestay Inventory JSON backup file select karein.");
@@ -5912,13 +5922,17 @@ function importJsonBackup(event) {
         extraCharges: Array.isArray(importedData.extraCharges) ? importedData.extraCharges : []
       };
 
+      if (typeof invalidateMetricsCache === "function") invalidateMetricsCache();
       saveStorage();
+      populateUnitDropdowns();
       populateRecipientDropdowns();
       renderCategoryButtons();
+      if (typeof populateWorkingMonthDropdown === "function") populateWorkingMonthDropdown();
       selectCategoryButton("ALL");
       alert(`Backup successfully restore ho gaya! (${itemCount} items, ${txCount} entries)`);
     } catch (err) {
-      alert("JSON file padhne mein error aaya. File corrupt ho sakti hai.");
+      console.error("Restore error:", err);
+      alert("Backup restore karte waqt error aaya: " + (err && err.message ? err.message : err));
     }
     event.target.value = "";
   };
@@ -8847,7 +8861,7 @@ function startAagRowResize(e, rowIdx) {
   document.addEventListener("touchend", onUp);
 }
 
-initApp();
+// initApp() moved to end of script (v32 fix)
 
 // ==================== FIX WHITE SCREEN ON FULL-PAGE PANEL & BACK-BUTTON CONFIRMATION ====================
 openFullPagePanel = function(panelId) {
@@ -13172,6 +13186,7 @@ refreshAllViews = function() {
   updateGlobalFilterBadge();
 };
 setTimeout(populateWorkingMonthDropdown, 300);
+initApp();
 
 </script>
 
