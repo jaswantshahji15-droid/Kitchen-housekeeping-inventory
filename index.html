@@ -9286,18 +9286,20 @@ renderAtAGlanceView = function() {
     let tds = "";
     let firstCellDone = false;
     const rowGrip = `<span class="excel-row-grip" onmousedown="startAagRowResize(event,${i})" ontouchstart="startAagRowResize(event,${i})"></span>`;
-    function td(cls, key, content, extraStyle="") {
+    function td(cls, key, content, extraStyle="", clickAttr="") {
       const wPx = getEffectiveAagColWidth(key);
       const w = `width:${wPx}px; min-width:${wPx}px; max-width:${wPx}px;`;
       const grip = !firstCellDone ? (firstCellDone = true, rowGrip) : "";
-      return `<td class="${cls}" style="${w} ${wsCell} font-size:${fontSizePx}px; ${extraStyle}">${content}${grip}</td>`;
+      const cCls = clickAttr ? `${cls} aag-editable-cell`.trim() : cls;
+      return `<td class="${cCls}" style="${w} ${wsCell} font-size:${fontSizePx}px; ${extraStyle}" ${clickAttr}>${content}${grip}</td>`;
     }
 
     if (showOpen) {
       const o = data.openingRows[i];
       if (o) {
         const qBg = o.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#fef08a;color:#0f172a;font-weight:700;";
-        tds += td("aag-sub-open","op_s",o.sno) + td("aag-sub-open","op_i",escapeHtml(formatItemLabel(o.item))) + (isSep ? td("aag-sub-open","op_c",escapeHtml(extractCat(o.item))) : "") + td("","op_q",o.qty,qBg) + td("aag-sub-open","op_u",escapeHtml(o.unit));
+        const ocO = o.itemId ? `onclick="openAagSmartEdit('OPENING','${o.itemId}','')" title="Click karke Opening Stock edit karein"` : "";
+        tds += td("aag-sub-open","op_s",o.sno,"",ocO) + td("aag-sub-open","op_i",escapeHtml(formatItemLabel(o.item)),"",ocO) + (isSep ? td("aag-sub-open","op_c",escapeHtml(extractCat(o.item)),"",ocO) : "") + td("","op_q",o.qty,qBg,ocO) + td("aag-sub-open","op_u",escapeHtml(o.unit),"",ocO);
       } else {
         tds += td("aag-sub-open","op_s","") + td("aag-sub-open","op_i","") + (isSep ? td("aag-sub-open","op_c","") : "") + td("aag-sub-open","op_q","") + td("aag-sub-open","op_u","");
       }
@@ -9305,7 +9307,8 @@ renderAtAGlanceView = function() {
     if (showPur) {
       const p = data.purchaseRows[i];
       if (p) {
-        tds += td("aag-sub-pur","pu_s",p.sno) + td("aag-sub-pur","pu_d",p.date) + td("aag-sub-pur","pu_i",`<b>${escapeHtml(formatItemLabel(p.item))}</b>`) + (isSep ? td("aag-sub-pur","pu_c",escapeHtml(extractCat(p.item))) : "") + td("","pu_q",p.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-pur","pu_u",escapeHtml(p.unit)) + td("aag-sub-pur","pu_p",`<b>₹${p.price.toFixed(2)}</b>`);
+        const ocP = p.itemId ? `onclick="openAagSmartEdit('PURCHASE','${p.itemId}','${p.txId || ""}')" title="Click karke Purchase entry edit karein"` : "";
+        tds += td("aag-sub-pur","pu_s",p.sno,"",ocP) + td("aag-sub-pur","pu_d",p.date,"",ocP) + td("aag-sub-pur","pu_i",`<b>${escapeHtml(formatItemLabel(p.item))}</b>`,"",ocP) + (isSep ? td("aag-sub-pur","pu_c",escapeHtml(extractCat(p.item)),"",ocP) : "") + td("","pu_q",p.qty,"background:#fef08a;font-weight:700;",ocP) + td("aag-sub-pur","pu_u",escapeHtml(p.unit),"",ocP) + td("aag-sub-pur","pu_p",`<b>₹${p.price.toFixed(2)}</b>`,"",ocP);
       } else {
         tds += td("aag-sub-pur","pu_s","") + td("aag-sub-pur","pu_d","") + td("aag-sub-pur","pu_i","") + (isSep ? td("aag-sub-pur","pu_c","") : "") + td("aag-sub-pur","pu_q","") + td("aag-sub-pur","pu_u","") + td("aag-sub-pur","pu_p","");
       }
@@ -9313,7 +9316,8 @@ renderAtAGlanceView = function() {
     if (showIss) {
       const u = data.outwardRows[i];
       if (u) {
-        tds += td("aag-sub-iss","is_s",u.sno) + td("aag-sub-iss","is_d",u.date) + td("aag-sub-iss","is_i",`<b>${escapeHtml(formatItemLabel(u.item))}</b>`) + (isSep ? td("aag-sub-iss","is_c",escapeHtml(extractCat(u.item))) : "") + td("","is_q",u.qty,"background:#fef08a;font-weight:700;") + td("aag-sub-iss","is_u",escapeHtml(u.unit)) + td("aag-sub-iss","is_t",escapeHtml(u.issuedTo)) + td("aag-sub-iss","is_a",`<b>₹${u.amount.toFixed(2)}</b>`);
+        const ocI = u.itemId ? `onclick="openAagSmartEdit('ISSUED','${u.itemId}','${u.txId || ""}')" title="Click karke Outward/Issued entry edit karein"` : "";
+        tds += td("aag-sub-iss","is_s",u.sno,"",ocI) + td("aag-sub-iss","is_d",u.date,"",ocI) + td("aag-sub-iss","is_i",`<b>${escapeHtml(formatItemLabel(u.item))}</b>`,"",ocI) + (isSep ? td("aag-sub-iss","is_c",escapeHtml(extractCat(u.item)),"",ocI) : "") + td("","is_q",u.qty,"background:#fef08a;font-weight:700;",ocI) + td("aag-sub-iss","is_u",escapeHtml(u.unit),"",ocI) + td("aag-sub-iss","is_t",escapeHtml(u.issuedTo),"",ocI) + td("aag-sub-iss","is_a",`<b>₹${u.amount.toFixed(2)}</b>`,"",ocI);
       } else {
         tds += td("aag-sub-iss","is_s","") + td("aag-sub-iss","is_d","") + td("aag-sub-iss","is_i","") + (isSep ? td("aag-sub-iss","is_c","") : "") + td("aag-sub-iss","is_q","") + td("aag-sub-iss","is_u","") + td("aag-sub-iss","is_t","") + td("aag-sub-iss","is_a","");
       }
@@ -9322,7 +9326,8 @@ renderAtAGlanceView = function() {
       const b = data.balanceRows[i];
       if (b) {
         const bBg = b.rawQty <= 0 ? "background:#dc2626;color:#fff;font-weight:700;" : "background:#16a34a;color:#fff;font-weight:700;";
-        tds += td("aag-sub-bal","ba_s",b.sno) + td("aag-sub-bal","ba_i",`<b>${escapeHtml(formatItemLabel(b.item))}</b>`) + (isSep ? td("aag-sub-bal","ba_c",escapeHtml(extractCat(b.item))) : "") + td("","ba_q",b.qty,bBg) + td("aag-sub-bal","ba_u",escapeHtml(b.unit)) + td("aag-sub-bal","ba_a",`<b>₹${b.val.toFixed(2)}</b>`);
+        const ocB = b.itemId ? `onclick="openAagSmartEdit('BALANCE','${b.itemId}','')" title="Click karke Balance & Item details edit karein"` : "";
+        tds += td("aag-sub-bal","ba_s",b.sno,"",ocB) + td("aag-sub-bal","ba_i",`<b>${escapeHtml(formatItemLabel(b.item))}</b>`,"",ocB) + (isSep ? td("aag-sub-bal","ba_c",escapeHtml(extractCat(b.item)),"",ocB) : "") + td("","ba_q",b.qty,bBg,ocB) + td("aag-sub-bal","ba_u",escapeHtml(b.unit),"",ocB) + td("aag-sub-bal","ba_a",`<b>₹${b.val.toFixed(2)}</b>`,"",ocB);
       } else {
         tds += td("aag-sub-bal","ba_s","") + td("aag-sub-bal","ba_i","") + (isSep ? td("aag-sub-bal","ba_c","") : "") + td("aag-sub-bal","ba_q","") + td("aag-sub-bal","ba_u","") + td("aag-sub-bal","ba_a","");
       }
