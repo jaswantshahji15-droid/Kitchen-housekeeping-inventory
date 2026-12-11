@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#1e3a8a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1017,9 +1017,36 @@
     cursor: pointer;
   }
 
+  html, body { max-width: 100%; overflow-x: hidden; }
   body.mobile-mode {
     overflow-x: hidden;
     max-width: 100vw;
+    font-size: 14px;
+  }
+  body.mobile-mode .nav-panel,
+  body.mobile-mode .card,
+  body.mobile-mode .dashboard-strip,
+  body.mobile-mode .date-filter-bar,
+  body.mobile-mode .filter-bar,
+  body.mobile-mode .full-entry-page {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+  body.mobile-mode .date-filter-bar > div,
+  body.mobile-mode .filter-bar {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  body.mobile-mode .cat-btn {
+    min-width: 0;
+    word-break: break-word;
+  }
+  @media (orientation: landscape) and (max-height: 640px) {
+    body.mobile-mode .cat-btn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    body.mobile-mode .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    body.mobile-mode .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    body.mobile-mode #atAGlanceContainer { max-height: 58vh !important; }
   }
   body.mobile-mode header {
     flex-direction: column;
@@ -1197,6 +1224,7 @@
         <button class="btn btn-sm btn-success" onclick="openBulkAddItemsPage()">+ Bulk Add Items</button>
         <button class="btn btn-sm btn-edit" onclick="openBulkEditItemsPage(false)">Bulk Edit Items</button>
       <button class="btn btn-sm btn-info" onclick="openBulkUnitManagerPage()" style="font-weight:700;">⚖️ Bulk Change Units</button>
+      <button class="btn btn-sm btn-warning" onclick="openDuplicateItemsPage()" style="font-weight:700;">🔍 Duplicate Items</button>
         <button class="btn btn-sm btn-del" onclick="openRemoveItemsPage()">Remove Items</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
@@ -1679,6 +1707,31 @@
         <button type="button" class="btn btn-success" onclick="submitBulkAddItems()">Save All New Items</button>
       </div>
     </div>
+</div>
+
+<div class="full-entry-page" id="duplicateItemsPage">
+  <div class="card-header">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+      <h2 style="margin:0;">🔍 Duplicate &amp; Similar Items Finder — Edit / Merge / Delete</h2>
+    </div>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+  </div>
+  <div style="font-size:0.78rem; color:#9a3412; background:#fff7ed; border:1px solid #fdba74; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+    <b>1-Click Duplicate Cleaner:</b> Yahan saare <b>Exact Duplicate</b> aur <b>Milte-Julte (Similar)</b> item names ek sath dikhte hain. Aap kisi bhi item ko yahin se <b>Rename/Edit</b>, <b>Merge (entries mila kar duplicate hatana)</b>, ya <b>Delete</b> kar sakte hain.
+  </div>
+  <div class="filter-bar" style="margin-bottom:8px;">
+    <input type="text" id="dupSearchInput" placeholder="Filter by item name..." oninput="debouncedCall('dup', renderDuplicateItemsList, 140)">
+    <label style="display:flex; align-items:center; gap:5px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+      <input type="checkbox" id="dupIncludeSimilarChk" checked onchange="renderDuplicateItemsList()"> Milte-Julte (Similar) Names Bhi Dikhayein
+    </label>
+    <button type="button" class="btn-sm btn-primary" onclick="renderDuplicateItemsList()">🔄 Re-Scan</button>
+    <span id="dupStatsBadge" style="font-size:0.78rem; font-weight:700; color:#b45309; margin-left:auto;"></span>
+  </div>
+  <div id="dupListContainer" style="max-height:58vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px; padding:8px; background:#f8fafc;"></div>
+  <div class="btn-row" style="justify-content:flex-end; margin-top:10px;">
+    <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+  </div>
 </div>
 
 <div class="full-entry-page" id="bulkUnitManagerPage">
@@ -9993,8 +10046,13 @@ function applyExcelPasteToBulk(mode) {
   else renderBulkIssueList();
 
   const stEl = document.getElementById(isPur ? "bpPasteStatus" : (isOpen ? "boPasteStatus" : "biPasteStatus"));
-  const dateDisp = firstDate ? firstDate.split("-").reverse().join("-") : "";
-  stEl.textContent = `${matchedCount} rows auto-fill hue` + (repeatedCount ? ` (${repeatedCount} repeated rows alag add hui)` : "") + (unmatched.length ? `, ${unmatched.length} unmatched` : "") + (dateDisp ? ` (Date: ${dateDisp})` : "") + "!";
+  const allDatesSet = new Set();
+  lines.forEach(ln => { const pr = parseExcelTabRow(ln); if (pr && pr.dateIso) allDatesSet.add(pr.dateIso.split("-").reverse().join("-")); });
+  const dateListArr = [...allDatesSet];
+  const dateDisp = dateListArr.length > 1
+    ? `${dateListArr.length} Dates: ${dateListArr.slice(0, 4).join(", ")}${dateListArr.length > 4 ? "..." : ""}`
+    : (dateListArr[0] ? `Date: ${dateListArr[0]}` : "");
+  stEl.textContent = `${matchedCount} rows auto-fill hue` + (repeatedCount ? ` (${repeatedCount} repeated rows alag add hui)` : "") + (unmatched.length ? `, ${unmatched.length} unmatched` : "") + (dateDisp ? ` (${dateDisp})` : "") + "!";
 
   window._lastUnmatchedPaste = window._lastUnmatchedPaste || {};
   window._lastUnmatchedPaste[mode] = unmatched;
@@ -14329,6 +14387,226 @@ function saveBulkUnitChanges() {
   refreshAllViews();
   backToDashboardView();
   alert(`${changes.length} items ki unit update ho gayi (${txUpdated} entries sabhi jagah convert/update hui)!`);
+}
+
+
+// ==================== V37: DUPLICATE & SIMILAR ITEMS FINDER + ORIENTATION SYNC ====================
+if (typeof FULL_PAGE_IDS !== "undefined" && !FULL_PAGE_IDS.includes("duplicateItemsPage")) {
+  FULL_PAGE_IDS.push("duplicateItemsPage");
+}
+
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => {
+    const saved = localStorage.getItem(VIEW_MODE_KEY);
+    if (!saved && window.innerWidth <= 920) applyViewMode("mobile");
+    if (typeof syncAagHorizontalScroll === "function") syncAagHorizontalScroll();
+  }, 180);
+});
+
+function normalizeItemNameCore(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:kg|gm|g|ltr|l|ml|pcs|pc|pkt|btl|btls|nos|box|tin)\b/g, " ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getItemTxCount(itemId) {
+  let c = 0;
+  for (let i = 0; i < appData.transactions.length; i++) {
+    if (appData.transactions[i].itemId === itemId) c++;
+  }
+  return c;
+}
+
+function findDuplicateItemGroups(includeSimilar) {
+  const groups = [];
+  const exactMap = new Map();
+  appData.items.forEach(it => {
+    const key = String(it.name || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!exactMap.has(key)) exactMap.set(key, []);
+    exactMap.get(key).push(it);
+  });
+
+  const usedIds = new Set();
+  exactMap.forEach((arr, key) => {
+    if (arr.length > 1) {
+      groups.push({ type: "EXACT", label: `Exact Duplicate: "${arr[0].name}"`, items: arr });
+      arr.forEach(it => usedIds.add(it.id));
+    }
+  });
+
+  if (includeSimilar) {
+    const coreMap = new Map();
+    appData.items.forEach(it => {
+      if (usedIds.has(it.id)) return;
+      const core = normalizeItemNameCore(it.name);
+      if (!core) return;
+      if (!coreMap.has(core)) coreMap.set(core, []);
+      coreMap.get(core).push(it);
+    });
+    coreMap.forEach((arr, core) => {
+      if (arr.length > 1) {
+        groups.push({ type: "SIMILAR", label: `Similar Name: "${core}"`, items: arr });
+        arr.forEach(it => usedIds.add(it.id));
+      }
+    });
+
+    // Prefix / substring check for remaining items (e.g. "bisleri water" vs "bisleri water 1ltr" or spelling tweaks)
+    const rem = appData.items.filter(it => !usedIds.has(it.id));
+    for (let i = 0; i < rem.length; i++) {
+      if (usedIds.has(rem[i].id)) continue;
+      const aCore = normalizeItemNameCore(rem[i].name);
+      if (aCore.length < 4) continue;
+      const bucket = [rem[i]];
+      for (let j = i + 1; j < rem.length; j++) {
+        if (usedIds.has(rem[j].id)) continue;
+        const bCore = normalizeItemNameCore(rem[j].name);
+        if (bCore.length < 4) continue;
+        if (aCore.startsWith(bCore) || bCore.startsWith(aCore)) {
+          bucket.push(rem[j]);
+        }
+      }
+      if (bucket.length > 1) {
+        bucket.forEach(x => usedIds.add(x.id));
+        groups.push({ type: "SIMILAR", label: `Milte-Julte Names: "${rem[i].name}"`, items: bucket });
+      }
+    }
+  }
+  return groups;
+}
+
+function openDuplicateItemsPage() {
+  const s = document.getElementById("dupSearchInput");
+  if (s) s.value = "";
+  renderDuplicateItemsList();
+  openFullPagePanel("duplicateItemsPage");
+}
+
+function renderDuplicateItemsList() {
+  const container = document.getElementById("dupListContainer");
+  const badge = document.getElementById("dupStatsBadge");
+  if (!container) return;
+  const q = (document.getElementById("dupSearchInput")?.value || "").trim().toLowerCase();
+  const incSim = document.getElementById("dupIncludeSimilarChk")?.checked !== false;
+
+  let groups = findDuplicateItemGroups(incSim);
+  if (q) {
+    groups = groups.filter(g => g.items.some(it => it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q)));
+  }
+
+  if (badge) badge.textContent = `${groups.length} duplicate/similar groups mile`;
+  if (!groups.length) {
+    container.innerHTML = `<div style="padding:20px; text-align:center; color:#16a34a; font-weight:700;">✅ Koi duplicate ya milta-julta item nahi mila!</div>`;
+    return;
+  }
+
+  const cats = getCategoryNamesList();
+  container.innerHTML = groups.map((g, gIdx) => {
+    const keepId = g.items[0].id;
+    const isExact = g.type === "EXACT";
+    const rowsHtml = g.items.map((it, idx) => {
+      const m = computeItemMetrics(it.id);
+      const txCnt = getItemTxCount(it.id);
+      const balStr = m ? formatQty(m.closingQty, it.unit) : ("0 " + it.unit);
+      const catOpts = cats.map(c => `<option value="${escapeHtml(c)}" ${c === it.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+      const mergeBtn = idx > 0
+        ? `<button type="button" class="btn-sm btn-info" onclick="mergeDuplicateItems('${keepId}', '${it.id}')" title="Iski saari entries pehle item mein mila kar is duplicate ko hata dein">Merge → #1</button>`
+        : `<span style="font-size:0.72rem; background:#dcfce7; color:#166534; padding:2px 7px; border-radius:999px; font-weight:700;">Main #1</span>`;
+      return `
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:7px 8px; border-top:1px dashed #e2e8f0; background:#fff;">
+          <input type="text" id="dupName_${it.id}" value="${escapeHtml(it.name)}" style="flex:1; min-width:160px; padding:5px 7px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; font-weight:600;">
+          <select id="dupCat_${it.id}" style="padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.76rem;">${catOpts}</select>
+          <span style="font-size:0.73rem; color:#475569; white-space:nowrap;">Unit: <b>${escapeHtml(it.unit)}</b> | Bal: <b>${escapeHtml(balStr)}</b> | <b>${txCnt}</b> entries</span>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm btn-primary" onclick="saveDupItemEdit('${it.id}')">Save Rename</button>
+            ${mergeBtn}
+            <button type="button" class="btn-sm btn-danger" onclick="deleteDupItemCompletely('${it.id}')">Delete</button>
+          </div>
+        </div>`;
+    }).join("");
+
+    return `
+      <div style="border:1px solid ${isExact ? '#fca5a5' : '#fdba74'}; border-radius:8px; margin-bottom:10px; overflow:hidden; background:#fff;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:${isExact ? '#fee2e2' : '#ffedd5'}; font-size:0.78rem; font-weight:700; color:${isExact ? '#991b1b' : '#9a3412'};">
+          <span>#${gIdx + 1} ${escapeHtml(g.label)} (${g.items.length} items)</span>
+          <span>${isExact ? 'EXACT DUPLICATE' : 'SIMILAR NAME'}</span>
+        </div>
+        ${rowsHtml}
+      </div>`;
+  }).join("");
+}
+
+function saveDupItemEdit(itemId) {
+  const it = getItemById(itemId);
+  if (!it) return;
+  const newName = (document.getElementById(`dupName_${itemId}`)?.value || "").trim();
+  const newCat = document.getElementById(`dupCat_${itemId}`)?.value || it.category;
+  if (!newName) { alert("Item name khali nahi ho sakta."); return; }
+  it.name = newName;
+  it.category = newCat;
+  if (typeof invalidateMetricsCache === "function") invalidateMetricsCache();
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderDuplicateItemsList();
+  if (typeof showToast === "function") showToast(`"${newName}" update ho gaya!`);
+}
+
+function mergeDuplicateItems(keepId, dropId) {
+  const keepItem = getItemById(keepId);
+  const dropItem = getItemById(dropId);
+  if (!keepItem || !dropItem) return;
+  if (!confirm(`"${dropItem.name}" ki saari entries "${keepItem.name}" mein merge karke "${dropItem.name}" ko delete kar dein?`)) return;
+
+  let moved = 0;
+  appData.transactions.forEach(tx => {
+    if (tx.itemId === dropId) {
+      if (dropItem.unit !== keepItem.unit && typeof convertQtyToBaseUnit === "function") {
+        tx.qty = convertQtyToBaseUnit(Number(tx.qty || 0), dropItem.unit, keepItem.unit);
+      }
+      tx.itemId = keepId;
+      moved++;
+    }
+  });
+
+  appData.deletedSeedNames = appData.deletedSeedNames || [];
+  if (!appData.deletedSeedNames.includes(dropItem.name)) appData.deletedSeedNames.push(dropItem.name);
+  appData.items = appData.items.filter(i => i.id !== dropId);
+
+  if (typeof invalidateMetricsCache === "function") invalidateMetricsCache();
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderDuplicateItemsList();
+  if (typeof showToast === "function") showToast(`Merged! ${moved} entries "${keepItem.name}" mein shift ho gayi.`);
+}
+
+function deleteDupItemCompletely(itemId) {
+  const it = getItemById(itemId);
+  if (!it) return;
+  const txCnt = getItemTxCount(itemId);
+  if (!confirm(`"${it.name}" (${txCnt} entries) ko completely delete karna hai?`)) return;
+
+  appData.recycleBin = appData.recycleBin || [];
+  appData.recycleBin.push({
+    deletedAt: new Date().toISOString(),
+    item: { ...it },
+    transactions: appData.transactions.filter(t => t.itemId === itemId)
+  });
+  appData.transactions = appData.transactions.filter(t => t.itemId !== itemId);
+  appData.deletedSeedNames = appData.deletedSeedNames || [];
+  if (!appData.deletedSeedNames.includes(it.name)) appData.deletedSeedNames.push(it.name);
+  appData.items = appData.items.filter(i => i.id !== itemId);
+
+  if (typeof invalidateMetricsCache === "function") invalidateMetricsCache();
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderDuplicateItemsList();
+  if (typeof showToast === "function") showToast(`"${it.name}" delete ho gaya (Recycle Bin mein safe hai).`);
 }
 
 setTimeout(populateWorkingMonthDropdown, 300);
