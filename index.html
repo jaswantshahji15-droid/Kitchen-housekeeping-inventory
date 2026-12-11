@@ -4385,9 +4385,10 @@ function toggleBulkItem(itemId, checked, defaultQty, baseUnit) {
 function updateBulkItemQty(itemId, val) {
   const num = parseFloat(val);
   const item = getItemById(itemId);
-  const existingUnit = (bulkCheckedMap[itemId] && bulkCheckedMap[itemId].unit) || (item ? item.unit : "pcs");
+  const prev = (bulkCheckedMap[itemId] && typeof bulkCheckedMap[itemId] === "object") ? bulkCheckedMap[itemId] : {};
+  const existingUnit = prev.unit || (item ? item.unit : "pcs");
   if (num > 0) {
-    bulkCheckedMap[itemId] = { qty: num, unit: existingUnit };
+    bulkCheckedMap[itemId] = { ...prev, qty: num, unit: existingUnit };
   } else {
     delete bulkCheckedMap[itemId];
   }
@@ -4424,7 +4425,8 @@ function fillAllAvailableInBulk() {
   Object.keys(bulkCheckedMap).forEach(id => {
     const m = computeItemMetrics(id);
     if (m && m.closingQty > 0) {
-      bulkCheckedMap[id] = { qty: m.closingQty, unit: m.item.unit };
+      const prev = (bulkCheckedMap[id] && typeof bulkCheckedMap[id] === "object") ? bulkCheckedMap[id] : {};
+      bulkCheckedMap[id] = { ...prev, qty: m.closingQty, unit: m.item.unit };
     }
   });
   renderBulkIssueList();
@@ -13670,6 +13672,114 @@ const _origRenderAagV34 = renderAtAGlanceView;
 renderAtAGlanceView = function() {
   _origRenderAagV34();
   setTimeout(syncAagHorizontalScroll, 30);
+};
+
+
+// ==================== V35: AUTO-SYNC TOP "KISKO ISSUE KIYA" FROM SELECTED ITEMS ====================
+let _bulkTopIssuedToAutoFilled = false;
+
+function syncTopBulkIssuedToFromRows(forceIfEmpty) {
+  const topInp = document.getElementById("bulkIssuedToInput");
+  const topSel = document.getElementById("bulkIssuedToSelect");
+  if (!topInp) return "";
+
+  const counts = new Map();
+  let firstNonEmpty = "";
+  Object.keys(bulkCheckedMap).forEach(id => {
+    const e = bulkCheckedMap[id];
+    const p = (e && typeof e === "object" && e.issuedTo) ? String(e.issuedTo).trim() : "";
+    if (p) {
+      if (!firstNonEmpty) firstNonEmpty = p;
+      counts.set(p, (counts.get(p) || 0) + 1);
+    }
+  });
+  (typeof bulkIssueExtraRows !== "undefined" ? bulkIssueExtraRows : []).forEach(r => {
+    const p = (r && r.issuedTo) ? String(r.issuedTo).trim() : "";
+    if (p) {
+      if (!firstNonEmpty) firstNonEmpty = p;
+      counts.set(p, (counts.get(p) || 0) + 1);
+    }
+  });
+
+  let bestPerson = firstNonEmpty;
+  let maxCnt = 0;
+  counts.forEach((c, p) => {
+    if (c > maxCnt) { maxCnt = c; bestPerson = p; }
+  });
+
+  const curVal = topInp.value.trim();
+  if ((!curVal || _bulkTopIssuedToAutoFilled || forceIfEmpty) && bestPerson) {
+    if (!curVal || _bulkTopIssuedToAutoFilled) {
+      topInp.value = bestPerson;
+      _bulkTopIssuedToAutoFilled = true;
+      if (topSel) {
+        const hasOpt = [...topSel.options].some(o => o.value === bestPerson);
+        topSel.value = hasOpt ? bestPerson : "";
+      }
+    }
+  } else if (!bestPerson && _bulkTopIssuedToAutoFilled) {
+    topInp.value = "";
+    _bulkTopIssuedToAutoFilled = false;
+    if (topSel) topSel.value = "";
+  }
+  return topInp.value.trim();
+}
+
+(function bindTopIssuedToManualFlag() {
+  const inp = document.getElementById("bulkIssuedToInput");
+  const sel = document.getElementById("bulkIssuedToSelect");
+  if (inp && !inp._v35Bound) {
+    inp._v35Bound = true;
+    inp.addEventListener("input", () => { _bulkTopIssuedToAutoFilled = false; });
+  }
+  if (sel && !sel._v35Bound) {
+    sel._v35Bound = true;
+    sel.addEventListener("change", () => { _bulkTopIssuedToAutoFilled = false; });
+  }
+})();
+
+const _origUpdateBiPersonV35 = updateBulkIssueItemPerson;
+updateBulkIssueItemPerson = function(itemId, personVal) {
+  _origUpdateBiPersonV35(itemId, personVal);
+  syncTopBulkIssuedToFromRows();
+};
+
+const _origUpdateExtraBiV35 = updateExtraBulkIssueRow;
+updateExtraBulkIssueRow = function(uid, field, val) {
+  _origUpdateExtraBiV35(uid, field, val);
+  if (field === "issuedTo") syncTopBulkIssuedToFromRows();
+};
+
+const _origApplyPasteV35 = applyExcelPasteToBulk;
+applyExcelPasteToBulk = function(mode) {
+  _origApplyPasteV35(mode);
+  if (mode === "issue") syncTopBulkIssuedToFromRows();
+};
+
+const _origRenderBiV35 = renderBulkIssueList;
+renderBulkIssueList = function() {
+  _origRenderBiV35();
+  syncTopBulkIssuedToFromRows();
+};
+
+const _origOpenBiV35 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  _bulkTopIssuedToAutoFilled = false;
+  _origOpenBiV35();
+};
+
+const _origClearBiV35 = clearBulkSelection;
+clearBulkSelection = function() {
+  _bulkTopIssuedToAutoFilled = false;
+  const topInp = document.getElementById("bulkIssuedToInput");
+  if (topInp && _bulkTopIssuedToAutoFilled) topInp.value = "";
+  _origClearBiV35();
+};
+
+const _origSubmitBiV35 = submitBulkIssue;
+submitBulkIssue = function() {
+  syncTopBulkIssuedToFromRows(true);
+  _origSubmitBiV35();
 };
 
 setTimeout(populateWorkingMonthDropdown, 300);
