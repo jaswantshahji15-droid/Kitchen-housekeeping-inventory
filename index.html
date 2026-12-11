@@ -379,6 +379,11 @@
     min-width: 140px;
   }
   .table-wrap { overflow-x: auto; }
+#atAGlanceContainer { max-height: 68vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+#atAGlanceContainer::-webkit-scrollbar, #aagTopScrollSync::-webkit-scrollbar { height: 12px; width: 10px; }
+#atAGlanceContainer::-webkit-scrollbar-track, #aagTopScrollSync::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 6px; }
+#atAGlanceContainer::-webkit-scrollbar-thumb, #aagTopScrollSync::-webkit-scrollbar-thumb { background: #64748b; border-radius: 6px; }
+#atAGlanceContainer::-webkit-scrollbar-thumb:hover, #aagTopScrollSync::-webkit-scrollbar-thumb:hover { background: #334155; }
   table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
   th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
   th { background: #f8fafc; color: #334155; font-weight: 700; position: sticky; top: 0; }
@@ -2358,6 +2363,13 @@
           <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromAag()">Edit Selected (<span id="aagMultiEditCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-danger" onclick="removeSelectedAagEntries()">Remove Entries (<span id="aagMultiRemCnt">0</span>)</button>
         </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; margin-bottom:5px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; padding:4px 6px;">
+        <button type="button" class="btn-sm btn-secondary" onclick="scrollAagHoriz(-320)" title="Left Scroll" style="padding:2px 8px; font-size:0.74rem; white-space:nowrap;">◀ Left</button>
+        <div id="aagTopScrollSync" style="flex:1; overflow-x:auto; overflow-y:hidden; height:16px;">
+          <div id="aagTopScrollSyncInner" style="height:1px;"></div>
+        </div>
+        <button type="button" class="btn-sm btn-primary" onclick="scrollAagHoriz(320)" title="Right Scroll (Balance Stock)" style="padding:2px 8px; font-size:0.74rem; white-space:nowrap;">Right (Balance) ▶</button>
       </div>
       <div class="table-wrap" id="atAGlanceContainer"></div>
     </div>
@@ -13620,6 +13632,44 @@ submitBulkPurchase = function() {
   refreshAllViews();
   backToDashboardView();
   if (typeof showToast === "function") showToast(`${savedCount} purchase entries save ho gayi!`);
+};
+
+
+// ==================== V34: AT-A-GLANCE TOP + BOTTOM HORIZONTAL SCROLLBAR SYNC ====================
+function scrollAagHoriz(delta) {
+  const c = document.getElementById("atAGlanceContainer");
+  if (!c) return;
+  c.scrollBy({ left: delta, behavior: "smooth" });
+}
+
+function syncAagHorizontalScroll() {
+  const c = document.getElementById("atAGlanceContainer");
+  const top = document.getElementById("aagTopScrollSync");
+  const inner = document.getElementById("aagTopScrollSyncInner");
+  if (!c || !top || !inner) return;
+  inner.style.width = Math.max(c.scrollWidth || 0, c.clientWidth || 0) + "px";
+  if (!top._aagSyncBound) {
+    top._aagSyncBound = true;
+    let lock = false;
+    top.addEventListener("scroll", () => {
+      if (lock) return;
+      lock = true;
+      c.scrollLeft = top.scrollLeft;
+      lock = false;
+    });
+    c.addEventListener("scroll", () => {
+      if (lock) return;
+      lock = true;
+      top.scrollLeft = c.scrollLeft;
+      lock = false;
+    });
+  }
+}
+
+const _origRenderAagV34 = renderAtAGlanceView;
+renderAtAGlanceView = function() {
+  _origRenderAagV34();
+  setTimeout(syncAagHorizontalScroll, 30);
 };
 
 setTimeout(populateWorkingMonthDropdown, 300);
