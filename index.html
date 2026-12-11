@@ -9242,7 +9242,7 @@ function setupPwaManifestAndIcon() {
       display: "standalone",
       background_color: "#1e3a8a",
       theme_color: "#1e3a8a",
-      orientation: "portrait-primary",
+      orientation: "any",
       icons: [
         { src: iconDataUrl, sizes: "192x192", type: "image/png", purpose: "any maskable" },
         { src: iconDataUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -14608,6 +14608,33 @@ function deleteDupItemCompletely(itemId) {
   renderDuplicateItemsList();
   if (typeof showToast === "function") showToast(`"${it.name}" delete ho gaya (Recycle Bin mein safe hai).`);
 }
+
+
+// ==================== V38: MOBILE VIEWPORT / DESKTOP-SITE AUTO-ZOOM & LANDSCAPE FIX ====================
+function checkAndFixMobileDesktopSiteZoom() {
+  const isMobileMode = document.body.classList.contains("mobile-mode");
+  const dpr = window.devicePixelRatio || 1;
+  const minScreen = Math.min(window.screen.width || 9999, window.screen.height || 9999);
+  const estPhoneCssW = (minScreen > 600 && dpr > 1.5) ? (minScreen / dpr) : minScreen;
+  const isPhoneDevice = estPhoneCssW > 0 && estPhoneCssW <= 540;
+  const forcedDesktopViewport = window.innerWidth >= 850;
+
+  if (isMobileMode && isPhoneDevice && forcedDesktopViewport) {
+    const scale = Math.min(2.45, Math.max(1.6, Number((window.innerWidth / 400).toFixed(2))));
+    document.documentElement.style.zoom = String(scale);
+  } else {
+    document.documentElement.style.zoom = "";
+  }
+}
+
+const _origApplyViewModeV38 = applyViewMode;
+applyViewMode = function(mode) {
+  _origApplyViewModeV38(mode);
+  checkAndFixMobileDesktopSiteZoom();
+};
+window.addEventListener("resize", () => { checkAndFixMobileDesktopSiteZoom(); });
+window.addEventListener("orientationchange", () => { setTimeout(checkAndFixMobileDesktopSiteZoom, 220); });
+setTimeout(checkAndFixMobileDesktopSiteZoom, 150);
 
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
