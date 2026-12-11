@@ -384,6 +384,11 @@
 #atAGlanceContainer::-webkit-scrollbar-track, #aagTopScrollSync::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 6px; }
 #atAGlanceContainer::-webkit-scrollbar-thumb, #aagTopScrollSync::-webkit-scrollbar-thumb { background: #64748b; border-radius: 6px; }
 #atAGlanceContainer::-webkit-scrollbar-thumb:hover, #aagTopScrollSync::-webkit-scrollbar-thumb:hover { background: #334155; }
+.aag-col-selected { background: #dbeafe !important; box-shadow: inset 0 3px 0 #2563eb !important; color: #1e3a8a !important; }
+.aag-row-selected td { background-color: #eff6ff !important; outline: 1px solid #93c5fd; }
+.aag-excel-sel-bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#f0f9ff; border:1px solid #bae6fd; border-radius:7px; padding:6px 9px; margin-bottom:6px; font-size:0.75rem; }
+.aag-excel-sel-bar .sep { width:1px; height:18px; background:#bae6fd; margin:0 2px; }
+
   table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
   th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
   th { background: #f8fafc; color: #334155; font-weight: 700; position: sticky; top: 0; }
@@ -1191,6 +1196,7 @@
         <button class="btn btn-sm btn-secondary" onclick="openHighlightColorsModal()">Highlight Colors</button>
         <button class="btn btn-sm btn-success" onclick="openBulkAddItemsPage()">+ Bulk Add Items</button>
         <button class="btn btn-sm btn-edit" onclick="openBulkEditItemsPage(false)">Bulk Edit Items</button>
+      <button class="btn btn-sm btn-info" onclick="openBulkUnitManagerPage()" style="font-weight:700;">⚖️ Bulk Change Units</button>
         <button class="btn btn-sm btn-del" onclick="openRemoveItemsPage()">Remove Items</button>
         <button class="btn btn-sm btn-secondary" onclick="openManageCategoriesModal()">Manage Categories</button>
         <button class="btn btn-sm btn-secondary" onclick="openRecipientsModal()">Manage Issued-To List</button>
@@ -1673,6 +1679,44 @@
         <button type="button" class="btn btn-success" onclick="submitBulkAddItems()">Save All New Items</button>
       </div>
     </div>
+</div>
+
+<div class="full-entry-page" id="bulkUnitManagerPage">
+  <div class="card-header">
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Dashboard</button>
+      <h2 style="margin:0;">⚖️ Bulk Change Units — Sabhi Jagah Auto-Update</h2>
+    </div>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="backToDashboardView()">Close</button>
+  </div>
+  <div style="font-size:0.78rem; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+    <b>Note:</b> Yahan kisi bhi item ki <b>Base Unit</b> (e.g. <code>gm → kg</code>, <code>ml → ltr</code>, <code>pcs → pkt</code>) change karne par purani saari entries (Opening, Purchase, Issue, Balance) automatically convert aur update ho jayengi.
+  </div>
+  <div class="filter-bar" style="margin-bottom:8px;">
+    <select id="bumCatFilter" onchange="renderBulkUnitManagerList()">
+      <option value="ALL">All Categories</option>
+    </select>
+    <input type="text" id="bumSearchInput" placeholder="Search item name..." oninput="debouncedCall('bum', renderBulkUnitManagerList, 140)">
+    <label style="display:flex; align-items:center; gap:5px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+      <input type="checkbox" id="bumAutoConvertChk" checked> Auto-Convert Old Entries (e.g. 1000 gm → 1 kg)
+    </label>
+  </div>
+  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.78rem;">
+    <button type="button" class="btn-sm btn-secondary" onclick="toggleAllBumItems(true)">Select All Visible</button>
+    <button type="button" class="btn-sm btn-secondary" onclick="toggleAllBumItems(false)">Uncheck All</button>
+    <span style="font-weight:700;">Checked Items ko Set Karein:</span>
+    <select id="bumBatchUnitSelect" style="padding:4px 8px; border:1px solid #94a3b8; border-radius:6px; font-size:0.78rem;"></select>
+    <button type="button" class="btn-sm btn-primary" onclick="applyBatchUnitToCheckedBum()">Apply to Checked</button>
+    <span id="bumChangedCount" style="font-weight:700; color:#0369a1; margin-left:auto;">0 changes pending</span>
+  </div>
+  <div id="bumListContainer" style="max-height:52vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px;"></div>
+  <div class="btn-row" style="justify-content:space-between; margin-top:10px;">
+    <button type="button" class="btn-back-dash" onclick="backToDashboardView()">← Back to Dashboard</button>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-secondary" onclick="backToDashboardView()">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveBulkUnitChanges()">Save All Unit Changes</button>
+    </div>
+  </div>
 </div>
 
 <div class="full-entry-page" id="bulkEditItemsPage">
@@ -2351,6 +2395,20 @@
         </label>
         <label>Width: <input type="range" id="aagColWidthSlider" min="38" max="320" value="120" style="width:85px;" oninput="applySelectedAagColWidth(this.value)"></label>
         <span id="aagColWidthVal" style="color:var(--primary);">120px</span>
+      </div>
+      <div class="aag-excel-sel-bar" id="aagExcelSelBar">
+        <strong style="color:#0369a1;">Excel Select &amp; Auto-Fit:</strong>
+        <button type="button" class="btn-sm btn-secondary" id="btnAagColSelMode" onclick="toggleAagColSelectMode()">Select Cols (OFF)</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="selectAllAagCols(true)">Select All Cols</button>
+        <button type="button" class="btn-sm btn-info" onclick="autoFitAagCols()">Auto-Fit Cols</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="selectAllAagCols(false)">Clear Cols</button>
+        <span class="sep"></span>
+        <button type="button" class="btn-sm btn-secondary" id="btnAagRowSelMode" onclick="toggleAagRowSelectMode()">Select Rows (OFF)</button>
+        <button type="button" class="btn-sm btn-secondary" id="btnAagRowRangeMode" onclick="toggleAagRowRangeMode()" title="Pehli row touch karein, phir last row touch karein — beech ki saari rows select ho jayengi">Range Touch: OFF</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="selectAllAagRows(true)">Select All Rows</button>
+        <button type="button" class="btn-sm btn-info" onclick="autoFitAagRows()">Auto-Fit Rows</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="selectAllAagRows(false)">Clear Rows</button>
+        <span id="aagExcelSelInfo" style="color:#1e40af; font-weight:700;"></span>
       </div>
       <div style="font-size:0.75rem; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:6px 10px; margin-bottom:6px;">
         <b>Smart Edit Active:</b> Table mein kisi bhi item, qty, date, unit, issued-to ya price par click karke wahi se edit karein (sirf us item se related options hi show honge).
@@ -13781,6 +13839,497 @@ submitBulkIssue = function() {
   syncTopBulkIssuedToFromRows(true);
   _origSubmitBiV35();
 };
+
+
+// ==================== V36: EXCEL MULTI-SELECT COLS/ROWS + AUTO-FIT + BULK UNIT MANAGER ====================
+let aagColSelectMode = false;
+let aagRowSelectMode = false;
+let aagRowRangeMode = false;
+let aagSelectedCols = new Set();
+let aagSelectedRows = new Set();
+let _aagLastColClicked = null;
+let _aagLastRowClicked = null;
+
+function updateAagExcelSelInfo() {
+  const bCol = document.getElementById("btnAagColSelMode");
+  const bRow = document.getElementById("btnAagRowSelMode");
+  const bRng = document.getElementById("btnAagRowRangeMode");
+  const info = document.getElementById("aagExcelSelInfo");
+  if (bCol) {
+    bCol.textContent = aagColSelectMode ? "Select Cols (ON)" : "Select Cols (OFF)";
+    bCol.className = aagColSelectMode ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+  if (bRow) {
+    bRow.textContent = aagRowSelectMode ? "Select Rows (ON)" : "Select Rows (OFF)";
+    bRow.className = aagRowSelectMode ? "btn-sm btn-primary" : "btn-sm btn-secondary";
+  }
+  if (bRng) {
+    bRng.textContent = aagRowRangeMode ? "Range Touch: ON" : "Range Touch: OFF";
+    bRng.className = aagRowRangeMode ? "btn-sm btn-warning" : "btn-sm btn-secondary";
+  }
+  if (info) {
+    const parts = [];
+    if (aagSelectedCols.size) parts.push(`${aagSelectedCols.size} cols`);
+    if (aagSelectedRows.size) parts.push(`${aagSelectedRows.size} rows`);
+    info.textContent = parts.length ? `Selected: ${parts.join(", ")} (ab kisi bhi selected col/row ko drag karein!)` : "";
+  }
+}
+
+function toggleAagColSelectMode() {
+  aagColSelectMode = !aagColSelectMode;
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+}
+
+function toggleAagRowSelectMode() {
+  aagRowSelectMode = !aagRowSelectMode;
+  if (!aagRowSelectMode) aagRowRangeMode = false;
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+}
+
+function toggleAagRowRangeMode() {
+  aagRowRangeMode = !aagRowRangeMode;
+  if (aagRowRangeMode) aagRowSelectMode = true;
+  _aagLastRowClicked = null;
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+}
+
+function getAllVisibleAagColKeys() {
+  const keys = [];
+  document.querySelectorAll("#atAGlanceTable thead th .excel-col-grip").forEach(sp => {
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagColResize\(event,'([^']+)'\)/);
+    if (m && !keys.includes(m[1])) keys.push(m[1]);
+  });
+  return keys;
+}
+
+function getAllVisibleAagRowIndices() {
+  const idxs = [];
+  document.querySelectorAll("#atAGlanceTable tbody tr .excel-row-grip").forEach(sp => {
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
+    if (m) idxs.push(parseInt(m[1], 10));
+  });
+  return idxs;
+}
+
+function selectAllAagCols(flag) {
+  aagSelectedCols.clear();
+  if (flag) getAllVisibleAagColKeys().forEach(k => aagSelectedCols.add(k));
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+}
+
+function selectAllAagRows(flag) {
+  aagSelectedRows.clear();
+  if (flag) getAllVisibleAagRowIndices().forEach(i => aagSelectedRows.add(i));
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+}
+
+function autoFitAagCols() {
+  const table = document.getElementById("atAGlanceTable");
+  if (!table) return;
+  const allKeys = getAllVisibleAagColKeys();
+  const targetKeys = aagSelectedCols.size > 0 ? [...aagSelectedCols] : allKeys;
+  const headerThs = [...table.querySelectorAll("thead tr:last-child th")];
+  const bodyRows = [...table.querySelectorAll("tbody tr")];
+
+  targetKeys.forEach(colKey => {
+    let colIndex = -1;
+    headerThs.forEach((th, idx) => {
+      const sp = th.querySelector(".excel-col-grip");
+      if (sp && (sp.getAttribute("onmousedown") || "").includes(`'${colKey}'`)) colIndex = idx;
+    });
+    if (colIndex < 0) return;
+    let maxLen = (headerThs[colIndex].innerText || "").trim().length;
+    bodyRows.slice(0, 120).forEach(tr => {
+      const td = tr.children[colIndex];
+      if (!td) return;
+      const lines = (td.innerText || "").split(/\n/);
+      lines.forEach(ln => { if (ln.trim().length > maxLen) maxLen = ln.trim().length; });
+    });
+    const fontPx = parseInt(document.getElementById("aagFontRange")?.value || "11", 10);
+    const estW = Math.max(42, Math.min(280, Math.round(maxLen * (fontPx * 0.62) + 18)));
+    aagColWidths[colKey] = estW;
+  });
+  renderAtAGlanceView();
+  if (typeof showToast === "function") showToast(`${targetKeys.length} columns Auto-Fit ho gaye!`);
+}
+
+function autoFitAagRows() {
+  const targetRows = aagSelectedRows.size > 0 ? [...aagSelectedRows] : getAllVisibleAagRowIndices();
+  targetRows.forEach(idx => {
+    delete aagRowHeights[idx];
+  });
+  if (aagSelectedRows.size === 0) {
+    aagRowHeights = {};
+    aagGlobalRowH = 22;
+    const rr = document.getElementById("aagRowRange");
+    if (rr) rr.value = 22;
+  }
+  renderAtAGlanceView();
+  // Measure natural height after render & lock clean compact fit
+  const rows = document.querySelectorAll("#atAGlanceTable tbody tr");
+  rows.forEach(tr => {
+    const sp = tr.querySelector(".excel-row-grip");
+    if (!sp) return;
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
+    if (!m) return;
+    const idx = parseInt(m[1], 10);
+    if (aagSelectedRows.size === 0 || aagSelectedRows.has(idx)) {
+      tr.style.height = "auto";
+    }
+  });
+  if (typeof showToast === "function") showToast(`${targetRows.length} rows Auto-Fit ho gayi!`);
+}
+
+function decorateAagForExcelSelect() {
+  const table = document.getElementById("atAGlanceTable");
+  if (!table) return;
+  // Header columns
+  table.querySelectorAll("thead th").forEach(th => {
+    const sp = th.querySelector(".excel-col-grip");
+    if (!sp) return;
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagColResize\(event,'([^']+)'\)/);
+    if (!m) return;
+    const colKey = m[1];
+    th.classList.toggle("aag-col-selected", aagSelectedCols.has(colKey));
+    th.style.cursor = aagColSelectMode ? "pointer" : "";
+    if (!th._aagColSelBound) {
+      th._aagColSelBound = true;
+      th.addEventListener("click", (ev) => {
+        if (!aagColSelectMode || ev.target.classList.contains("excel-col-grip")) return;
+        ev.stopPropagation();
+        if (ev.shiftKey && _aagLastColClicked) {
+          const all = getAllVisibleAagColKeys();
+          const a = all.indexOf(_aagLastColClicked), b = all.indexOf(colKey);
+          if (a >= 0 && b >= 0) {
+            for (let i = Math.min(a, b); i <= Math.max(a, b); i++) aagSelectedCols.add(all[i]);
+          }
+        } else {
+          if (aagSelectedCols.has(colKey)) aagSelectedCols.delete(colKey);
+          else aagSelectedCols.add(colKey);
+        }
+        _aagLastColClicked = colKey;
+        updateAagExcelSelInfo();
+        decorateAagForExcelSelect();
+      });
+    }
+  });
+
+  // Body rows
+  table.querySelectorAll("tbody tr").forEach(tr => {
+    const sp = tr.querySelector(".excel-row-grip");
+    if (!sp) return;
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
+    if (!m) return;
+    const rIdx = parseInt(m[1], 10);
+    tr.classList.toggle("aag-row-selected", aagSelectedRows.has(rIdx));
+    if (!tr._aagRowSelBound) {
+      tr._aagRowSelBound = true;
+      tr.addEventListener("click", (ev) => {
+        if (!aagRowSelectMode || ev.target.classList.contains("excel-row-grip")) return;
+        ev.stopPropagation();
+        if ((aagRowRangeMode || ev.shiftKey) && _aagLastRowClicked !== null) {
+          const lo = Math.min(_aagLastRowClicked, rIdx);
+          const hi = Math.max(_aagLastRowClicked, rIdx);
+          for (let i = lo; i <= hi; i++) aagSelectedRows.add(i);
+          _aagLastRowClicked = null;
+        } else {
+          if (aagSelectedRows.has(rIdx)) aagSelectedRows.delete(rIdx);
+          else aagSelectedRows.add(rIdx);
+          _aagLastRowClicked = rIdx;
+        }
+        updateAagExcelSelInfo();
+        decorateAagForExcelSelect();
+      });
+    }
+  });
+}
+
+// Override startAagColResize & startAagRowResize so multi-selected cols/rows resize TOGETHER!
+startAagColResize = function(e, colKey) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startX = e.touches ? e.touches[0].clientX : e.clientX;
+  const th = e.target.parentElement;
+  const startW = th.getBoundingClientRect().width;
+  const multiActive = aagSelectedCols.size > 0 && aagSelectedCols.has(colKey);
+  const targetKeys = multiActive ? [...aagSelectedCols] : [colKey];
+
+  const allThs = [...document.querySelectorAll("#atAGlanceTable thead th")];
+  const targetThs = allThs.filter(h => {
+    const sp = h.querySelector(".excel-col-grip");
+    if (!sp) return false;
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagColResize\(event,'([^']+)'\)/);
+    return m && targetKeys.includes(m[1]);
+  });
+
+  function onMove(ev) {
+    const curX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const newW = Math.max(36, Math.round(startW + (curX - startX)));
+    targetKeys.forEach(k => { aagColWidths[k] = newW; });
+    targetThs.forEach(h => { h.style.width = newW + "px"; h.style.minWidth = newW + "px"; });
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderAtAGlanceView();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+};
+
+startAagRowResize = function(e, rowIdx) {
+  e.stopPropagation();
+  e.preventDefault();
+  const startY = e.touches ? e.touches[0].clientY : e.clientY;
+  const tr = e.target.closest("tr");
+  const startH = tr ? tr.getBoundingClientRect().height : 26;
+  const multiActive = aagSelectedRows.size > 0 && aagSelectedRows.has(rowIdx);
+  const targetRows = multiActive ? [...aagSelectedRows] : [rowIdx];
+
+  const allTrs = [...document.querySelectorAll("#atAGlanceTable tbody tr")];
+  const targetTrs = allTrs.filter(r => {
+    const sp = r.querySelector(".excel-row-grip");
+    if (!sp) return false;
+    const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
+    return m && targetRows.includes(parseInt(m[1], 10));
+  });
+
+  function onMove(ev) {
+    const curY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    const newH = Math.max(20, Math.round(startH + (curY - startY)));
+    targetRows.forEach(idx => { aagRowHeights[idx] = newH; });
+    targetTrs.forEach(r => { r.style.height = newH + "px"; });
+  }
+  function onUp() {
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", onUp);
+    document.removeEventListener("touchmove", onMove);
+    document.removeEventListener("touchend", onUp);
+    renderAtAGlanceView();
+  }
+  document.addEventListener("mousemove", onMove);
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchmove", onMove, { passive: false });
+  document.addEventListener("touchend", onUp);
+};
+
+const _origRenderAagV36 = renderAtAGlanceView;
+renderAtAGlanceView = function() {
+  _origRenderAagV36();
+  updateAagExcelSelInfo();
+  decorateAagForExcelSelect();
+};
+
+// ==================== BULK UNIT MANAGER ====================
+if (typeof FULL_PAGE_IDS !== "undefined" && !FULL_PAGE_IDS.includes("bulkUnitManagerPage")) {
+  FULL_PAGE_IDS.push("bulkUnitManagerPage");
+}
+
+let bumPendingMap = {}; // { itemId: { checked, newUnit } }
+
+function openBulkUnitManagerPage() {
+  bumPendingMap = {};
+  const catSel = document.getElementById("bumCatFilter");
+  if (catSel) {
+    catSel.innerHTML = `<option value="ALL">All Categories</option>` +
+      getCategoryNamesList().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    catSel.value = selectedCategory !== "ALL" ? selectedCategory : "ALL";
+  }
+  const batchUnitSel = document.getElementById("bumBatchUnitSelect");
+  if (batchUnitSel) {
+    batchUnitSel.innerHTML = appData.units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("") +
+      `<option value="__ADD_NEW__">+ Add New Unit</option>`;
+  }
+  const s = document.getElementById("bumSearchInput");
+  if (s) s.value = "";
+  renderBulkUnitManagerList();
+  openFullPagePanel("bulkUnitManagerPage");
+}
+
+function getUnitConversionFactor(fromUnit, toUnit) {
+  const f = String(fromUnit || "").toLowerCase().trim();
+  const t = String(toUnit || "").toLowerCase().trim();
+  if (!f || !t || f === t) return 1;
+  if (typeof convertQtyToBaseUnit === "function") {
+    const conv = convertQtyToBaseUnit(1, f, t);
+    // Check if units are actually compatible (weight, volume, or count)
+    const w = { kg:1000, gm:1, g:1 };
+    const v = { ltr:1000, l:1000, ml:1 };
+    const c = { pcs:1, pc:1, btl:1, btls:1, bottle:1, nos:1, pkt:1 };
+    if ((f in w && t in w) || (f in v && t in v) || (f in c && t in c)) {
+      return conv;
+    }
+  }
+  return null; // Non-convertible (e.g. gm -> pkt)
+}
+
+function updateBumChangedCount() {
+  let chg = 0;
+  Object.keys(bumPendingMap).forEach(id => {
+    const it = getItemById(id);
+    if (it && bumPendingMap[id].newUnit && bumPendingMap[id].newUnit !== it.unit) chg++;
+  });
+  const el = document.getElementById("bumChangedCount");
+  if (el) el.textContent = `${chg} changes pending`;
+}
+
+function setBumItemChecked(itemId, checked) {
+  const it = getItemById(itemId);
+  if (!it) return;
+  if (!bumPendingMap[itemId]) bumPendingMap[itemId] = { checked: false, newUnit: it.unit };
+  bumPendingMap[itemId].checked = checked;
+}
+
+function changeBumItemUnit(itemId, val) {
+  if (val === "__ADD_NEW__") {
+    const nu = prompt("Nayi Unit likhein (e.g. kg, pkt, box, tray):");
+    if (nu && nu.trim()) {
+      const cleanU = nu.trim().toLowerCase();
+      if (!appData.units.includes(cleanU)) appData.units.push(cleanU);
+      val = cleanU;
+      saveStorage();
+      populateUnitDropdowns();
+    } else {
+      renderBulkUnitManagerList();
+      return;
+    }
+  }
+  const it = getItemById(itemId);
+  if (!it) return;
+  if (!bumPendingMap[itemId]) bumPendingMap[itemId] = { checked: false, newUnit: it.unit };
+  bumPendingMap[itemId].newUnit = val;
+  if (val !== it.unit) bumPendingMap[itemId].checked = true;
+  updateBumChangedCount();
+  renderBulkUnitManagerList();
+}
+
+function toggleAllBumItems(flag) {
+  document.querySelectorAll(".bum-row-chk").forEach(ch => {
+    ch.checked = flag;
+    setBumItemChecked(ch.value, flag);
+  });
+}
+
+function applyBatchUnitToCheckedBum() {
+  let targetU = document.getElementById("bumBatchUnitSelect")?.value || "";
+  if (targetU === "__ADD_NEW__") {
+    const nu = prompt("Nayi Unit likhein (e.g. kg, pkt, box, tray):");
+    if (!nu || !nu.trim()) return;
+    targetU = nu.trim().toLowerCase();
+    if (!appData.units.includes(targetU)) appData.units.push(targetU);
+    saveStorage();
+    populateUnitDropdowns();
+  }
+  let applied = 0;
+  Object.keys(bumPendingMap).forEach(id => {
+    if (bumPendingMap[id].checked) {
+      bumPendingMap[id].newUnit = targetU;
+      applied++;
+    }
+  });
+  if (applied === 0) {
+    alert("Kam se kam 1 item tick/select karein.");
+    return;
+  }
+  renderBulkUnitManagerList();
+  updateBumChangedCount();
+}
+
+function renderBulkUnitManagerList() {
+  const cat = document.getElementById("bumCatFilter")?.value || "ALL";
+  const q = (document.getElementById("bumSearchInput")?.value || "").trim().toLowerCase();
+  const autoConv = document.getElementById("bumAutoConvertChk")?.checked !== false;
+  const container = document.getElementById("bumListContainer");
+  if (!container) return;
+
+  const list = appData.items
+    .filter(i => cat === "ALL" || i.category === cat)
+    .filter(i => !q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q) || i.unit.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (!list.length) {
+    container.innerHTML = `<div style="padding:14px; text-align:center; color:var(--muted);">Koi item nahi mila.</div>`;
+    updateBumChangedCount();
+    return;
+  }
+
+  container.innerHTML = list.map(item => {
+    const st = bumPendingMap[item.id] || { checked: false, newUnit: item.unit };
+    const isChanged = st.newUnit !== item.unit;
+    const m = computeItemMetrics(item.id);
+    const curBal = m ? m.closingQty : 0;
+    let preview = `Bal: ${formatQty(curBal, item.unit)}`;
+    if (isChanged) {
+      const f = autoConv ? getUnitConversionFactor(item.unit, st.newUnit) : 1;
+      const newBal = f !== null ? Number((curBal * f).toFixed(4)) : curBal;
+      preview = `${formatQty(curBal, item.unit)} → <b style="color:#0369a1;">${newBal} ${escapeHtml(st.newUnit)}</b>`;
+    }
+    const opts = appData.units.map(u => `<option value="${escapeHtml(u)}" ${u === st.newUnit ? "selected" : ""}>${escapeHtml(u)}</option>`).join("") +
+      `<option value="__ADD_NEW__">+ Add Unit</option>`;
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:7px 10px; border-bottom:1px solid #e2e8f0; ${isChanged ? 'background:#f0f9ff;' : ''}">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-width:190px; margin:0;">
+          <input type="checkbox" class="bum-row-chk" value="${item.id}" ${st.checked ? "checked" : ""} onchange="setBumItemChecked('${item.id}', this.checked)">
+          <div>
+            <strong>${escapeHtml(item.name)}</strong> <span class="suggestion-cat">${escapeHtml(item.category)}</span>
+            <div style="font-size:0.73rem; color:#475569;">${preview}</div>
+          </div>
+        </label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="font-size:0.73rem; background:#e2e8f0; color:#334155; padding:2px 7px; border-radius:999px; font-weight:700;">Old: ${escapeHtml(item.unit)}</span>
+          <span>→</span>
+          <select onchange="changeBumItemUnit('${item.id}', this.value)" style="padding:4px 8px; border:1px solid ${isChanged ? '#0284c7' : '#cbd5e1'}; border-radius:6px; font-size:0.8rem; font-weight:700;">
+            ${opts}
+          </select>
+        </div>
+      </div>`;
+  }).join("");
+  updateBumChangedCount();
+}
+
+function saveBulkUnitChanges() {
+  const autoConv = document.getElementById("bumAutoConvertChk")?.checked !== false;
+  const changes = [];
+  Object.keys(bumPendingMap).forEach(id => {
+    const it = getItemById(id);
+    const targetU = bumPendingMap[id].newUnit;
+    if (it && targetU && targetU !== it.unit) {
+      changes.push({ item: it, oldUnit: it.unit, newUnit: targetU });
+    }
+  });
+  if (changes.length === 0) {
+    alert("Koi unit change nahi ki gayi hai.");
+    return;
+  }
+  let txUpdated = 0;
+  changes.forEach(ch => {
+    let factor = autoConv ? getUnitConversionFactor(ch.oldUnit, ch.newUnit) : 1;
+    if (factor === null) factor = 1; // Non-convertible fallback keeps numeric quantity 1:1
+    ch.item.unit = ch.newUnit;
+    appData.transactions.forEach(tx => {
+      if (tx.itemId === ch.item.id) {
+        tx.qty = Number((Number(tx.qty || 0) * factor).toFixed(6));
+        txUpdated++;
+      }
+    });
+  });
+  if (typeof invalidateMetricsCache === "function") invalidateMetricsCache();
+  saveStorage();
+  populateUnitDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  backToDashboardView();
+  alert(`${changes.length} items ki unit update ho gayi (${txUpdated} entries sabhi jagah convert/update hui)!`);
+}
 
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
