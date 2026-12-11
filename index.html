@@ -13956,7 +13956,7 @@ function toggleAagRowRangeMode() {
 
 function getAllVisibleAagColKeys() {
   const keys = [];
-  document.querySelectorAll("#atAGlanceTable thead th .excel-col-grip").forEach(sp => {
+  document.querySelectorAll("#atAGlanceContainer table thead th .excel-col-grip").forEach(sp => {
     const m = (sp.getAttribute("onmousedown") || "").match(/startAagColResize\(event,'([^']+)'\)/);
     if (m && !keys.includes(m[1])) keys.push(m[1]);
   });
@@ -13965,7 +13965,7 @@ function getAllVisibleAagColKeys() {
 
 function getAllVisibleAagRowIndices() {
   const idxs = [];
-  document.querySelectorAll("#atAGlanceTable tbody tr .excel-row-grip").forEach(sp => {
+  document.querySelectorAll("#atAGlanceContainer table tbody tr .excel-row-grip").forEach(sp => {
     const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
     if (m) idxs.push(parseInt(m[1], 10));
   });
@@ -14029,7 +14029,7 @@ function autoFitAagRows() {
   }
   renderAtAGlanceView();
   // Measure natural height after render & lock clean compact fit
-  const rows = document.querySelectorAll("#atAGlanceTable tbody tr");
+  const rows = document.querySelectorAll("#atAGlanceContainer table tbody tr");
   rows.forEach(tr => {
     const sp = tr.querySelector(".excel-row-grip");
     if (!sp) return;
@@ -14044,67 +14044,88 @@ function autoFitAagRows() {
 }
 
 function decorateAagForExcelSelect() {
-  const table = document.getElementById("atAGlanceTable");
-  if (!table) return;
-  // Header columns
+  const container = document.getElementById("atAGlanceContainer");
+  const table = container ? container.querySelector("table") : null;
+  if (!container || !table) return;
+
+  // Visual highlight on header columns
   table.querySelectorAll("thead th").forEach(th => {
     const sp = th.querySelector(".excel-col-grip");
     if (!sp) return;
     const m = (sp.getAttribute("onmousedown") || "").match(/startAagColResize\(event,'([^']+)'\)/);
     if (!m) return;
     const colKey = m[1];
+    th.dataset.aagColKey = colKey;
     th.classList.toggle("aag-col-selected", aagSelectedCols.has(colKey));
     th.style.cursor = aagColSelectMode ? "pointer" : "";
-    if (!th._aagColSelBound) {
-      th._aagColSelBound = true;
-      th.addEventListener("click", (ev) => {
-        if (!aagColSelectMode || ev.target.classList.contains("excel-col-grip")) return;
-        ev.stopPropagation();
-        if (ev.shiftKey && _aagLastColClicked) {
-          const all = getAllVisibleAagColKeys();
-          const a = all.indexOf(_aagLastColClicked), b = all.indexOf(colKey);
-          if (a >= 0 && b >= 0) {
-            for (let i = Math.min(a, b); i <= Math.max(a, b); i++) aagSelectedCols.add(all[i]);
-          }
-        } else {
-          if (aagSelectedCols.has(colKey)) aagSelectedCols.delete(colKey);
-          else aagSelectedCols.add(colKey);
-        }
-        _aagLastColClicked = colKey;
-        updateAagExcelSelInfo();
-        decorateAagForExcelSelect();
-      });
-    }
   });
 
-  // Body rows
+  // Visual highlight on body rows
   table.querySelectorAll("tbody tr").forEach(tr => {
     const sp = tr.querySelector(".excel-row-grip");
     if (!sp) return;
     const m = (sp.getAttribute("onmousedown") || "").match(/startAagRowResize\(event,(\d+)\)/);
     if (!m) return;
     const rIdx = parseInt(m[1], 10);
+    tr.dataset.aagRowIdx = String(rIdx);
     tr.classList.toggle("aag-row-selected", aagSelectedRows.has(rIdx));
-    if (!tr._aagRowSelBound) {
-      tr._aagRowSelBound = true;
-      tr.addEventListener("click", (ev) => {
-        if (!aagRowSelectMode || ev.target.classList.contains("excel-row-grip")) return;
-        ev.stopPropagation();
-        if ((aagRowRangeMode || ev.shiftKey) && _aagLastRowClicked !== null) {
-          const lo = Math.min(_aagLastRowClicked, rIdx);
-          const hi = Math.max(_aagLastRowClicked, rIdx);
-          for (let i = lo; i <= hi; i++) aagSelectedRows.add(i);
-          _aagLastRowClicked = null;
-        } else {
-          if (aagSelectedRows.has(rIdx)) aagSelectedRows.delete(rIdx);
-          else aagSelectedRows.add(rIdx);
-          _aagLastRowClicked = rIdx;
-        }
-        updateAagExcelSelInfo();
-        decorateAagForExcelSelect();
-      });
-    }
   });
+
+  // Capture-phase delegation so Select Rows / Select Cols intercepts BEFORE inline td onclick (Smart Edit)!
+  if (!container._aagExcelCapBound) {
+    container._aagExcelCapBound = true;
+    container.addEventListener("click", (ev) => {
+      if (ev.target.classList && (ev.target.classList.contains("excel-col-grip") || ev.target.classList.contains("excel-row-grip"))) {
+        return;
+      }
+      // 1) Column Heading Selection
+      const th = ev.target.closest ? ev.target.closest("thead th") : null;
+      if (th && aagColSelectMode) {
+        const colKey = th.dataset.aagColKey;
+        if (colKey) {
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          if (ev.shiftKey && _aagLastColClicked) {
+            const all = getAllVisibleAagColKeys();
+            const a = all.indexOf(_aagLastColClicked), b = all.indexOf(colKey);
+            if (a >= 0 && b >= 0) {
+              for (let i = Math.min(a, b); i <= Math.max(a, b); i++) aagSelectedCols.add(all[i]);
+            }
+          } else {
+            if (aagSelectedCols.has(colKey)) aagSelectedCols.delete(colKey);
+            else aagSelectedCols.add(colKey);
+          }
+          _aagLastColClicked = colKey;
+          updateAagExcelSelInfo();
+          decorateAagForExcelSelect();
+          return;
+        }
+      }
+
+      // 2) Row Selection (intercepts Smart Edit td onclick ONLY when Select Rows is ON)
+      const tr = ev.target.closest ? ev.target.closest("tbody tr") : null;
+      if (tr && aagRowSelectMode) {
+        const rIdxStr = tr.dataset.aagRowIdx;
+        if (rIdxStr !== undefined && rIdxStr !== "") {
+          const rIdx = parseInt(rIdxStr, 10);
+          ev.stopImmediatePropagation();
+          ev.preventDefault();
+          if ((aagRowRangeMode || ev.shiftKey) && _aagLastRowClicked !== null) {
+            const lo = Math.min(_aagLastRowClicked, rIdx);
+            const hi = Math.max(_aagLastRowClicked, rIdx);
+            for (let i = lo; i <= hi; i++) aagSelectedRows.add(i);
+            _aagLastRowClicked = null;
+          } else {
+            if (aagSelectedRows.has(rIdx)) aagSelectedRows.delete(rIdx);
+            else aagSelectedRows.add(rIdx);
+            _aagLastRowClicked = rIdx;
+          }
+          updateAagExcelSelInfo();
+          decorateAagForExcelSelect();
+        }
+      }
+    }, true);
+  }
 }
 
 // Override startAagColResize & startAagRowResize so multi-selected cols/rows resize TOGETHER!
@@ -14117,7 +14138,7 @@ startAagColResize = function(e, colKey) {
   const multiActive = aagSelectedCols.size > 0 && aagSelectedCols.has(colKey);
   const targetKeys = multiActive ? [...aagSelectedCols] : [colKey];
 
-  const allThs = [...document.querySelectorAll("#atAGlanceTable thead th")];
+  const allThs = [...document.querySelectorAll("#atAGlanceContainer table thead th")];
   const targetThs = allThs.filter(h => {
     const sp = h.querySelector(".excel-col-grip");
     if (!sp) return false;
@@ -14153,7 +14174,7 @@ startAagRowResize = function(e, rowIdx) {
   const multiActive = aagSelectedRows.size > 0 && aagSelectedRows.has(rowIdx);
   const targetRows = multiActive ? [...aagSelectedRows] : [rowIdx];
 
-  const allTrs = [...document.querySelectorAll("#atAGlanceTable tbody tr")];
+  const allTrs = [...document.querySelectorAll("#atAGlanceContainer table tbody tr")];
   const targetTrs = allTrs.filter(r => {
     const sp = r.querySelector(".excel-row-grip");
     if (!sp) return false;
