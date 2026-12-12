@@ -1182,6 +1182,7 @@
   <h1>Homestay Inventory</h1>
   <div class="header-actions">
     <button class="btn-view-mode" id="viewModeToggleBtn" onclick="toggleViewMode()" title="Switch Mobile / Desktop View">📱 Mobile View</button>
+    <button class="btn-view-mode" id="rotateLandscapeBtn" onclick="toggleLandscapeLock()" title="Landscape / Auto-Rotate">🔄 Landscape</button>
     <button class="btn-install-pwa" id="pwaInstallBtn" onclick="triggerPwaInstall()" title="Install as Android/Desktop App">Install App</button>
     <button class="bell-btn" style="background:#0284c7;" onclick="openAvailableStockView()" title="View Available Stock">Available Stock</button>
     <button class="bell-btn" onclick="openLowStockModal()" title="Low Stock Alerts">
@@ -4368,7 +4369,15 @@ function saveQuickCellEdit(e) {
   const item = getItemById(itemId);
   if (!item) return;
 
-  const baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
+  let baseQty = rawQty;
+  if (isStrictUnitCompatible(chosenUnit, item.unit)) {
+    baseQty = convertQtyToBaseUnit(rawQty, chosenUnit, item.unit);
+  } else if (chosenUnit.toLowerCase() !== (item.unit || "").toLowerCase()) {
+    if (confirm(`"${item.name}" ki purani Base Unit "${item.unit}" hai.\n\nKya aap is item ki Base Unit "${chosenUnit}" par update karna chahte hain?`)) {
+      item.unit = chosenUnit;
+    }
+    baseQty = rawQty;
+  }
 
   if (txId) {
     const idx = appData.transactions.findIndex(t => t.id === txId);
@@ -9242,7 +9251,7 @@ function setupPwaManifestAndIcon() {
       display: "standalone",
       background_color: "#1e3a8a",
       theme_color: "#1e3a8a",
-      orientation: "any",
+      // orientation omitted so device auto-rotate works freely
       icons: [
         { src: iconDataUrl, sizes: "192x192", type: "image/png", purpose: "any maskable" },
         { src: iconDataUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }
@@ -9263,7 +9272,7 @@ function setupPwaManifestAndIcon() {
 function registerPwaServiceWorker() {
   if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
     const swCode = `
-      const CACHE_NAME = 'homestay-inv-pwa-v1';
+      const CACHE_NAME = 'homestay-inv-pwa-v2';
       self.addEventListener('install', (e) => { self.skipWaiting(); });
       self.addEventListener('activate', (e) => { e.waitUntil(clients.claim()); });
       self.addEventListener('fetch', (e) => {
@@ -11655,7 +11664,7 @@ function renderAagSmartEditModal() {
   });
 
   const body = document.getElementById("aagEditBody");
-  const strictUnits = getStrictItemUnits(item.unit);
+  const strictUnits = getAvailableUnits();
   const today = new Date().toISOString().split("T")[0];
 
   if (aagEditState.tab === "OPENING") {
@@ -11676,8 +11685,8 @@ function renderAagSmartEditModal() {
           <input type="date" id="aagTxDate" value="${tx ? tx.date : today}">
         </div>
         <div class="form-group">
-          <label>Unit (Sirf Item Compatible) *</label>
-          <select id="aagTxUnit" onchange="onAagTxCalc('UNIT')">${unitOpts}</select>
+          <label>Unit (All Units / + Add New) *</label>
+          <select id="aagTxUnit" onchange="if(onAagUnitSelectChange(this)) onAagTxCalc('UNIT')">${unitOpts}<option value="__ADD_UNIT__">+ Add New Unit...</option></select>
         </div>
         <div class="form-group">
           <label>Opening Qty *</label>
@@ -11736,8 +11745,8 @@ function renderAagSmartEditModal() {
           <input type="date" id="aagTxDate" value="${tx ? tx.date : today}">
         </div>
         <div class="form-group">
-          <label>Unit (Sirf Item Compatible) *</label>
-          <select id="aagTxUnit" onchange="onAagTxCalc('UNIT')">${unitOpts}</select>
+          <label>Unit (All Units / + Add New) *</label>
+          <select id="aagTxUnit" onchange="if(onAagUnitSelectChange(this)) onAagTxCalc('UNIT')">${unitOpts}<option value="__ADD_UNIT__">+ Add New Unit...</option></select>
         </div>
         <div class="form-group">
           <label>Purchase Qty *</label>
@@ -11811,8 +11820,8 @@ function renderAagSmartEditModal() {
           <input type="number" step="any" id="aagTxQty" value="${qtyVal}" placeholder="e.g. 1" oninput="onAagOutwardQtyChange()">
         </div>
         <div class="form-group">
-          <label>Unit (Sirf Item Compatible) *</label>
-          <select id="aagTxUnit" onchange="onAagOutwardQtyChange()">${unitOpts}</select>
+          <label>Unit (All Units / + Add New) *</label>
+          <select id="aagTxUnit" onchange="if(onAagUnitSelectChange(this)) onAagOutwardQtyChange()">${unitOpts}<option value="__ADD_UNIT__">+ Add New Unit...</option></select>
         </div>
         <div class="form-group">
           <label>Issued To (Saved List) *</label>
@@ -11856,7 +11865,7 @@ function renderAagSmartEditModal() {
         </div>
         <div class="form-group">
           <label>Base Unit *</label>
-          <select id="aagMasterUnit">${unitOpts}</select>
+          <select id="aagMasterUnit" onchange="onAagUnitSelectChange(this)">${unitOpts}<option value="__ADD_UNIT__">+ Add New Unit...</option></select>
         </div>
         <div class="form-group" style="grid-column:1/-1;">
           <label>Low Stock Alert Limit (${escapeHtml(item.unit)})</label>
@@ -11936,8 +11945,8 @@ function saveAagSmartTx(mode) {
   const note = (document.getElementById("aagTxNote")?.value || "").trim();
 
   if (!date) { alert("⚠️ Alert: Sahi Date select karein!"); return; }
-  if (!isStrictUnitCompatible(chosenUnit, item.unit)) {
-    alert(`⚠️ Alert: Unit "${chosenUnit}" is item (${item.name} - ${item.unit}) se match nahi karti!`);
+  if (!chosenUnit || chosenUnit === "__ADD_UNIT__") {
+    alert("⚠️ Alert: Sahi Unit select karein!");
     return;
   }
   if (isNaN(rawQty) || rawQty <= 0) {
@@ -14658,6 +14667,56 @@ applyViewMode = function(mode) {
 window.addEventListener("resize", () => { checkAndFixMobileDesktopSiteZoom(); });
 window.addEventListener("orientationchange", () => { setTimeout(checkAndFixMobileDesktopSiteZoom, 220); });
 setTimeout(checkAndFixMobileDesktopSiteZoom, 150);
+
+
+// ==================== V41: SMART EDIT ALL UNITS + ADD NEW UNIT ====================
+function onAagUnitSelectChange(sel) {
+  if (!sel || sel.value !== "__ADD_UNIT__") return true;
+  const nu = prompt("Nayi Unit ka naam likhein (e.g. pkt, box, tray, jar, dozen):");
+  if (nu && nu.trim()) {
+    const clean = nu.trim().toLowerCase();
+    if (!appData.units.includes(clean)) appData.units.push(clean);
+    saveStorage();
+    if (typeof populateUnitDropdowns === "function") populateUnitDropdowns();
+    const opt = document.createElement("option");
+    opt.value = clean;
+    opt.textContent = clean;
+    sel.insertBefore(opt, sel.lastElementChild);
+    sel.value = clean;
+    return true;
+  } else {
+    const item = getItemById(aagEditState.itemId);
+    sel.value = item ? item.unit : (appData.units[0] || "pcs");
+    return false;
+  }
+}
+
+
+// ==================== V42: UNLOCK ORIENTATION ON BOOT + 1-TAP LANDSCAPE BUTTON ====================
+try {
+  if (screen.orientation && typeof screen.orientation.unlock === "function") {
+    screen.orientation.unlock();
+  }
+} catch (e) {}
+
+async function toggleLandscapeLock() {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === "function") {
+      const curType = screen.orientation.type || "";
+      if (curType.startsWith("landscape")) {
+        screen.orientation.unlock();
+        if (typeof showToast === "function") showToast("Auto-Rotate (Portrait/Landscape) ON!");
+      } else {
+        await screen.orientation.lock("landscape");
+        if (typeof showToast === "function") showToast("Landscape Mode ON!");
+      }
+      return;
+    }
+  } catch (err) {
+    // Fallback message if old installed WebAPK blocks orientation lock
+  }
+  alert("Agar aapne purana Home Screen app icon install kiya tha, toh us purane icon ko delete karke Chrome browser mein URL kholein (ya dubara Install App karein) — phir Auto-Rotate 100% kaam karega!");
+}
 
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
