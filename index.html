@@ -11151,19 +11151,32 @@ getAtAGlanceData = function() {
   const data = _origGetAagDataV25();
   if (selectedCategory === "ALL") {
     const ex = getExtraChargesTotals();
-    ex.list.forEach((c, i) => {
+    ex.list.forEach((c) => {
       const parts = [];
       if (c.handling > 0) parts.push(`Handling ₹${c.handling}`);
       if (c.service > 0) parts.push(`Service ₹${c.service}`);
       if (c.surge > 0) parts.push(`Surge ₹${c.surge}`);
-      data.purchaseRows.push({
-        sno: data.purchaseRows.length + 1,
-        date: formatDateDDMMYYYY(c.date),
-        item: `Order Charges (${parts.join(", ")}) - ${c.vendor || ""}`,
-        qty: "1",
-        unit: "bill",
-        price: Number((c.total || 0).toFixed(2))
-      });
+      const label = `Order Charges (${parts.join(", ")}) - ${c.vendor || ""}`;
+      if (c.type === "ISSUE") {
+        data.outwardRows.push({
+          sno: data.outwardRows.length + 1,
+          date: formatDateDDMMYYYY(c.date),
+          item: label,
+          qty: "1",
+          unit: "bill",
+          issuedTo: c.vendor || "Extra Charges",
+          amount: Number((c.total || 0).toFixed(2))
+        });
+      } else {
+        data.purchaseRows.push({
+          sno: data.purchaseRows.length + 1,
+          date: formatDateDDMMYYYY(c.date),
+          item: label,
+          qty: "1",
+          unit: "bill",
+          price: Number((c.total || 0).toFixed(2))
+        });
+      }
     });
   }
   return data;
@@ -11175,9 +11188,19 @@ refreshAllViews = function() {
   if (selectedCategory === "ALL") {
     const ex = getExtraChargesTotals();
     if (ex.total > 0) {
+      let purEx = 0, issEx = 0;
+      ex.list.forEach(c => {
+        if (c.type === "ISSUE") issEx += Number(c.total) || 0;
+        else purEx += Number(c.total) || 0;
+      });
       const fin = computeCategoryFinancials("ALL");
-      document.getElementById("statPurchaseAmount").textContent = "₹" + (fin.pur + ex.total).toFixed(2);
-      document.getElementById("statOpeningSub").textContent = `Items: ₹${fin.pur.toFixed(0)} + Charges: ₹${ex.total.toFixed(0)}`;
+      if (purEx > 0) {
+        document.getElementById("statPurchaseAmount").textContent = "₹" + (fin.pur + purEx).toFixed(2);
+        document.getElementById("statOpeningSub").textContent = `Items: ₹${fin.pur.toFixed(0)} + Charges: ₹${purEx.toFixed(0)}`;
+      }
+      if (issEx > 0) {
+        document.getElementById("statIssuedAmount").textContent = "₹" + (fin.iss + issEx).toFixed(2);
+      }
     }
   }
 };
@@ -14775,6 +14798,56 @@ submitBulkIssue = function() {
     saveStorage();
     refreshAllViews();
   }
+};
+
+
+// ==================== V44: AT-A-GLANCE GRAND TOTALS FOOTER & EXTRA CHARGES BREAKDOWN ====================
+const _origRenderAagV44 = renderAtAGlanceView;
+renderAtAGlanceView = function() {
+  _origRenderAagV44();
+  const container = document.getElementById("atAGlanceContainer");
+  const table = container ? container.querySelector("table") : null;
+  if (!container || !table) return;
+
+  const fullData = getAtAGlanceData();
+  const purTotal = fullData.purchaseRows.reduce((s, r) => s + (Number(r.price) || 0), 0);
+  const issTotal = fullData.outwardRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const balTotal = fullData.balanceRows.reduce((s, r) => s + (Number(r.val) || 0), 0);
+
+  const ex = (typeof getExtraChargesTotals === "function") ? getExtraChargesTotals() : { h: 0, s: 0, sg: 0, total: 0, list: [] };
+  let purEx = 0, issEx = 0;
+  (ex.list || []).forEach(c => {
+    if (c.type === "ISSUE") issEx += Number(c.total) || 0;
+    else purEx += Number(c.total) || 0;
+  });
+
+  let oldSum = document.getElementById("aagGrandTotalStrip");
+  if (oldSum) oldSum.remove();
+
+  const chgText = ex.total > 0
+    ? ` | Extra Charges: <b>₹${ex.total.toFixed(2)}</b> (Handling ₹${ex.h.toFixed(2)}, Service ₹${ex.s.toFixed(2)}, Surge ₹${ex.sg.toFixed(2)})`
+    : "";
+
+  const stripHtml = `<div id="aagGrandTotalStrip" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#eff6ff; border:1px solid #93c5fd; border-radius:7px; padding:7px 10px; margin-bottom:6px; font-size:0.78rem; color:#1e3a8a;">
+    <span><b>At-a-Glance Total:</b></span>
+    <span>Purchase Total: <b>₹${purTotal.toFixed(2)}</b>${purEx > 0 ? ` (incl. ₹${purEx.toFixed(2)} charges)` : ""}</span>
+    <span>Outward Total: <b>₹${issTotal.toFixed(2)}</b>${issEx > 0 ? ` (incl. ₹${issEx.toFixed(2)} charges)` : ""}</span>
+    <span>Balance Total: <b>₹${balTotal.toFixed(2)}</b></span>
+    <span>${chgText}</span>
+  </div>`;
+  container.insertAdjacentHTML("beforebegin", stripHtml);
+
+  // Also append a Grand Total tfoot row at the bottom of the table
+  const colCount = table.querySelector("thead tr:last-child")?.children.length || 1;
+  const oldTfoot = table.querySelector("tfoot");
+  if (oldTfoot) oldTfoot.remove();
+  const tfoot = document.createElement("tfoot");
+  tfoot.innerHTML = `<tr style="background:#1e3a8a; color:#fff; font-weight:700; font-size:0.8rem;">
+    <td colspan="${colCount}" style="padding:7px 10px; text-align:left;">
+      GRAND TOTAL — Purchase: ₹${purTotal.toFixed(2)} | Outward/Issued: ₹${issTotal.toFixed(2)} | Balance: ₹${balTotal.toFixed(2)}${ex.total > 0 ? ` | Extra Charges (Handling ₹${ex.h.toFixed(2)} + Service ₹${ex.s.toFixed(2)} + Surge ₹${ex.sg.toFixed(2)}): ₹${ex.total.toFixed(2)}` : ""}
+    </td>
+  </tr>`;
+  table.appendChild(tfoot);
 };
 
 setTimeout(populateWorkingMonthDropdown, 300);
