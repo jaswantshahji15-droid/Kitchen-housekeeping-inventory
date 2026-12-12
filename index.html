@@ -11598,6 +11598,7 @@ function simulateItemBalanceWithChange(itemId, mode, txId, newTxObj) {
 }
 
 function openAagSmartEdit(tab, itemId, txId = "") {
+  if (typeof aagRowSelectMode !== "undefined" && aagRowSelectMode) return;
   const item = getItemById(itemId);
   if (!item) return;
   aagEditState = { itemId, tab: tab || "PURCHASE", txId: txId || "" };
@@ -14106,8 +14107,9 @@ function decorateAagForExcelSelect() {
       const tr = ev.target.closest ? ev.target.closest("tbody tr") : null;
       if (tr && aagRowSelectMode) {
         const rIdxStr = tr.dataset.aagRowIdx;
-        if (rIdxStr !== undefined && rIdxStr !== "") {
-          const rIdx = parseInt(rIdxStr, 10);
+        const rIdx = (rIdxStr !== undefined && rIdxStr !== "") ? parseInt(rIdxStr, 10) : tr.sectionRowIndex;
+        if (!isNaN(rIdx) && rIdx >= 0) {
+          ev.stopPropagation();
           ev.stopImmediatePropagation();
           ev.preventDefault();
           if ((aagRowRangeMode || ev.shiftKey) && _aagLastRowClicked !== null) {
