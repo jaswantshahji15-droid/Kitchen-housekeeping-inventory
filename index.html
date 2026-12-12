@@ -1517,6 +1517,18 @@
         <label>Vender / Bill No. (Optional)</label>
         <input type="text" id="bulkNote" placeholder="e.g. Morning kitchen issue">
       </div>
+      <div class="form-group">
+        <label>Handling Charge (₹)</label>
+        <input type="number" id="biHandlingCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
+      </div>
+      <div class="form-group">
+        <label>Service Charge (₹)</label>
+        <input type="number" id="biServiceCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
+      </div>
+      <div class="form-group">
+        <label>Surge / Delivery Charge (₹)</label>
+        <input type="number" id="biSurgeCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
+      </div>
     </div>
 
     <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
@@ -14717,6 +14729,53 @@ async function toggleLandscapeLock() {
   }
   alert("Agar aapne purana Home Screen app icon install kiya tha, toh us purane icon ko delete karke Chrome browser mein URL kholein (ya dubara Install App karein) — phir Auto-Rotate 100% kaam karega!");
 }
+
+
+// ==================== V43: BULK ISSUE EXTRA CHARGES (HANDLING / SERVICE / SURGE) ====================
+function getBulkIssueExtraCharges() {
+  const h = parseFloat(document.getElementById("biHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("biServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("biSurgeCharge")?.value) || 0;
+  return { h, s, sg, total: Number((h + s + sg).toFixed(2)) };
+}
+
+const _origOpenBiV43 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  ["biHandlingCharge", "biServiceCharge", "biSurgeCharge"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  _origOpenBiV43();
+};
+
+const _origSubmitBiV43 = submitBulkIssue;
+submitBulkIssue = function() {
+  const ex = getBulkIssueExtraCharges();
+  const date = document.getElementById("bulkDate")?.value || new Date().toISOString().split("T")[0];
+  const issuedTo = (document.getElementById("bulkIssuedToInput")?.value || document.getElementById("bulkIssuedToSelect")?.value || "").trim();
+  const note = (document.getElementById("bulkNote")?.value || "").trim();
+  const beforeLen = appData.transactions.length;
+
+  _origSubmitBiV43();
+
+  // Only save extra charges if transactions were actually saved (validation passed)
+  if (appData.transactions.length > beforeLen && ex.total > 0) {
+    ensureExtraChargesArray();
+    appData.extraCharges.push({
+      id: "chg_iss_" + Date.now(),
+      createdAt: Date.now(),
+      date,
+      type: "ISSUE",
+      vendor: issuedTo || note || "Bulk Issue Charges",
+      handling: ex.h,
+      service: ex.s,
+      surge: ex.sg,
+      total: ex.total
+    });
+    saveStorage();
+    refreshAllViews();
+  }
+};
 
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
