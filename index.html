@@ -1288,6 +1288,7 @@
       <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('LAST_MONTH')">Pichla Mahina</button>
       <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('THIS_YEAR')">Is Saal</button>
       <button type="button" class="btn-sm btn-secondary" onclick="quickSetPeriod('LAST_YEAR')">Pichla Saal</button>
+      <button type="button" class="btn-sm" id="btnCarryForwardMonth" onclick="openCarryForwardModal()" style="background:#0d9488; color:#fff; font-weight:700;" title="Pichle mahine ka bacha hua Closing Stock agle mahine ki 1 tarikh ko Opening Stock banaye">📦 Carry Forward Closing → Next Month</button>
       <button type="button" class="btn-sm btn-secondary" onclick="stepWorkingMonth(-1)">← Prev Month</button>
       <button type="button" class="btn-sm btn-secondary" onclick="stepWorkingMonth(1)">Next Month →</button>
     </div>
@@ -15205,13 +15206,15 @@ function openDirectIssueFromPurchase(txIds) {
     const item = (typeof getItemById === "function") ? getItemById(tx.itemId) : (appData.items || []).find(x => x.id === tx.itemId);
     if (!item) return;
     const m = computeItemMetrics(item.id);
+    const txFallbackRate = (Number(tx.qty) > 0 && Number(tx.amount) > 0) ? (Number(tx.amount) / Number(tx.qty)) : 0;
+    const rate = (m && Number(m.avgUnitRate) > 0) ? Number(m.avgUnitRate) : txFallbackRate;
     rows.push({
       txId: tx.id,
       itemId: item.id,
       itemName: item.name,
       baseUnit: item.unit,
-      availQty: m.balQty,
-      avgRate: m.avgRate || 0,
+      availQty: m ? (Number(m.closingQty) || 0) : 0,
+      avgRate: rate,
       qty: Number(tx.qty) || 1,
       unit: item.unit
     });
@@ -15325,7 +15328,8 @@ function confirmDirectIssueFromPurchase() {
   validRows.forEach((r, idx) => {
     const baseQty = (typeof convertQtyToBaseUnit === "function") ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
     const m = computeItemMetrics(r.itemId);
-    const amount = Number((baseQty * (m.avgRate || 0)).toFixed(2));
+    const rate = (m && Number(m.avgUnitRate) > 0) ? Number(m.avgUnitRate) : (Number(r.avgRate) || 0);
+    const amount = Number((baseQty * rate).toFixed(2));
     const tx = {
       id: "tx_di_" + (now + idx),
       createdAt: now + idx,
@@ -15560,6 +15564,228 @@ document.addEventListener("keydown", function(ev) {
   }
 });
 
+
+// ==================== V47: CARRY FORWARD CLOSING -> NEXT MONTH OPENING ====================
+const _origGetTxsByItemMapV47 = getTxsByItemMap;
+getTxsByItemMap = function() {
+  const mode = document.getElementById("globalDateFilterMode")?.value || "ALL";
+  const rawMap = _origGetTxsByItemMapV47();
+  if (mode === "MONTH" || mode === "DATE") return rawMap;
+  // In ALL / YEAR / RANGE views, skip isCarryForward rows so continuous balance is never double-counted
+  const cleanMap = {};
+  Object.keys(rawMap).forEach(itemId => {
+    const filtered = rawMap[itemId].filter(t => !t.isCarryForward);
+    if (filtered.length) cleanMap[itemId] = filtered;
+  });
+  return cleanMap;
+};
+
+function getNextMonthStr(ym) {
+  const [y, m] = String(ym || "").split("-").map(n => parseInt(n, 10));
+  if (!y || !m) return "";
+  const d = new Date(y, m, 1); // m is 1-based, so (y, m, 1) is 1st of next month
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function getPrevMonthStr(ym) {
+  const [y, m] = String(ym || "").split("-").map(n => parseInt(n, 10));
+  if (!y || !m) return "";
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function computeClosingAsOfMonthEnd(fromYm) {
+  const endDate = `${fromYm}-31`;
+  const results = [];
+  (appData.items || []).forEach(item => {
+    // All non-carry-forward txs up to endDate
+    const txs = (appData.transactions || [])
+      .filter(t => t.itemId === item.id && t.date && t.date <= endDate && !t.isCarryForward)
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+
+    let runningQty = 0;
+    let runningVal = 0;
+    txs.forEach(t => {
+      const qty = Number(t.qty) || 0;
+      const amt = Number(t.amount) || 0;
+      if (t.type === "OPENING" || t.type === "PURCHASE") {
+        runningQty += qty;
+        runningVal += amt;
+      } else if (t.type === "ISSUE" || t.type === "BREAKAGE") {
+        const avg = runningQty > 0 ? (runningVal / runningQty) : 0;
+        const cost = amt > 0 ? amt : (qty * avg);
+        runningQty = Math.max(0, runningQty - qty);
+        runningVal = Math.max(0, runningVal - cost);
+      }
+    });
+
+    if (runningQty > 0.0001) {
+      results.push({
+        item,
+        closingQty: Number(runningQty.toFixed(4)),
+        closingVal: Number(Math.max(0, runningVal).toFixed(2))
+      });
+    }
+  });
+  return results;
+}
+
+function openCarryForwardModal() {
+  const now = new Date();
+  const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const mode = document.getElementById("globalDateFilterMode")?.value;
+  let fromYm = getPrevMonthStr(curYm);
+  if (mode === "MONTH") {
+    const y = (document.getElementById("globalFilterYear")?.value || "").trim();
+    const m = document.getElementById("globalFilterMonth")?.value || "";
+    if (y && m) {
+      const selYm = `${y}-${m}`;
+      // If user is already viewing Dec (curYm), default From = Nov (prev month); if viewing Nov, From = Nov
+      fromYm = (selYm === curYm) ? getPrevMonthStr(curYm) : selYm;
+    }
+  }
+  const toYm = getNextMonthStr(fromYm);
+  const fEl = document.getElementById("cfFromMonth");
+  const tEl = document.getElementById("cfToMonth");
+  if (fEl) fEl.value = fromYm;
+  if (tEl) tEl.value = toYm;
+  updateCarryForwardPreview();
+  const modal = document.getElementById("carryForwardModal");
+  if (modal) modal.style.display = "flex";
+}
+
+function closeCarryForwardModal() {
+  const modal = document.getElementById("carryForwardModal");
+  if (modal) modal.style.display = "none";
+}
+
+function updateCarryForwardPreview() {
+  const fromYm = document.getElementById("cfFromMonth")?.value || "";
+  const toYm = document.getElementById("cfToMonth")?.value || "";
+  const box = document.getElementById("cfPreviewBox");
+  if (!box || !fromYm || !toYm) return;
+  const rows = computeClosingAsOfMonthEnd(fromYm);
+  const totVal = rows.reduce((s, r) => s + r.closingVal, 0);
+  const existingCf = (appData.transactions || []).filter(t => t.isCarryForward && t.date === `${toYm}-01`).length;
+  box.innerHTML = `<b>${rows.length} items</b> me bacha hua Closing Stock mila (Total Value: <b>₹${totVal.toFixed(2)}</b>).<br>`
+    + `Yeh sab <b>01-${toYm.split("-")[1]}-${toYm.split("-")[0]}</b> ki Opening Stock entry ban jayenge.`
+    + (existingCf > 0 ? `<div style="margin-top:6px; color:#b45309; font-weight:700;">⚠️ ${toYm} ke liye pehle se ${existingCf} carry-forward entries hain — naya chalane par woh replace ho jayengi (duplicate nahi banega).</div>` : "");
+}
+
+function executeCarryForwardClosing() {
+  const fromYm = document.getElementById("cfFromMonth")?.value || "";
+  const toYm = document.getElementById("cfToMonth")?.value || "";
+  if (!fromYm || !toYm) { alert("From aur To month select karein."); return; }
+  if (toYm <= fromYm) { alert("To Month, From Month ke baad ka hona chahiye!"); return; }
+
+  const rows = computeClosingAsOfMonthEnd(fromYm);
+  if (!rows.length) {
+    alert(`${fromYm} ke end par koi non-zero Closing Stock nahi mila.`);
+    return;
+  }
+
+  const targetDate = `${toYm}-01`;
+  // Remove any previous carry-forward entries for targetDate to avoid duplicates
+  appData.transactions = (appData.transactions || []).filter(t => !(t.isCarryForward && t.date === targetDate));
+
+  const now = Date.now();
+  rows.forEach((r, idx) => {
+    appData.transactions.push({
+      id: "tx_cf_" + (now + idx),
+      createdAt: now + idx,
+      date: targetDate,
+      type: "OPENING",
+      itemId: r.item.id,
+      qty: r.closingQty,
+      amount: r.closingVal,
+      issuedTo: "",
+      note: `Carry Forward from ${fromYm}`,
+      isCarryForward: true
+    });
+  });
+
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  saveStorage();
+  if (typeof populateWorkingMonthDropdown === "function") populateWorkingMonthDropdown();
+  if (typeof selectWorkingMonth === "function") selectWorkingMonth(toYm);
+  refreshAllViews();
+  closeCarryForwardModal();
+  if (typeof showToast === "function") showToast(`${rows.length} items ka Closing Stock ${toYm} ki Opening me carry-forward ho gaya!`);
+}
+
+
+// ==================== V48: AUTO-SYNC CARRY FORWARD ON PAST MONTH EDITS ====================
+let _isSyncingCarryForward = false;
+
+function syncExistingCarryForwards() {
+  if (_isSyncingCarryForward) return false;
+  const txs = appData.transactions || [];
+  if (!txs.some(t => t && t.isCarryForward)) return false;
+
+  _isSyncingCarryForward = true;
+  let changed = false;
+  try {
+    // Collect unique target months (YYYY-MM) that have carry-forward openings, sorted chronologically
+    const targetMap = new Map();
+    txs.forEach(t => {
+      if (t && t.isCarryForward && t.date && t.date.length >= 7) {
+        const toYm = t.date.slice(0, 7);
+        if (!targetMap.has(toYm)) {
+          const m = String(t.note || "").match(/Carry Forward from (\d{4}-\d{2})/);
+          targetMap.set(toYm, m ? m[1] : getPrevMonthStr(toYm));
+        }
+      }
+    });
+
+    const sortedMonths = [...targetMap.keys()].sort();
+    sortedMonths.forEach(toYm => {
+      const fromYm = targetMap.get(toYm);
+      if (!fromYm) return;
+      const targetDate = `${toYm}-01`;
+      const freshRows = computeClosingAsOfMonthEnd(fromYm);
+
+      const oldRows = (appData.transactions || []).filter(t => t.isCarryForward && t.date === targetDate);
+      const oldSig = oldRows.map(r => `${r.itemId}:${r.qty}:${r.amount}`).sort().join("|");
+      const newSig = freshRows.map(r => `${r.item.id}:${r.closingQty}:${r.closingVal}`).sort().join("|");
+
+      if (oldSig !== newSig) {
+        appData.transactions = (appData.transactions || []).filter(t => !(t.isCarryForward && t.date === targetDate));
+        const now = Date.now();
+        freshRows.forEach((r, idx) => {
+          appData.transactions.push({
+            id: "tx_cf_" + (now + idx),
+            createdAt: now + idx,
+            date: targetDate,
+            type: "OPENING",
+            itemId: r.item.id,
+            qty: r.closingQty,
+            amount: r.closingVal,
+            issuedTo: "",
+            note: `Carry Forward from ${fromYm}`,
+            isCarryForward: true
+          });
+        });
+        changed = true;
+      }
+    });
+
+    if (changed && typeof rebuildIndexMaps === "function") {
+      rebuildIndexMaps();
+    }
+  } finally {
+    _isSyncingCarryForward = false;
+  }
+  return changed;
+}
+
+const _origSaveStorageV48 = saveStorage;
+saveStorage = function() {
+  if (typeof _isUndoRedoApplying === "undefined" || !_isUndoRedoApplying) {
+    syncExistingCarryForwards();
+  }
+  _origSaveStorageV48();
+};
+
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
 if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUndoRedoButtons(); }
@@ -15633,6 +15859,37 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
         <button type="button" class="btn btn-secondary" onclick="closeDirectIssueFromPurchaseModal()">Cancel</button>
         <button type="button" class="btn btn-primary" style="background:#d97706; border-color:#b45309;" onclick="confirmDirectIssueFromPurchase()">✅ Confirm & Issue All</button>
       </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- V47: Carry Forward Closing Stock Modal -->
+<div class="modal-backdrop" id="carryForwardModal" style="z-index:1260;">
+  <div class="modal" style="max-width:480px; width:94vw;">
+    <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <h3 style="margin:0; color:#0f766e;">📦 Carry Forward Closing → Next Month</h3>
+      <button type="button" class="btn-sm btn-secondary" onclick="closeCarryForwardModal()">✕</button>
+    </div>
+    <div style="padding:12px 0; font-size:0.84rem;">
+      <p style="margin:0 0 10px; color:#334155;">
+        Pichle mahine ka bacha hua <b>Closing Stock (Qty &amp; Value)</b> agle mahine ki <b>1 tarikh</b> ko automatically <b>Opening Stock</b> ban jayega.
+      </p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.75rem; font-weight:700;">From Month (Closing):</label>
+          <input type="month" id="cfFromMonth" onchange="updateCarryForwardPreview()" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+        <div>
+          <label style="font-size:0.75rem; font-weight:700;">To Month (1st Opening):</label>
+          <input type="month" id="cfToMonth" onchange="updateCarryForwardPreview()" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+      </div>
+      <div id="cfPreviewBox" style="background:#f0fdfa; border:1px solid #5eead4; border-radius:8px; padding:10px; color:#115e59; font-size:0.8rem;"></div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px;">
+      <button type="button" class="btn btn-secondary" onclick="closeCarryForwardModal()">Cancel</button>
+      <button type="button" class="btn btn-primary" style="background:#0d9488; border-color:#0f766e;" onclick="executeCarryForwardClosing()">✅ Carry Forward Now</button>
     </div>
   </div>
 </div>
