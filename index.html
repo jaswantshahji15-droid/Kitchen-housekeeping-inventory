@@ -1191,6 +1191,8 @@
     <button class="btn-export" id="headerExportBtn" onclick="openExcelExportModal()">Export Excel</button>
     <button class="btn-print" onclick="openPrintPreviewStudio()">Print Preview</button>
     <button class="bell-btn" style="background:#16a34a;" onclick="manualSaveAndNotify()" title="Save All Data">Save Data</button>
+    <button class="bell-btn" id="btnUndoAction" style="background:#475569; opacity:0.55;" onclick="performUndo()" disabled title="Pichla change wapas karein (Ctrl+Z)">↩️ Undo</button>
+    <button class="bell-btn" id="btnRedoAction" style="background:#475569; opacity:0.55;" onclick="performRedo()" disabled title="Undo kiya change wapas layein (Ctrl+Y)">↪️ Redo</button>
     <button class="bell-btn" style="background:#dc2626;" onclick="openRecycleBinPage()" title="View Deleted Entries">Recycle Bin <span class="badge" id="recycleCountBadge" style="background:#0f172a;">0</span></button>
     <button class="bell-btn" style="background:#0ea5e9;" onclick="hardRefreshAppCode()" title="Load Latest Software Update">↻ Refresh</button>
     <button class="bell-btn" onclick="exportJsonBackup()" title="Download JSON Backup for PC/Mobile Transfer">Backup JSON</button>
@@ -2484,6 +2486,7 @@
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm btn-secondary" onclick="selectAllVisibleAagEntries(true)">Select All Visible</button>
           <button type="button" class="btn-sm btn-secondary" onclick="selectAllVisibleAagEntries(false)">Clear</button>
+          <button type="button" class="btn-sm btn-warning" onclick="openDirectIssueFromAag()" style="background:#f59e0b;color:#fff;font-weight:700;">📤 Issue Selected (<span id="aagMultiIssueCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromAag()">Edit Selected (<span id="aagMultiEditCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-danger" onclick="removeSelectedAagEntries()">Remove Entries (<span id="aagMultiRemCnt">0</span>)</button>
         </div>
@@ -2508,6 +2511,7 @@
           <button type="button" class="btn-sm btn-primary" id="btnHistSortOrder" onclick="toggleHistorySortOrder()" title="Date sorting badlein">Date: 1→31 (Auto)</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(true)">Select All</button>
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(false)">Clear</button>
+          <button type="button" class="btn-sm btn-warning" id="btnHistDirectIssueSel" onclick="openDirectIssueFromHistory()" style="background:#f59e0b;color:#fff;font-weight:700;">📤 Issue Selected (<span id="histIssueSelCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-info" id="btnHistBulkEditSel" onclick="openBulkTxEditFromHistory()">Edit Selected (0)</button>
           <button type="button" class="btn-sm btn-danger" id="btnHistBulkRemoveSel" onclick="removeSelectedHistoryEntries()">Remove Entries (0)</button>
           <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
@@ -14850,10 +14854,788 @@ renderAtAGlanceView = function() {
   table.appendChild(tfoot);
 };
 
+
+// ==================== V45: EXTRA CHARGES WITH ITEMS & EXACT DATE IN DATA (HISTORY + AT-A-GLANCE) ====================
+function getExtraChargeItemsLabel(c) {
+  if (c && c.itemsSummary && String(c.itemsSummary).trim()) {
+    return String(c.itemsSummary).trim();
+  }
+  if (!c || !c.date || !Array.isArray(appData.transactions)) return "General Order";
+  const wantType = (c.type === "ISSUE") ? "ISSUE" : "PURCHASE";
+  let matches = appData.transactions.filter(t => t.date === c.date && t.type === wantType);
+  if (!matches.length) return "General Order";
+
+  // Prefer transactions created within 60 seconds of this extra charge
+  if (c.createdAt) {
+    const closeMatches = matches.filter(t => Math.abs((Number(t.createdAt) || 0) - (Number(c.createdAt) || 0)) <= 60000);
+    if (closeMatches.length) matches = closeMatches;
+  }
+  // Narrow by vendor / recipient if non-default
+  const v = (c.vendor || "").trim().toLowerCase();
+  if (v && v !== "blinkit / bigbasket" && v !== "bulk issue charges") {
+    const vMatches = matches.filter(t => ((wantType === "ISSUE" ? t.issuedTo : t.note) || "").trim().toLowerCase() === v);
+    if (vMatches.length) matches = vMatches;
+  }
+
+  const names = [];
+  const seen = new Set();
+  matches.forEach(t => {
+    const it = typeof getItemById === "function" ? getItemById(t.itemId) : (appData.items || []).find(x => x.id === t.itemId);
+    const nm = it ? it.name : (t.itemName || "");
+    if (nm && !seen.has(nm)) {
+      seen.add(nm);
+      names.push(nm);
+    }
+  });
+  if (!names.length) return "General Order";
+  if (names.length <= 4) return names.join(", ");
+  return names.slice(0, 4).join(", ") + ` + ${names.length - 4} more`;
+}
+
+function buildItemsSummaryFromTxs(txList) {
+  const parts = [];
+  const ids = [];
+  (txList || []).forEach(t => {
+    if (!t || !t.itemId) return;
+    ids.push(t.itemId);
+    const it = typeof getItemById === "function" ? getItemById(t.itemId) : (appData.items || []).find(x => x.id === t.itemId);
+    if (it) {
+      parts.push(`${it.name} (${t.qty} ${it.unit})`);
+    }
+  });
+  let summary = "";
+  if (parts.length <= 4) summary = parts.join(", ");
+  else summary = parts.slice(0, 4).join(", ") + ` + ${parts.length - 4} more`;
+  return { itemIds: [...new Set(ids)], itemsSummary: summary };
+}
+
+// 1. Capture itemsSummary on Single Entry, Bulk Purchase, and Bulk Issue
+const _origSaveTxV45 = saveTransaction;
+saveTransaction = function(e) {
+  const type = document.getElementById("txType")?.value || "PURCHASE";
+  const ex = (typeof getSingleExtraCharges === "function") ? getSingleExtraCharges() : { h: 0, s: 0, sg: 0, total: 0 };
+  const dateVal = document.getElementById("txDate")?.value || new Date().toISOString().split("T")[0];
+  const vendorVal = (document.getElementById("txNote")?.value || "").trim();
+  const issuedToVal = (document.getElementById("txIssuedToInput")?.value || document.getElementById("txIssuedTo")?.value || "").trim();
+  const beforeTxLen = appData.transactions.length;
+  const beforeEcLen = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+
+  _origSaveTxV45(e);
+
+  if (appData.transactions.length > beforeTxLen) {
+    const newTxs = appData.transactions.slice(beforeTxLen);
+    const info = buildItemsSummaryFromTxs(newTxs);
+    if (appData.extraCharges && appData.extraCharges.length > beforeEcLen) {
+      const lastEc = appData.extraCharges[appData.extraCharges.length - 1];
+      lastEc.itemIds = info.itemIds;
+      lastEc.itemsSummary = info.itemsSummary;
+      saveStorage();
+    } else if (type === "ISSUE" && ex.total > 0) {
+      ensureExtraChargesArray();
+      appData.extraCharges.push({
+        id: "chg_iss_" + Date.now(),
+        createdAt: Date.now(),
+        date: dateVal,
+        type: "ISSUE",
+        vendor: issuedToVal || vendorVal || "Issue Charges",
+        handling: ex.h,
+        service: ex.s,
+        surge: ex.sg,
+        total: ex.total,
+        itemIds: info.itemIds,
+        itemsSummary: info.itemsSummary
+      });
+      saveStorage();
+      refreshAllViews();
+      ["txHandlingCharge", "txServiceCharge", "txSurgeCharge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    }
+  }
+};
+
+const _origSubmitBpV45 = submitBulkPurchase;
+submitBulkPurchase = function() {
+  const beforeTxLen = appData.transactions.length;
+  const beforeEcLen = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origSubmitBpV45();
+  if (appData.transactions.length > beforeTxLen && Array.isArray(appData.extraCharges) && appData.extraCharges.length > beforeEcLen) {
+    const newTxs = appData.transactions.slice(beforeTxLen);
+    const info = buildItemsSummaryFromTxs(newTxs);
+    const lastEc = appData.extraCharges[appData.extraCharges.length - 1];
+    lastEc.itemIds = info.itemIds;
+    lastEc.itemsSummary = info.itemsSummary;
+    if (!lastEc.date && newTxs[0]?.date) lastEc.date = newTxs[0].date;
+    saveStorage();
+    refreshAllViews();
+  }
+};
+
+const _origSubmitBiV45 = submitBulkIssue;
+submitBulkIssue = function() {
+  const beforeTxLen = appData.transactions.length;
+  const beforeEcLen = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origSubmitBiV45();
+  if (appData.transactions.length > beforeTxLen && Array.isArray(appData.extraCharges) && appData.extraCharges.length > beforeEcLen) {
+    const newTxs = appData.transactions.slice(beforeTxLen);
+    const info = buildItemsSummaryFromTxs(newTxs);
+    const lastEc = appData.extraCharges[appData.extraCharges.length - 1];
+    lastEc.itemIds = info.itemIds;
+    lastEc.itemsSummary = info.itemsSummary;
+    if (!lastEc.date && newTxs[0]?.date) lastEc.date = newTxs[0].date;
+    saveStorage();
+    refreshAllViews();
+  }
+};
+
+// 2. Entry History: Show Extra Charges right on their exact Date with Items & respect all filters
+const _origRenderHistV45 = renderHistoryTable;
+renderHistoryTable = function() {
+  _origRenderHistV45();
+  const tbody = document.getElementById("historyTableBody");
+  if (!tbody) return;
+
+  // Remove old bottom-appended ORDER CHARGE rows from _origRenderHistoryV25 so we can place them cleanly by date
+  Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+    if (tr.innerHTML.includes("ORDER CHARGE") || tr.dataset.ecRow === "1") {
+      tr.remove();
+    }
+  });
+
+  if (typeof ensureExtraChargesArray === "function") ensureExtraChargesArray();
+  const list = (appData.extraCharges || []).filter(c => {
+    if (typeof txMatchesGlobalDateFilter === "function" && !txMatchesGlobalDateFilter(c.date)) return false;
+    const dVal = document.getElementById("histFilterDate")?.value || "";
+    if (dVal && c.date !== dVal) return false;
+    const typeF = document.getElementById("histFilterType")?.value || "ALL";
+    if (typeF === "OPENING") return false;
+    if (typeF === "ISSUE" && c.type !== "ISSUE") return false;
+    if (typeF === "PURCHASE" && c.type === "ISSUE") return false;
+    const recF = document.getElementById("histFilterRecipient")?.value || "ALL";
+    if (recF !== "ALL" && (c.type !== "ISSUE" || (c.vendor || "").toLowerCase() !== recF.toLowerCase())) return false;
+    const q = (document.getElementById("histFilterSearch")?.value || "").trim().toLowerCase();
+    if (q) {
+      const itemsLbl = getExtraChargeItemsLabel(c).toLowerCase();
+      const hay = `${formatDateDDMMYYYY(c.date)} order charge extra handling service surge delivery ${c.vendor || ""} ${itemsLbl}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!list.length) return;
+
+  // Sort charges newest date first to match Entry History order
+  list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+
+  list.forEach(c => {
+    const ddmmyyyy = formatDateDDMMYYYY(c.date);
+    const isIssue = c.type === "ISSUE";
+    const itemsLbl = getExtraChargeItemsLabel(c);
+    const parts = [];
+    if (Number(c.handling) > 0) parts.push(`H:₹${Number(c.handling).toFixed(0)}`);
+    if (Number(c.service) > 0) parts.push(`S:₹${Number(c.service).toFixed(0)}`);
+    if (Number(c.surge) > 0) parts.push(`Sg:₹${Number(c.surge).toFixed(0)}`);
+    const breakdown = parts.join(" | ") || "-";
+
+    const tr = document.createElement("tr");
+    tr.dataset.ecRow = "1";
+    tr.style.background = isIssue ? "#e0f2fe" : "#fef3c7";
+    tr.innerHTML = `
+      <td></td>
+      <td><strong>${ddmmyyyy}</strong></td>
+      <td><span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:0.7rem;font-weight:700;background:${isIssue ? "#0284c7" : "#d97706"};color:#fff;">${isIssue ? "ISSUE CHARGE" : "PURCHASE CHARGE"}</span></td>
+      <td><strong>Order Charges</strong><div style="font-size:0.72rem;color:${isIssue ? "#075985" : "#92400e"};margin-top:2px;">Saman: ${escapeHtml(itemsLbl)}</div></td>
+      <td>Extra Charges</td>
+      <td>1 bill</td>
+      <td style="font-size:0.74rem;">${escapeHtml(breakdown)}</td>
+      <td><strong>₹${Number(c.total || 0).toFixed(2)}</strong></td>
+      <td>${isIssue ? escapeHtml(c.vendor || "-") : "-"}</td>
+      <td>${isIssue ? "-" : escapeHtml(c.vendor || "-")}</td>
+      <td><button type="button" class="btn-sm btn-del" onclick="deleteExtraChargeEntry('${c.id}')">Delete</button></td>`;
+
+    // Find the last row in tbody with this exact date, or insert in date-descending order
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    let anchorRow = null;
+    for (let i = 0; i < rows.length; i++) {
+      const cells = rows[i].querySelectorAll("td");
+      if (cells.length >= 2 && cells[1].textContent.trim() === ddmmyyyy) {
+        anchorRow = rows[i];
+      }
+    }
+    if (anchorRow && anchorRow.nextSibling) {
+      tbody.insertBefore(tr, anchorRow.nextSibling);
+    } else if (anchorRow) {
+      tbody.appendChild(tr);
+    } else {
+      // Insert before first row whose date is older, or before "Showing latest 100" row
+      let inserted = false;
+      for (let i = 0; i < rows.length; i++) {
+        const cells = rows[i].querySelectorAll("td");
+        if (cells.length < 2) {
+          tbody.insertBefore(tr, rows[i]);
+          inserted = true;
+          break;
+        }
+        const rowDateText = cells[1].textContent.trim();
+        const m = rowDateText.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (m) {
+          const rowIso = `${m[3]}-${m[2]}-${m[1]}`;
+          if ((c.date || "") >= rowIso) {
+            tbody.insertBefore(tr, rows[i]);
+            inserted = true;
+            break;
+          }
+        }
+      }
+      if (!inserted) tbody.appendChild(tr);
+    }
+  });
+};
+
+// 3. At-a-Glance: Place Extra Charges on their exact Date with Saman names (not at bottom row 130!)
+const _origGetAagDataV45 = getAtAGlanceData;
+getAtAGlanceData = function() {
+  const data = _origGetAagDataV45();
+  if (selectedCategory === "ALL" && typeof getExtraChargesTotals === "function") {
+    const ex = getExtraChargesTotals();
+    if (ex && Array.isArray(ex.list) && ex.list.length > 0) {
+      const ddmmyyyyToIso = (d) => {
+        const m = String(d || "").match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d || "");
+      };
+
+      // Replace generic Order Charges rows with item-enriched ones and position them right on their date
+      const purCharges = [];
+      const outCharges = [];
+      ex.list.forEach(c => {
+        const parts = [];
+        if (Number(c.handling) > 0) parts.push(`Handling ₹${Number(c.handling)}`);
+        if (Number(c.service) > 0) parts.push(`Service ₹${Number(c.service)}`);
+        if (Number(c.surge) > 0) parts.push(`Surge ₹${Number(c.surge)}`);
+        const itemsLbl = getExtraChargeItemsLabel(c);
+        const label = `Order Charges [${itemsLbl}] (${parts.join(", ")}) - ${c.vendor || ""}`;
+        if (c.type === "ISSUE") {
+          outCharges.push({
+            _iso: c.date || "",
+            date: formatDateDDMMYYYY(c.date),
+            item: label,
+            qty: "1",
+            unit: "bill",
+            issuedTo: c.vendor || "Extra Charges",
+            amount: Number((Number(c.total) || 0).toFixed(2)),
+            _isExtraCharge: true
+          });
+        } else {
+          purCharges.push({
+            _iso: c.date || "",
+            date: formatDateDDMMYYYY(c.date),
+            item: label,
+            qty: "1",
+            unit: "bill",
+            price: Number((Number(c.total) || 0).toFixed(2)),
+            _isExtraCharge: true
+          });
+        }
+      });
+
+      const mergeByDate = (baseRows, chargeRows) => {
+        const cleanBase = baseRows.filter(r => !(r && typeof r.item === "string" && r.item.startsWith("Order Charges (")));
+        if (!chargeRows.length) return cleanBase;
+        const result = [...cleanBase];
+        chargeRows.forEach(cr => {
+          let lastIdxSameDate = -1;
+          for (let i = 0; i < result.length; i++) {
+            if (result[i].date === cr.date) lastIdxSameDate = i;
+          }
+          if (lastIdxSameDate >= 0) {
+            result.splice(lastIdxSameDate + 1, 0, cr);
+          } else {
+            // Insert chronologically if no item row on that exact date
+            let insertAt = result.length;
+            for (let i = 0; i < result.length; i++) {
+              if (ddmmyyyyToIso(result[i].date) > cr._iso) {
+                insertAt = i;
+                break;
+              }
+            }
+            result.splice(insertAt, 0, cr);
+          }
+        });
+        result.forEach((r, idx) => { r.sno = idx + 1; });
+        return result;
+      };
+
+      // Filter charges if aagFilterDate or aagSearchInput is active
+      const dFilter = document.getElementById("aagFilterDate")?.value || "";
+      const qFilter = (document.getElementById("aagSearchInput")?.value || "").trim().toLowerCase();
+      const filterChargeRow = (cr) => {
+        if (dFilter && cr._iso !== dFilter) return false;
+        if (qFilter && !(`${cr.date} ${cr.item} ${cr.issuedTo || ""}`).toLowerCase().includes(qFilter)) return false;
+        return true;
+      };
+
+      data.purchaseRows = mergeByDate(data.purchaseRows, purCharges.filter(filterChargeRow));
+      data.outwardRows = mergeByDate(data.outwardRows, outCharges.filter(filterChargeRow));
+    }
+  }
+  return data;
+};
+
+
+// ==================== V46: DIRECT ISSUE FROM PURCHASE LIST + UNDO / REDO ====================
+let _diRowsState = [];
+
+function getPurchaseCompatibleUnitsForDi(baseUnit) {
+  const all = (typeof getAvailableUnits === "function") ? getAvailableUnits() : ["kg", "gm", "ltr", "ml", "pcs", "pkt", "box", "bottle", "dozen", "jar", "tin", "roll"];
+  const u = (baseUnit || "").toLowerCase();
+  const weight = ["kg", "gm", "g", "mg"];
+  const vol = ["ltr", "l", "ml"];
+  if (weight.includes(u)) return [...new Set(["gm", "kg", ...all.filter(x => !vol.includes(x.toLowerCase()))])];
+  if (vol.includes(u)) return [...new Set(["ml", "ltr", ...all.filter(x => !weight.includes(x.toLowerCase()))])];
+  return all;
+}
+
+function openDirectIssueFromPurchase(txIds) {
+  const ids = Array.isArray(txIds) ? txIds : [txIds];
+  const rows = [];
+  ids.forEach(id => {
+    const tx = (appData.transactions || []).find(t => t.id === id);
+    if (!tx || !tx.itemId) return;
+    const item = (typeof getItemById === "function") ? getItemById(tx.itemId) : (appData.items || []).find(x => x.id === tx.itemId);
+    if (!item) return;
+    const m = computeItemMetrics(item.id);
+    rows.push({
+      txId: tx.id,
+      itemId: item.id,
+      itemName: item.name,
+      baseUnit: item.unit,
+      availQty: m.balQty,
+      avgRate: m.avgRate || 0,
+      qty: Number(tx.qty) || 1,
+      unit: item.unit
+    });
+  });
+  if (!rows.length) {
+    alert("Kripya kam se kam 1 valid item entry select karein!");
+    return;
+  }
+  _diRowsState = rows;
+
+  const dateEl = document.getElementById("diDate");
+  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split("T")[0];
+  const recEl = document.getElementById("diIssuedToInput");
+  if (recEl) recEl.value = "";
+  const noteEl = document.getElementById("diNote");
+  if (noteEl) noteEl.value = "";
+  ["diHandlingCharge", "diServiceCharge", "diSurgeCharge"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+
+  // Render recipient quick-chips
+  const chipsWrap = document.getElementById("diRecipientChips");
+  if (chipsWrap) {
+    const recs = Array.isArray(appData.recipients) ? appData.recipients : [];
+    chipsWrap.innerHTML = recs.slice(0, 20).map(r =>
+      `<button type="button" class="btn-sm btn-secondary" style="font-size:0.72rem; padding:3px 8px;" onclick="document.getElementById('diIssuedToInput').value='${escapeHtml(r).replace(/'/g, "\\'")}'">${escapeHtml(r)}</button>`
+    ).join("");
+  }
+
+  renderDirectIssueModalRows();
+  const modal = document.getElementById("directIssueFromPurchaseModal");
+  if (modal) modal.style.display = "flex";
+}
+
+function closeDirectIssueFromPurchaseModal() {
+  const modal = document.getElementById("directIssueFromPurchaseModal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderDirectIssueModalRows() {
+  const tbody = document.getElementById("diItemsBody");
+  if (!tbody) return;
+  tbody.innerHTML = _diRowsState.map((r, idx) => {
+    const unitOpts = getPurchaseCompatibleUnitsForDi(r.baseUnit).map(u =>
+      `<option value="${escapeHtml(u)}" ${u === r.unit ? "selected" : ""}>${escapeHtml(u)}</option>`
+    ).join("");
+    const baseQty = (typeof convertQtyToBaseUnit === "function") ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
+    const cost = Number((baseQty * (r.avgRate || 0)).toFixed(2));
+    return `<tr>
+      <td style="padding:6px; font-weight:600;">${escapeHtml(r.itemName)}</td>
+      <td style="padding:6px; color:${r.availQty > 0 ? "#15803d" : "#dc2626"}; font-weight:600;">${Number(r.availQty || 0).toFixed(2)} ${escapeHtml(r.baseUnit)}</td>
+      <td style="padding:6px;"><input type="number" step="0.001" min="0" value="${r.qty}" onchange="updateDiRow(${idx}, 'qty', this.value)" oninput="updateDiRow(${idx}, 'qty', this.value)" style="width:82px; padding:4px; border:1px solid #cbd5e1; border-radius:5px;"></td>
+      <td style="padding:6px;"><select onchange="updateDiRow(${idx}, 'unit', this.value)" style="padding:4px; border:1px solid #cbd5e1; border-radius:5px;">${unitOpts}</select></td>
+      <td style="padding:6px; text-align:right; font-weight:700;" id="diRowCost_${idx}">₹${cost.toFixed(2)}</td>
+      <td style="padding:6px; text-align:center;"><button type="button" class="btn-sm btn-del" onclick="removeDiRow(${idx})">✕</button></td>
+    </tr>`;
+  }).join("");
+  updateDirectIssueTotals();
+}
+
+function updateDiRow(idx, field, val) {
+  const r = _diRowsState[idx];
+  if (!r) return;
+  if (field === "qty") r.qty = parseFloat(val) || 0;
+  else if (field === "unit") r.unit = val;
+  const baseQty = (typeof convertQtyToBaseUnit === "function") ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
+  const cost = Number((baseQty * (r.avgRate || 0)).toFixed(2));
+  const cEl = document.getElementById(`diRowCost_${idx}`);
+  if (cEl) cEl.textContent = `₹${cost.toFixed(2)}`;
+  updateDirectIssueTotals();
+}
+
+function removeDiRow(idx) {
+  _diRowsState.splice(idx, 1);
+  renderDirectIssueModalRows();
+}
+
+function updateDirectIssueTotals() {
+  let totCost = 0;
+  let validCnt = 0;
+  _diRowsState.forEach(r => {
+    if ((Number(r.qty) || 0) > 0) {
+      validCnt++;
+      const baseQty = (typeof convertQtyToBaseUnit === "function") ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
+      totCost += baseQty * (r.avgRate || 0);
+    }
+  });
+  const tEl = document.getElementById("diTotalItems");
+  const cEl = document.getElementById("diTotalCost");
+  if (tEl) tEl.textContent = validCnt;
+  if (cEl) cEl.textContent = `₹${totCost.toFixed(2)}`;
+}
+
+function confirmDirectIssueFromPurchase() {
+  const date = document.getElementById("diDate")?.value || new Date().toISOString().split("T")[0];
+  const issuedTo = (document.getElementById("diIssuedToInput")?.value || "").trim();
+  const note = (document.getElementById("diNote")?.value || "").trim();
+  if (!issuedTo) {
+    alert("Kripya 'Kisko Issue Kiya' (Room / Staff / Kitchen) daalein!");
+    return;
+  }
+  const validRows = _diRowsState.filter(r => (Number(r.qty) || 0) > 0);
+  if (!validRows.length) {
+    alert("Kam se kam 1 item ki valid Qty (> 0) daalein!");
+    return;
+  }
+
+  const now = Date.now();
+  const newTxs = [];
+  validRows.forEach((r, idx) => {
+    const baseQty = (typeof convertQtyToBaseUnit === "function") ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
+    const m = computeItemMetrics(r.itemId);
+    const amount = Number((baseQty * (m.avgRate || 0)).toFixed(2));
+    const tx = {
+      id: "tx_di_" + (now + idx),
+      createdAt: now + idx,
+      date,
+      type: "ISSUE",
+      itemId: r.itemId,
+      qty: Number(baseQty.toFixed(4)),
+      amount,
+      issuedTo,
+      note
+    };
+    appData.transactions.push(tx);
+    newTxs.push(tx);
+  });
+
+  const h = parseFloat(document.getElementById("diHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("diServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("diSurgeCharge")?.value) || 0;
+  const ecTot = Number((h + s + sg).toFixed(2));
+  if (ecTot > 0) {
+    ensureExtraChargesArray();
+    const info = (typeof buildItemsSummaryFromTxs === "function") ? buildItemsSummaryFromTxs(newTxs) : { itemIds: [], itemsSummary: "" };
+    appData.extraCharges.push({
+      id: "chg_iss_" + (now + 999),
+      createdAt: now + 999,
+      date,
+      type: "ISSUE",
+      vendor: issuedTo || note || "Direct Issue Charges",
+      handling: h,
+      service: s,
+      surge: sg,
+      total: ecTot,
+      itemIds: info.itemIds,
+      itemsSummary: info.itemsSummary
+    });
+  }
+
+  if (typeof rememberRecipient === "function") rememberRecipient(issuedTo);
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  saveStorage();
+  if (typeof renderRecipientChips === "function") renderRecipientChips();
+  if (typeof renderCategoryButtons === "function") renderCategoryButtons();
+  refreshAllViews();
+  closeDirectIssueFromPurchaseModal();
+  if (typeof showToast === "function") showToast(`${validRows.length} items "${issuedTo}" ko automatically issue ho gaye!`);
+}
+
+function openDirectIssueFromHistory() {
+  const ids = [...selectedHistoryIds];
+  if (!ids.length) {
+    alert("Pehle Entry History me kam se kam 1 Purchase entry par checkbox tick karein!");
+    return;
+  }
+  openDirectIssueFromPurchase(ids);
+}
+
+function openDirectIssueFromAag() {
+  const ids = [...aagSelectedTxIds];
+  if (!ids.length) {
+    alert("Pehle At-a-Glance me kam se kam 1 Purchase entry select karein!");
+    return;
+  }
+  openDirectIssueFromPurchase(ids);
+}
+
+// Update badge counts + add single-row quick "Issue" button on Purchase rows in Entry History
+const _origUpdateHistBadgesV46 = updateHistBulkButtons;
+updateHistBulkButtons = function() {
+  _origUpdateHistBadgesV46();
+  const c = document.getElementById("histIssueSelCnt");
+  if (c) c.textContent = selectedHistoryIds.size;
+};
+
+const _origUpdateAagBadgesV46 = updateAagMultiBadges;
+updateAagMultiBadges = function() {
+  _origUpdateAagBadgesV46();
+  const c = document.getElementById("aagMultiIssueCnt");
+  if (c) c.textContent = aagSelectedTxIds.size;
+};
+
+const _origRenderHistV46 = renderHistoryTable;
+renderHistoryTable = function() {
+  _origRenderHistV46();
+  const tbody = document.getElementById("historyTableBody");
+  if (!tbody) return;
+  Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+    if (tr.dataset && tr.dataset.ecRow === "1") return;
+    const tds = tr.querySelectorAll("td");
+    if (tds.length < 11) return;
+    const typeTxt = (tds[2]?.textContent || "").trim().toUpperCase();
+    if (!typeTxt.includes("PURCHASE")) return;
+    const cb = tds[0]?.querySelector("input[type='checkbox']");
+    let txId = cb ? cb.getAttribute("data-txid") || "" : "";
+    if (!txId && cb && typeof cb.getAttribute("onchange") === "string") {
+      const m = cb.getAttribute("onchange").match(/['"]([^'"]+)['"]/);
+      if (m) txId = m[1];
+    }
+    if (!txId) {
+      const editBtn = tds[10]?.querySelector("button");
+      const oc = editBtn ? (editBtn.getAttribute("onclick") || "") : "";
+      const m = oc.match(/['"]([^'"]+)['"]/);
+      if (m) txId = m[1];
+    }
+    if (txId && tds[10] && !tds[10].innerHTML.includes("openDirectIssueFromPurchase")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-sm";
+      btn.style.cssText = "background:#f59e0b;color:#fff;margin-right:3px;font-weight:700;";
+      btn.textContent = "📤 Issue";
+      btn.title = "Is purchase item ko direct issue karein";
+      btn.setAttribute("onclick", `openDirectIssueFromPurchase('${txId}')`);
+      tds[10].insertBefore(btn, tds[10].firstChild);
+    }
+  });
+};
+
+// ==================== UNDO / REDO ENGINE ====================
+const _undoStack = [];
+const _redoStack = [];
+let _isUndoRedoApplying = false;
+const MAX_UNDO_STEPS = 30;
+
+function captureUndoSnapshot() {
+  return JSON.stringify({
+    items: appData.items || [],
+    transactions: appData.transactions || [],
+    extraCharges: appData.extraCharges || [],
+    dailyItems: appData.dailyItems || [],
+    vendors: appData.vendors || [],
+    recipients: appData.recipients || [],
+    units: appData.units || [],
+    categoryDefs: appData.categoryDefs || [],
+    deletedSeedNames: appData.deletedSeedNames || []
+  });
+}
+
+function applyUndoSnapshot(snapJson) {
+  if (!snapJson) return;
+  const snap = JSON.parse(snapJson);
+  appData.items = snap.items || [];
+  appData.transactions = snap.transactions || [];
+  appData.extraCharges = snap.extraCharges || [];
+  appData.dailyItems = snap.dailyItems || [];
+  appData.vendors = snap.vendors || [];
+  appData.recipients = snap.recipients || [];
+  appData.units = snap.units || [];
+  appData.categoryDefs = snap.categoryDefs || [];
+  appData.deletedSeedNames = snap.deletedSeedNames || [];
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  _origSaveStorageV46();
+  if (typeof renderCategoryButtons === "function") renderCategoryButtons();
+  if (typeof renderRecipientChips === "function") renderRecipientChips();
+  if (typeof renderVendorChips === "function") renderVendorChips();
+  refreshAllViews();
+  updateUndoRedoButtons();
+}
+
+function updateUndoRedoButtons() {
+  const uBtn = document.getElementById("btnUndoAction");
+  const rBtn = document.getElementById("btnRedoAction");
+  const undoAvail = Math.max(0, _undoStack.length - 1);
+  const redoAvail = _redoStack.length;
+  if (uBtn) {
+    uBtn.disabled = undoAvail === 0;
+    uBtn.style.opacity = undoAvail === 0 ? "0.55" : "1";
+    uBtn.textContent = undoAvail > 0 ? `↩️ Undo (${undoAvail})` : "↩️ Undo";
+  }
+  if (rBtn) {
+    rBtn.disabled = redoAvail === 0;
+    rBtn.style.opacity = redoAvail === 0 ? "0.55" : "1";
+    rBtn.textContent = redoAvail > 0 ? `↪️ Redo (${redoAvail})` : "↪️ Redo";
+  }
+}
+
+function performUndo() {
+  if (_undoStack.length <= 1) {
+    if (typeof showToast === "function") showToast("Undo karne ke liye koi purana step nahi hai.");
+    return;
+  }
+  _isUndoRedoApplying = true;
+  try {
+    const cur = _undoStack.pop();
+    _redoStack.push(cur);
+    const prev = _undoStack[_undoStack.length - 1];
+    applyUndoSnapshot(prev);
+    if (typeof showToast === "function") showToast("↩️ Undo ho gaya!");
+  } finally {
+    _isUndoRedoApplying = false;
+  }
+}
+
+function performRedo() {
+  if (_redoStack.length === 0) {
+    if (typeof showToast === "function") showToast("Redo karne ke liye koi step nahi hai.");
+    return;
+  }
+  _isUndoRedoApplying = true;
+  try {
+    const nxt = _redoStack.pop();
+    _undoStack.push(nxt);
+    applyUndoSnapshot(nxt);
+    if (typeof showToast === "function") showToast("↪️ Redo ho gaya!");
+  } finally {
+    _isUndoRedoApplying = false;
+  }
+}
+
+const _origSaveStorageV46 = saveStorage;
+saveStorage = function() {
+  _origSaveStorageV46();
+  if (!_isUndoRedoApplying) {
+    const snap = captureUndoSnapshot();
+    if (_undoStack.length === 0 || _undoStack[_undoStack.length - 1] !== snap) {
+      _undoStack.push(snap);
+      if (_undoStack.length > MAX_UNDO_STEPS + 1) _undoStack.shift();
+      _redoStack.length = 0;
+      updateUndoRedoButtons();
+    }
+  }
+};
+
+document.addEventListener("keydown", function(ev) {
+  const tag = (document.activeElement?.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
+    ev.preventDefault();
+    if (ev.shiftKey) performRedo();
+    else performUndo();
+  } else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") {
+    ev.preventDefault();
+    performRedo();
+  }
+});
+
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
+if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUndoRedoButtons(); }
 
 </script>
+
+
+<!-- V46: Direct Issue from Purchase Modal -->
+<div class="modal-backdrop" id="directIssueFromPurchaseModal" style="z-index:1250;">
+  <div class="modal" style="max-width:760px; width:96vw; max-height:90vh; display:flex; flex-direction:column;">
+    <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <h3 style="margin:0; color:#b45309;">📤 Direct Issue from Purchase List</h3>
+      <button type="button" class="btn-sm btn-secondary" onclick="closeDirectIssueFromPurchaseModal()">✕</button>
+    </div>
+    <div style="overflow-y:auto; padding:10px 2px; flex:1;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.75rem; font-weight:700;">Issue Date *</label>
+          <input type="date" id="diDate" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+        <div>
+          <label style="font-size:0.75rem; font-weight:700;">Kisko Issue Kiya (Name / Room) *</label>
+          <input type="text" id="diIssuedToInput" placeholder="e.g. Room 101, Kitchen..." style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+        <div>
+          <label style="font-size:0.75rem; font-weight:700;">Note (Optional)</label>
+          <input type="text" id="diNote" placeholder="Optional note..." style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+      </div>
+      <div id="diRecipientChips" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;"></div>
+
+      <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+        <div style="font-size:0.75rem; font-weight:700; color:#92400e; margin-bottom:5px;">Extra Issue Charges (Optional — Handling / Service / Surge):</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px;">
+          <div>
+            <label style="font-size:0.7rem;">Handling (₹)</label>
+            <input type="number" step="0.01" min="0" id="diHandlingCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
+          </div>
+          <div>
+            <label style="font-size:0.7rem;">Service (₹)</label>
+            <input type="number" step="0.01" min="0" id="diServiceCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
+          </div>
+          <div>
+            <label style="font-size:0.7rem;">Surge / Delivery (₹)</label>
+            <input type="number" step="0.01" min="0" id="diSurgeCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="max-height:300px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+          <thead style="background:#f1f5f9; position:sticky; top:0;">
+            <tr>
+              <th style="padding:6px; text-align:left;">Item Name</th>
+              <th style="padding:6px; text-align:left;">Avail Stock</th>
+              <th style="padding:6px; text-align:left;">Issue Qty *</th>
+              <th style="padding:6px; text-align:left;">Unit</th>
+              <th style="padding:6px; text-align:right;">Auto Cost (₹)</th>
+              <th style="padding:6px; text-align:center;">Remove</th>
+            </tr>
+          </thead>
+          <tbody id="diItemsBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px; margin-top:8px;">
+      <div style="font-size:0.82rem; font-weight:700; color:#1e3a8a;">
+        Total Items: <span id="diTotalItems">0</span> | Total Issue Cost: <span id="diTotalCost">₹0.00</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="closeDirectIssueFromPurchaseModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="background:#d97706; border-color:#b45309;" onclick="confirmDirectIssueFromPurchase()">✅ Confirm & Issue All</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="toast-banner" id="toastBanner">Data Successfully Saved!</div>
 <div class="modal-backdrop" id="saveNotifyModal" style="z-index:1300;">
