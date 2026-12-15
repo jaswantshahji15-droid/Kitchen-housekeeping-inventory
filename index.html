@@ -1190,6 +1190,7 @@
     </button>
     <button class="btn-export" id="headerExportBtn" onclick="openExcelExportModal()">Export Excel</button>
     <button class="btn-print" onclick="openPrintPreviewStudio()">Print Preview</button>
+    <button class="bell-btn" style="background:#7c3aed;" onclick="openSelectiveShareModal()" title="Selective Data Share / Print / PDF / Excel">📤 Selective Share</button>
     <button class="bell-btn" style="background:#16a34a;" onclick="manualSaveAndNotify()" title="Save All Data">Save Data</button>
     <button class="bell-btn" id="btnUndoAction" style="background:#475569; opacity:0.55;" onclick="performUndo()" disabled title="Pichla change wapas karein (Ctrl+Z)">↩️ Undo</button>
     <button class="bell-btn" id="btnRedoAction" style="background:#475569; opacity:0.55;" onclick="performRedo()" disabled title="Undo kiya change wapas layein (Ctrl+Y)">↪️ Redo</button>
@@ -1326,6 +1327,13 @@
         <div class="sub-val">Tap to view items</div>
       </div>
     </div>
+    <div id="dashboardMonthlyStrip" style="margin-top:10px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); border-radius:8px; padding:8px 12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; font-size:0.78rem; color:#fff;">
+      <span>📅 <b>Period:</b> <span id="dashPeriodLabel">All Months</span></span>
+      <span>Opening: <b id="dashMonthOpen">₹0.00</b></span>
+      <span>+ Purchase: <b id="dashMonthPur">₹0.00</b></span>
+      <span>− Issued: <b id="dashMonthIss">₹0.00</b></span>
+      <span style="background:rgba(16,185,129,0.28); border:1px solid rgba(110,231,183,0.5); padding:2px 8px; border-radius:6px;">= Closing Stock Value: <b id="dashMonthClose">₹0.00</b></span>
+    </div>
   </div>
 
   <!-- Entry Form Card (Full Direct Form View with Back to Dashboard Button) -->
@@ -1458,8 +1466,16 @@
             <input type="number" id="txServiceCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
           </div>
           <div class="form-group">
-            <label>Surge / Delivery Charge (₹)</label>
+            <label>Surge Charge (₹)</label>
             <input type="number" id="txSurgeCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
+          </div>
+          <div class="form-group">
+            <label>Delivery Charge (₹)</label>
+            <input type="number" id="txDeliveryCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
+          </div>
+          <div class="form-group">
+            <label>Cash on Delivery (COD) (₹)</label>
+            <input type="number" id="txCodCharge" step="any" min="0" placeholder="0" oninput="calculatePreview()">
           </div>
         </div>
       </div>
@@ -1529,8 +1545,16 @@
         <input type="number" id="biServiceCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
       </div>
       <div class="form-group">
-        <label>Surge / Delivery Charge (₹)</label>
+        <label>Surge Charge (₹)</label>
         <input type="number" id="biSurgeCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
+      </div>
+      <div class="form-group">
+        <label>Delivery Charge (₹)</label>
+        <input type="number" id="biDeliveryCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
+      </div>
+      <div class="form-group">
+        <label>Cash on Delivery (COD) (₹)</label>
+        <input type="number" id="biCodCharge" step="any" min="0" placeholder="0" oninput="updateBulkCountBadge()">
       </div>
     </div>
 
@@ -1943,8 +1967,16 @@
         <input type="number" id="bpServiceCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
       </div>
       <div class="form-group">
-        <label>Surge / Delivery Charge (₹)</label>
+        <label>Surge Charge (₹)</label>
         <input type="number" id="bpSurgeCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
+      </div>
+      <div class="form-group">
+        <label>Delivery Charge (₹)</label>
+        <input type="number" id="bpDeliveryCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
+      </div>
+      <div class="form-group">
+        <label>Cash on Delivery (COD) (₹)</label>
+        <input type="number" id="bpCodCharge" step="any" min="0" placeholder="0" oninput="updateBulkPurchaseSummary()">
       </div>
     </div>
 
@@ -7105,7 +7137,7 @@ function getRowHighlightStyle(hasPurchase, hasIssue) {
   if (!uiPrefs.enableHighlight) return "";
   if (hasPurchase && !hasIssue) return `background-color:${uiPrefs.purchaseColor};`;
   if (hasIssue && !hasPurchase) return `background-color:${uiPrefs.issuedColor};`;
-  if (hasPurchase && hasIssue) return `background:linear-gradient(90deg, ${uiPrefs.purchaseColor} 50%, ${uiPrefs.issuedColor} 50%);`;
+  if (hasPurchase && hasIssue) return `background-color:${uiPrefs.purchaseColor}; border-left:4px solid ${uiPrefs.issuedColor};`;
   return "";
 }
 
@@ -15959,6 +15991,510 @@ renderAagSmartEditModal = function() {
   }
 };
 
+
+
+// ==================== V51: MONTHLY DASHBOARD STRIP + DELIVERY/COD CHARGES + SELECTIVE SHARE & PRINT SYNC ====================
+// 1. Update Extra Charges getters/totals to include Delivery & Cash on Delivery (COD)
+getSingleExtraCharges = function() {
+  const h = parseFloat(document.getElementById("txHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("txServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("txSurgeCharge")?.value) || 0;
+  const del = parseFloat(document.getElementById("txDeliveryCharge")?.value) || 0;
+  const cod = parseFloat(document.getElementById("txCodCharge")?.value) || 0;
+  return { h, s, sg, del, cod, total: Number((h + s + sg + del + cod).toFixed(2)) };
+};
+
+getBulkExtraCharges = function() {
+  const h = parseFloat(document.getElementById("bpHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("bpServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("bpSurgeCharge")?.value) || 0;
+  const del = parseFloat(document.getElementById("bpDeliveryCharge")?.value) || 0;
+  const cod = parseFloat(document.getElementById("bpCodCharge")?.value) || 0;
+  return { h, s, sg, del, cod, total: Number((h + s + sg + del + cod).toFixed(2)) };
+};
+
+getBulkIssueExtraCharges = function() {
+  const h = parseFloat(document.getElementById("biHandlingCharge")?.value) || 0;
+  const s = parseFloat(document.getElementById("biServiceCharge")?.value) || 0;
+  const sg = parseFloat(document.getElementById("biSurgeCharge")?.value) || 0;
+  const del = parseFloat(document.getElementById("biDeliveryCharge")?.value) || 0;
+  const cod = parseFloat(document.getElementById("biCodCharge")?.value) || 0;
+  return { h, s, sg, del, cod, total: Number((h + s + sg + del + cod).toFixed(2)) };
+};
+
+getExtraChargesTotals = function() {
+  const list = getFilteredExtraCharges();
+  let h = 0, s = 0, sg = 0, del = 0, cod = 0, total = 0;
+  list.forEach(c => {
+    h += Number(c.handling) || 0;
+    s += Number(c.service) || 0;
+    sg += Number(c.surge) || 0;
+    del += Number(c.delivery) || 0;
+    cod += Number(c.cod) || 0;
+    total += Number(c.total) || 0;
+  });
+  return { list, h, s, sg, del, cod, total: Number(total.toFixed(2)) };
+};
+
+// Ensure Delivery & COD fields are saved & cleared on Single Entry, Bulk Purchase, Bulk Issue, Direct Issue
+const _origSaveTxV51 = saveTransaction;
+saveTransaction = function(e) {
+  const ex = getSingleExtraCharges();
+  const beforeEc = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origSaveTxV51(e);
+  if (Array.isArray(appData.extraCharges) && appData.extraCharges.length > beforeEc) {
+    const last = appData.extraCharges[appData.extraCharges.length - 1];
+    last.delivery = ex.del;
+    last.cod = ex.cod;
+    last.total = ex.total;
+    saveStorage();
+    refreshAllViews();
+  }
+  ["txDeliveryCharge", "txCodCharge"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+};
+
+const _origOpenBpV51 = openBulkPurchasePage;
+openBulkPurchasePage = function() {
+  ["bpDeliveryCharge", "bpCodCharge"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  _origOpenBpV51();
+};
+
+const _origSubmitBpV51 = submitBulkPurchase;
+submitBulkPurchase = function() {
+  const ex = getBulkExtraCharges();
+  const beforeEc = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origSubmitBpV51();
+  if (Array.isArray(appData.extraCharges) && appData.extraCharges.length > beforeEc) {
+    const last = appData.extraCharges[appData.extraCharges.length - 1];
+    last.delivery = ex.del;
+    last.cod = ex.cod;
+    last.total = ex.total;
+    saveStorage();
+    refreshAllViews();
+  }
+};
+
+const _origOpenBiV51 = openBulkIssuePage;
+openBulkIssuePage = function() {
+  ["biDeliveryCharge", "biCodCharge"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  _origOpenBiV51();
+};
+
+const _origSubmitBiV51 = submitBulkIssue;
+submitBulkIssue = function() {
+  const ex = getBulkIssueExtraCharges();
+  const beforeEc = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origSubmitBiV51();
+  if (Array.isArray(appData.extraCharges) && appData.extraCharges.length > beforeEc) {
+    const last = appData.extraCharges[appData.extraCharges.length - 1];
+    last.delivery = ex.del;
+    last.cod = ex.cod;
+    last.total = ex.total;
+    saveStorage();
+    refreshAllViews();
+  }
+};
+
+const _origConfirmDiV51 = confirmDirectIssueFromPurchase;
+confirmDirectIssueFromPurchase = function() {
+  const del = parseFloat(document.getElementById("diDeliveryCharge")?.value) || 0;
+  const cod = parseFloat(document.getElementById("diCodCharge")?.value) || 0;
+  const beforeEc = Array.isArray(appData.extraCharges) ? appData.extraCharges.length : 0;
+  _origConfirmDiV51();
+  if ((del > 0 || cod > 0)) {
+    ensureExtraChargesArray();
+    if (appData.extraCharges.length > beforeEc) {
+      const last = appData.extraCharges[appData.extraCharges.length - 1];
+      last.delivery = del;
+      last.cod = cod;
+      last.total = Number(((Number(last.handling) || 0) + (Number(last.service) || 0) + (Number(last.surge) || 0) + del + cod).toFixed(2));
+      saveStorage();
+      refreshAllViews();
+    }
+  }
+};
+
+// 2. Dashboard Monthly Closing Stock Strip update
+const _origRefreshV51 = refreshAllViews;
+refreshAllViews = function() {
+  _origRefreshV51();
+  const periodEl = document.getElementById("dashPeriodLabel");
+  const openEl = document.getElementById("dashMonthOpen");
+  const purEl = document.getElementById("dashMonthPur");
+  const issEl = document.getElementById("dashMonthIss");
+  const closeEl = document.getElementById("dashMonthClose");
+  if (!periodEl || !openEl || !purEl || !issEl || !closeEl) return;
+
+  const fin = computeCategoryFinancials(selectedCategory || "ALL");
+  const ex = getExtraChargesTotals();
+  let purEx = 0, issEx = 0;
+  (ex.list || []).forEach(c => {
+    if (c.type === "ISSUE") issEx += Number(c.total) || 0;
+    else purEx += Number(c.total) || 0;
+  });
+
+  const mode = document.getElementById("globalDateFilterMode")?.value || "ALL";
+  let pLabel = "All Months (Complete Data)";
+  if (mode === "MONTH") {
+    const m = document.getElementById("globalFilterMonth")?.value || "";
+    const y = document.getElementById("globalFilterYear")?.value || "";
+    const mNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    pLabel = `${mNames[parseInt(m, 10) - 1] || m} ${y} (Monthly)`;
+  } else if (mode === "DATE") {
+    pLabel = formatDateDDMMYYYY(document.getElementById("globalFilterDate")?.value || "");
+  } else if (mode === "YEAR") {
+    pLabel = `Year ${document.getElementById("globalFilterYear")?.value || ""}`;
+  }
+  periodEl.textContent = pLabel;
+  openEl.textContent = `₹${(fin.op || 0).toFixed(2)}`;
+  purEl.textContent = `₹${((fin.pur || 0) + purEx).toFixed(2)}`;
+  issEl.textContent = `₹${((fin.totalIssued || 0) + issEx).toFixed(2)}`;
+  closeEl.textContent = `₹${(fin.bal || 0).toFixed(2)}`;
+};
+
+// 3. Respect Category & Average toggles in Print Preview across tabs (including At-a-Glance)
+const _origOpenPrintV51 = openPrintPreviewStudio;
+openPrintPreviewStudio = function() {
+  _origOpenPrintV51();
+  if (!studioState || !Array.isArray(studioState.headers)) return;
+  if (!uiPrefs.separateCategory && currentSubTab === "ataglance") {
+    // Strip trailing " (Category)" from item cells if user turned Category OFF
+    const itemColIdxs = [];
+    studioState.headers.forEach((h, idx) => {
+      if (String(h).toLowerCase().includes("items")) itemColIdxs.push(idx);
+    });
+    if (itemColIdxs.length) {
+      studioState.rows = studioState.rows.map(r => r.map((cell, idx) => {
+        if (itemColIdxs.includes(idx) && typeof cell === "string") {
+          return cell.replace(/\s*\([^()]+\)\s*$/, "");
+        }
+        return cell;
+      }));
+      renderStudioPages();
+    }
+  }
+};
+
+// 4. Selective Data Share / Print / PDF / Excel Modal
+const SS_SECTION_COLS = {
+  stock: [
+    { key: "sno", label: "#" },
+    { key: "item", label: "Item Name" },
+    { key: "category", label: "Category" },
+    { key: "opening", label: "Opening" },
+    { key: "purchased", label: "Purchased" },
+    { key: "issued", label: "Issued" },
+    { key: "closing", label: "Closing Stock" },
+    { key: "avg", label: "Average Rate" },
+    { key: "balance", label: "Balance (₹)" },
+    { key: "issuedTo", label: "Issued To" },
+    { key: "note", label: "Vendor / Note" },
+    { key: "status", label: "Status" }
+  ],
+  available: [
+    { key: "sno", label: "#" },
+    { key: "item", label: "Item Name" },
+    { key: "category", label: "Category" },
+    { key: "closing", label: "Available Stock" },
+    { key: "avg", label: "Average Rate" },
+    { key: "balance", label: "Balance (₹)" },
+    { key: "issuedTo", label: "Issued To" },
+    { key: "note", label: "Vendor / Note" }
+  ],
+  lowstock: [
+    { key: "sno", label: "#" },
+    { key: "item", label: "Item Name" },
+    { key: "category", label: "Category" },
+    { key: "closing", label: "Current Stock" },
+    { key: "minAlert", label: "Min Alert" },
+    { key: "avg", label: "Average Rate" },
+    { key: "balance", label: "Balance (₹)" }
+  ],
+  history: [
+    { key: "sno", label: "#" },
+    { key: "date", label: "Date" },
+    { key: "type", label: "Type" },
+    { key: "item", label: "Item Name" },
+    { key: "category", label: "Category" },
+    { key: "qty", label: "Qty" },
+    { key: "amount", label: "Amount (₹)" },
+    { key: "issuedTo", label: "Issued To" },
+    { key: "note", label: "Vendor / Note" }
+  ],
+  ataglance: [
+    { key: "opening", label: "Opening Section" },
+    { key: "purchase", label: "Purchase Section" },
+    { key: "outward", label: "Outward / Issued Section" },
+    { key: "balance", label: "Balance Section" }
+  ],
+  catsummary: [
+    { key: "sno", label: "#" },
+    { key: "category", label: "Category" },
+    { key: "count", label: "Total Items" },
+    { key: "opening", label: "Opening (₹)" },
+    { key: "purchased", label: "Purchase (₹)" },
+    { key: "issued", label: "Issued (₹)" },
+    { key: "balance", label: "Balance (₹)" }
+  ],
+  issuedto: [
+    { key: "issuedTo", label: "Issued To (Person/Room)" },
+    { key: "entries", label: "Total Entries" },
+    { key: "amount", label: "Total Issued (₹)" },
+    { key: "lastDate", label: "Last Date" },
+    { key: "items", label: "Recent Items" }
+  ],
+  extracharges: [
+    { key: "date", label: "Date" },
+    { key: "type", label: "Type" },
+    { key: "items", label: "Saman / Items" },
+    { key: "vendor", label: "Vendor / Issued To" },
+    { key: "handling", label: "Handling (₹)" },
+    { key: "service", label: "Service (₹)" },
+    { key: "surge", label: "Surge (₹)" },
+    { key: "delivery", label: "Delivery (₹)" },
+    { key: "cod", label: "COD (₹)" },
+    { key: "total", label: "Total (₹)" }
+  ]
+};
+
+function openSelectiveShareModal() {
+  const secEl = document.getElementById("ssSectionSelect");
+  if (secEl && ["stock","available","history","ataglance","catsummary"].includes(currentSubTab)) {
+    secEl.value = currentSubTab;
+  }
+  const catSel = document.getElementById("ssCatFilter");
+  if (catSel) {
+    catSel.innerHTML = `<option value="ALL">All Categories</option>` + (appData.categoryDefs || []).map(c =>
+      `<option value="${escapeHtml(c.name)}" ${c.name === selectedCategory ? "selected" : ""}>${escapeHtml(c.name)}</option>`
+    ).join("");
+  }
+  onSelectiveShareSectionChange();
+  const m = document.getElementById("selectiveShareModal");
+  if (m) m.style.display = "flex";
+}
+
+function closeSelectiveShareModal() {
+  const m = document.getElementById("selectiveShareModal");
+  if (m) m.style.display = "none";
+}
+
+function onSelectiveShareSectionChange() {
+  const sec = document.getElementById("ssSectionSelect")?.value || "stock";
+  const cols = SS_SECTION_COLS[sec] || SS_SECTION_COLS.stock;
+  const box = document.getElementById("ssColumnsBox");
+  if (!box) return;
+  box.innerHTML = cols.map(c => {
+    let checked = true;
+    if (c.key === "category" && typeof uiPrefs !== "undefined" && !uiPrefs.separateCategory) checked = false;
+    if (c.key === "avg" && typeof uiPrefs !== "undefined" && !uiPrefs.showAverage) checked = false;
+    return `<label style="display:inline-flex; align-items:center; gap:4px; background:#fff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 8px; cursor:pointer; font-size:0.76rem;">
+      <input type="checkbox" class="ss-col-chk" value="${c.key}" ${checked ? "checked" : ""}> ${escapeHtml(c.label)}
+    </label>`;
+  }).join("");
+}
+
+function toggleAllSelectiveCols(flag) {
+  document.querySelectorAll(".ss-col-chk").forEach(ch => { ch.checked = flag; });
+}
+
+function buildSelectiveShareDataset() {
+  const sec = document.getElementById("ssSectionSelect")?.value || "stock";
+  const catF = document.getElementById("ssCatFilter")?.value || "ALL";
+  const dFrom = document.getElementById("ssDateFrom")?.value || "";
+  const dTo = document.getElementById("ssDateTo")?.value || "";
+  const selCols = Array.from(document.querySelectorAll(".ss-col-chk:checked")).map(ch => ch.value);
+  const defs = SS_SECTION_COLS[sec] || [];
+  const activeDefs = defs.filter(d => selCols.includes(d.key));
+
+  const datePass = (d) => {
+    if (dFrom && (!d || d < dFrom)) return false;
+    if (dTo && (!d || d > dTo)) return false;
+    return true;
+  };
+
+  let headers = activeDefs.map(d => d.label);
+  let rows = [];
+  let title = "Homestay Inventory — Selective Report";
+
+  if (sec === "stock" || sec === "available" || sec === "lowstock") {
+    let items = (appData.items || []).filter(i => catF === "ALL" || i.category === catF);
+    let metrics = items.map(i => computeItemMetrics(i.id)).filter(Boolean);
+    if (sec === "available") { metrics = metrics.filter(m => m.closingQty > 0); title = "Available Stock Report"; }
+    else if (sec === "lowstock") { metrics = metrics.filter(m => m.isLow); title = "Low Stock Alerts Report"; }
+    else { title = "Current Stock Summary"; }
+    if (selectedStockIds.size > 0 && sec === "stock") metrics = metrics.filter(m => selectedStockIds.has(m.item.id));
+
+    rows = metrics.map((m, idx) => activeDefs.map(d => {
+      if (d.key === "sno") return String(idx + 1);
+      if (d.key === "item") return m.item.name;
+      if (d.key === "category") return m.item.category;
+      if (d.key === "opening") return formatQty(m.openingQty, m.item.unit);
+      if (d.key === "purchased") return `${formatQty(m.purchaseQty, m.item.unit)} (₹${m.purchaseVal.toFixed(0)})`;
+      if (d.key === "issued") return `${formatQty(m.issuedQty, m.item.unit)} (₹${m.issuedVal.toFixed(0)})`;
+      if (d.key === "closing") return formatQty(m.closingQty, m.item.unit);
+      if (d.key === "minAlert") return formatQty(m.item.minAlert || 0, m.item.unit);
+      if (d.key === "avg") return `₹${m.avgUnitRate.toFixed(2)}/${m.item.unit}`;
+      if (d.key === "balance") return `₹${m.closingVal.toFixed(2)}`;
+      if (d.key === "issuedTo") return m.issuedToSummary || "-";
+      if (d.key === "note") return m.latestNote || "-";
+      if (d.key === "status") return m.isLow ? "LOW" : "OK";
+      return "-";
+    }));
+  } else if (sec === "history") {
+    title = "Entry History Ledger";
+    let txs = (appData.transactions || []).filter(t => {
+      const it = getItemById(t.itemId);
+      if (catF !== "ALL" && (!it || it.category !== catF)) return false;
+      if ((dFrom || dTo) && !datePass(t.date)) return false;
+      if (!dFrom && !dTo && !txMatchesGlobalDateFilter(t.date)) return false;
+      return true;
+    }).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    if (selectedHistoryIds.size > 0) txs = txs.filter(t => selectedHistoryIds.has(t.id));
+
+    rows = txs.map((t, idx) => {
+      const it = getItemById(t.itemId) || { name: "Unknown", category: "-", unit: "" };
+      return activeDefs.map(d => {
+        if (d.key === "sno") return String(idx + 1);
+        if (d.key === "date") return formatDateDDMMYYYY(t.date);
+        if (d.key === "type") return t.type;
+        if (d.key === "item") return it.name;
+        if (d.key === "category") return it.category;
+        if (d.key === "qty") return `${t.qty} ${it.unit}`;
+        if (d.key === "amount") return `₹${Number(t.amount || 0).toFixed(2)}`;
+        if (d.key === "issuedTo") return t.issuedTo || "-";
+        if (d.key === "note") return t.note || "-";
+        return "-";
+      });
+    });
+  } else if (sec === "catsummary") {
+    title = "Category-wise Totals";
+    const cats = (appData.categoryDefs || []).filter(c => catF === "ALL" || c.name === catF);
+    rows = cats.map((c, idx) => {
+      const f = computeCategoryFinancials(c.name);
+      return activeDefs.map(d => {
+        if (d.key === "sno") return String(idx + 1);
+        if (d.key === "category") return c.name;
+        if (d.key === "count") return String(f.count);
+        if (d.key === "opening") return `₹${f.op.toFixed(2)}`;
+        if (d.key === "purchased") return `₹${f.pur.toFixed(2)}`;
+        if (d.key === "issued") return `₹${f.totalIssued.toFixed(2)}`;
+        if (d.key === "balance") return `₹${f.bal.toFixed(2)}`;
+        return "-";
+      });
+    });
+  } else if (sec === "issuedto") {
+    title = "Issued-To Report";
+    const map = {};
+    (appData.transactions || []).filter(t => (t.type === "ISSUE" || t.type === "BREAKAGE") && datePass(t.date)).forEach(t => {
+      const rec = (t.issuedTo || "Unassigned").trim();
+      if (!map[rec]) map[rec] = { count: 0, amt: 0, lastDate: "", items: [] };
+      map[rec].count++;
+      map[rec].amt += Number(t.amount) || 0;
+      if (!map[rec].lastDate || t.date > map[rec].lastDate) map[rec].lastDate = t.date;
+      const it = getItemById(t.itemId);
+      if (it && !map[rec].items.includes(it.name)) map[rec].items.push(it.name);
+    });
+    rows = Object.keys(map).map(rec => activeDefs.map(d => {
+      const x = map[rec];
+      if (d.key === "issuedTo") return rec;
+      if (d.key === "entries") return String(x.count);
+      if (d.key === "amount") return `₹${x.amt.toFixed(2)}`;
+      if (d.key === "lastDate") return formatDateDDMMYYYY(x.lastDate);
+      if (d.key === "items") return x.items.slice(0, 5).join(", ");
+      return "-";
+    }));
+  } else if (sec === "extracharges") {
+    title = "Extra Order Charges Report";
+    ensureExtraChargesArray();
+    const list = appData.extraCharges.filter(c => (dFrom || dTo) ? datePass(c.date) : txMatchesGlobalDateFilter(c.date));
+    rows = list.map(c => activeDefs.map(d => {
+      if (d.key === "date") return formatDateDDMMYYYY(c.date);
+      if (d.key === "type") return c.type === "ISSUE" ? "ISSUE" : "PURCHASE";
+      if (d.key === "items") return typeof getExtraChargeItemsLabel === "function" ? getExtraChargeItemsLabel(c) : (c.itemsSummary || "-");
+      if (d.key === "vendor") return c.vendor || "-";
+      if (d.key === "handling") return `₹${(Number(c.handling) || 0).toFixed(2)}`;
+      if (d.key === "service") return `₹${(Number(c.service) || 0).toFixed(2)}`;
+      if (d.key === "surge") return `₹${(Number(c.surge) || 0).toFixed(2)}`;
+      if (d.key === "delivery") return `₹${(Number(c.delivery) || 0).toFixed(2)}`;
+      if (d.key === "cod") return `₹${(Number(c.cod) || 0).toFixed(2)}`;
+      if (d.key === "total") return `₹${(Number(c.total) || 0).toFixed(2)}`;
+      return "-";
+    }));
+  } else if (sec === "ataglance") {
+    title = "At-a-Glance (4-in-1)";
+    const data = getAtAGlanceData();
+    headers = [];
+    const showO = selCols.includes("opening"), showP = selCols.includes("purchase"), showI = selCols.includes("outward"), showB = selCols.includes("balance");
+    if (showO) headers.push("Op. S.No", "Opening Items", "Op. Qty", "Op. Unit");
+    if (showP) headers.push("Pur. S.No", "Pur. Date", "Purchase Items", "Pur. Qty", "Pur. Unit", "Price (₹)");
+    if (showI) headers.push("Iss. S.No", "Iss. Date", "Outward Items", "Iss. Qty", "Iss. Unit", "Issued To", "Iss. Amount (₹)");
+    if (showB) headers.push("Bal. S.No", "Balance Items", "Bal. Qty", "Bal. Unit", "Bal. Amount (₹)");
+    const maxLen = Math.max(showO ? data.openingRows.length : 0, showP ? data.purchaseRows.length : 0, showI ? data.outwardRows.length : 0, showB ? data.balanceRows.length : 0);
+    for (let i = 0; i < maxLen; i++) {
+      const r = [];
+      if (showO) { const o = data.openingRows[i]; r.push(...(o ? [String(o.sno), o.item, o.qty, o.unit] : ["","","",""])); }
+      if (showP) { const p = data.purchaseRows[i]; r.push(...(p ? [String(p.sno), p.date, p.item, p.qty, p.unit, `₹${(p.price||0).toFixed(2)}`] : ["","","","","",""])); }
+      if (showI) { const o = data.outwardRows[i]; r.push(...(o ? [String(o.sno), o.date, o.item, o.qty, o.unit, o.issuedTo||"-", `₹${(o.amount||0).toFixed(2)}`] : ["","","","","","",""])); }
+      if (showB) { const b = data.balanceRows[i]; r.push(...(b ? [String(b.sno), b.item, b.qty, b.unit, `₹${(b.val||0).toFixed(2)}`] : ["","","","",""])); }
+      rows.push(r);
+    }
+  }
+  return { title, headers, rows };
+}
+
+function runSelectiveShare(mode) {
+  const ds = buildSelectiveShareDataset();
+  if (!ds.headers.length) { alert("Kam se kam 1 column tick karein!"); return; }
+  if (!ds.rows.length) { alert("Is filter me koi data nahi mila."); return; }
+
+  if (mode === "PRINT") {
+    closeSelectiveShareModal();
+    const todayStr = formatDateDDMMYYYY(new Date().toISOString().split("T")[0]);
+    studioState = {
+      title: ds.title,
+      subtitle: `Selective Report (${ds.rows.length} Rows) | Print Date: ${todayStr}`,
+      summaryText: `Total Rows: ${ds.rows.length}`,
+      headers: ds.headers,
+      rows: ds.rows,
+      styles: {},
+      fontFamily: "Arial, sans-serif",
+      fontSize: 10,
+      borders: true,
+      wrap: false,
+      selectedCell: null
+    };
+    studioUndoStack = [];
+    studioRedoStack = [];
+    syncStudioRibbonUI();
+    document.getElementById("printPreviewStudio").style.display = "flex";
+    renderStudioPages();
+  } else if (mode === "EXCEL") {
+    if (typeof XLSX === "undefined") { alert("Excel library load nahi hui hai."); return; }
+    const sheetRows = ds.rows.map(r => {
+      const obj = {};
+      ds.headers.forEach((h, idx) => { obj[h] = r[idx]; });
+      return obj;
+    });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheetRows), "Selective Report");
+    XLSX.writeFile(wb, `Homestay_Selective_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    if (typeof showToast === "function") showToast("Selective Excel download ho gayi!");
+  } else if (mode === "SHARE") {
+    const lines = [ds.title, ds.headers.join(" | "), ...ds.rows.slice(0, 80).map(r => r.join(" | "))];
+    if (ds.rows.length > 80) lines.push(`... +${ds.rows.length - 80} more rows (Excel/PDF use karein full data ke liye)`);
+    const text = lines.join("\n");
+    if (navigator.share) {
+      navigator.share({ title: ds.title, text }).catch(() => {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        if (typeof showToast === "function") showToast("Selective report text clipboard par copy ho gaya!");
+      });
+    } else {
+      alert(text.slice(0, 1500));
+    }
+  }
+}
+
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
 if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUndoRedoButtons(); }
@@ -16002,8 +16538,16 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
             <input type="number" step="0.01" min="0" id="diServiceCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
           </div>
           <div>
-            <label style="font-size:0.7rem;">Surge / Delivery (₹)</label>
+            <label style="font-size:0.7rem;">Surge (₹)</label>
             <input type="number" step="0.01" min="0" id="diSurgeCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
+          </div>
+          <div>
+            <label style="font-size:0.7rem;">Delivery (₹)</label>
+            <input type="number" step="0.01" min="0" id="diDeliveryCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
+          </div>
+          <div>
+            <label style="font-size:0.7rem;">COD Charge (₹)</label>
+            <input type="number" step="0.01" min="0" id="diCodCharge" placeholder="0" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:5px;">
           </div>
         </div>
       </div>
@@ -16063,6 +16607,65 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
     <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px;">
       <button type="button" class="btn btn-secondary" onclick="closeCarryForwardModal()">Cancel</button>
       <button type="button" class="btn btn-primary" style="background:#0d9488; border-color:#0f766e;" onclick="executeCarryForwardClosing()">✅ Carry Forward Now</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- V51: Selective Data Share / Print / PDF / Excel Modal -->
+<div class="modal-backdrop" id="selectiveShareModal" style="z-index:1270;">
+  <div class="modal" style="max-width:720px; width:96vw; max-height:90vh; display:flex; flex-direction:column;">
+    <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <h3 style="margin:0; color:#6d28d9;">📤 Selective Data Share / Print / PDF / Excel</h3>
+      <button type="button" class="btn-sm btn-secondary" onclick="closeSelectiveShareModal()">✕</button>
+    </div>
+    <div style="overflow-y:auto; padding:10px 2px; flex:1; font-size:0.82rem;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.74rem; font-weight:700;">1. Data Section Chunein:</label>
+          <select id="ssSectionSelect" onchange="onSelectiveShareSectionChange()" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:600;">
+            <option value="stock">Current Stock Summary</option>
+            <option value="available">Available Stock Only</option>
+            <option value="lowstock">Low Stock Alerts Only</option>
+            <option value="history">Entry History (Ledger)</option>
+            <option value="ataglance">At-a-Glance (4-in-1)</option>
+            <option value="catsummary">Category-wise Totals</option>
+            <option value="issuedto">Issued-To Report (Kisko Diya)</option>
+            <option value="extracharges">Extra Order Charges</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.74rem; font-weight:700;">2. Category Filter:</label>
+          <select id="ssCatFilter" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;"></select>
+        </div>
+        <div>
+          <label style="font-size:0.74rem; font-weight:700;">3. Date From (Optional):</label>
+          <input type="date" id="ssDateFrom" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+        <div>
+          <label style="font-size:0.74rem; font-weight:700;">4. Date To (Optional):</label>
+          <input type="date" id="ssDateTo" style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:6px;">
+        </div>
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+          <span style="font-weight:700; color:#1e293b;">Columns Select Karein (Jo Tick Hoga Wohi Print / Export / Share Hoga):</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm btn-secondary" onclick="toggleAllSelectiveCols(true)">Select All</button>
+            <button type="button" class="btn-sm btn-secondary" onclick="toggleAllSelectiveCols(false)">Clear</button>
+          </div>
+        </div>
+        <div id="ssColumnsBox" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+      </div>
+
+      <div id="ssLiveCountInfo" style="font-size:0.78rem; color:#475569; font-weight:600; margin-bottom:4px;"></div>
+    </div>
+    <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px; margin-top:6px;">
+      <button type="button" class="btn btn-secondary" onclick="closeSelectiveShareModal()">Cancel</button>
+      <button type="button" class="btn btn-info" onclick="runSelectiveShare('SHARE')">📲 Share / Copy Text</button>
+      <button type="button" class="btn btn-success" onclick="runSelectiveShare('EXCEL')">📊 Export Excel (.xlsx)</button>
+      <button type="button" class="btn btn-warning" onclick="runSelectiveShare('PRINT')">🖨️ Print / Save PDF</button>
     </div>
   </div>
 </div>
