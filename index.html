@@ -2489,6 +2489,7 @@
           <button type="button" class="btn-sm btn-secondary" onclick="selectAllVisibleAagEntries(false)">Clear</button>
           <button type="button" class="btn-sm btn-warning" onclick="openDirectIssueFromAag()" style="background:#f59e0b;color:#fff;font-weight:700;">📤 Issue Selected (<span id="aagMultiIssueCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-info" onclick="openBulkTxEditFromAag()">Edit Selected (<span id="aagMultiEditCnt">0</span>)</button>
+          <button type="button" class="btn-sm" onclick="switchSelectedAagPurchaseOpening()" style="background:#7c3aed;color:#fff;font-weight:700;" title="Selected entries ko Purchase ↔ Opening me badlein">🔄 Purchase ↔ Opening (<span id="aagMultiSwitchPOCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-danger" onclick="removeSelectedAagEntries()">Remove Entries (<span id="aagMultiRemCnt">0</span>)</button>
         </div>
       </div>
@@ -2514,6 +2515,7 @@
           <button type="button" class="btn-sm btn-secondary" onclick="toggleSelectAllHistory(false)">Clear</button>
           <button type="button" class="btn-sm btn-warning" id="btnHistDirectIssueSel" onclick="openDirectIssueFromHistory()" style="background:#f59e0b;color:#fff;font-weight:700;">📤 Issue Selected (<span id="histIssueSelCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-info" id="btnHistBulkEditSel" onclick="openBulkTxEditFromHistory()">Edit Selected (0)</button>
+          <button type="button" class="btn-sm" id="btnHistSwitchPO" onclick="switchSelectedHistoryPurchaseOpening()" style="background:#7c3aed;color:#fff;font-weight:700;" title="Selected entries ko Purchase se Opening ya Opening se Purchase me badlein">🔄 Purchase ↔ Opening (<span id="histSwitchPOCnt">0</span>)</button>
           <button type="button" class="btn-sm btn-danger" id="btnHistBulkRemoveSel" onclick="removeSelectedHistoryEntries()">Remove Entries (0)</button>
           <button type="button" class="btn-sm btn-success" onclick="openExcelExportModal()">Export Excel</button>
           <button type="button" class="btn-sm btn-warning" onclick="openPrintPreviewStudio()">Print Preview</button>
@@ -15784,6 +15786,177 @@ saveStorage = function() {
     syncExistingCarryForwards();
   }
   _origSaveStorageV48();
+};
+
+
+// ==================== V49: PURCHASE <-> OPENING SWITCH (SINGLE + BULK + AT-A-GLANCE) ====================
+function switchTransactionsPurchaseOpening(txIds, forcedTargetType) {
+  const ids = Array.isArray(txIds) ? txIds : [txIds];
+  let switchedToOpen = 0;
+  let switchedToPur = 0;
+  ids.forEach(id => {
+    const tx = (appData.transactions || []).find(t => t.id === id);
+    if (!tx) return;
+    if (tx.type !== "PURCHASE" && tx.type !== "OPENING") return;
+    const nextType = forcedTargetType || (tx.type === "PURCHASE" ? "OPENING" : "PURCHASE");
+    if (tx.type === nextType) return;
+    tx.type = nextType;
+    if (nextType === "PURCHASE" && tx.isCarryForward) {
+      delete tx.isCarryForward;
+    }
+    if (nextType === "OPENING") switchedToOpen++;
+    else switchedToPur++;
+  });
+
+  const total = switchedToOpen + switchedToPur;
+  if (total === 0) {
+    alert("Sirf Purchase ya Opening entries hi aapas me change ho sakti hain!");
+    return false;
+  }
+
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  saveStorage();
+  if (typeof renderCategoryButtons === "function") renderCategoryButtons();
+  refreshAllViews();
+
+  if (typeof showToast === "function") {
+    if (switchedToOpen > 0 && switchedToPur === 0) {
+      showToast(`${switchedToOpen} entry Purchase → Opening me change ho gayi!`);
+    } else if (switchedToPur > 0 && switchedToOpen === 0) {
+      showToast(`${switchedToPur} entry Opening → Purchase me change ho gayi!`);
+    } else {
+      showToast(`${total} entries Purchase ↔ Opening me change ho gayi!`);
+    }
+  }
+  return true;
+}
+
+function switchSelectedHistoryPurchaseOpening() {
+  const ids = [...selectedHistoryIds];
+  if (!ids.length) {
+    alert("Pehle Entry History me kam se kam 1 Purchase ya Opening entry par checkbox tick karein!");
+    return;
+  }
+  switchTransactionsPurchaseOpening(ids);
+}
+
+function switchSelectedAagPurchaseOpening() {
+  const ids = [...aagSelectedTxIds];
+  if (!ids.length) {
+    alert("Pehle At-a-Glance me kam se kam 1 Purchase ya Opening entry select karein!");
+    return;
+  }
+  switchTransactionsPurchaseOpening(ids);
+}
+
+function convertAagTxType(targetType) {
+  if (!aagEditState || !aagEditState.txId || aagEditState.txId === "__NEW__") {
+    alert("Pehle koi existing entry select karein!");
+    return;
+  }
+  const ok = switchTransactionsPurchaseOpening([aagEditState.txId], targetType);
+  if (ok) {
+    aagEditState.tab = targetType;
+    renderAagSmartEditModal();
+  }
+}
+
+// Update badge counts in History & AAG
+const _origUpdateHistBadgesV49 = updateHistBulkButtons;
+updateHistBulkButtons = function() {
+  _origUpdateHistBadgesV49();
+  const c = document.getElementById("histSwitchPOCnt");
+  if (c) c.textContent = selectedHistoryIds.size;
+};
+
+const _origUpdateAagBadgesV49 = updateAagMultiBadges;
+updateAagMultiBadges = function() {
+  _origUpdateAagBadgesV49();
+  const c = document.getElementById("aagMultiSwitchPOCnt");
+  if (c) c.textContent = aagSelectedTxIds.size;
+};
+
+// Add 1-click "→ Opening" / "→ Purchase" button on Purchase & Opening rows in Entry History
+const _origRenderHistV49 = renderHistoryTable;
+renderHistoryTable = function() {
+  _origRenderHistV49();
+  const tbody = document.getElementById("historyTableBody");
+  if (!tbody) return;
+  Array.from(tbody.querySelectorAll("tr")).forEach(tr => {
+    if (tr.dataset && tr.dataset.ecRow === "1") return;
+    const tds = tr.querySelectorAll("td");
+    if (tds.length < 11) return;
+    const typeTxt = (tds[2]?.textContent || "").trim().toUpperCase();
+    const isPur = typeTxt.includes("PURCHASE");
+    const isOpen = typeTxt.includes("OPENING");
+    if (!isPur && !isOpen) return;
+
+    const cb = tds[0]?.querySelector("input[type='checkbox']");
+    let txId = cb ? cb.getAttribute("data-txid") || "" : "";
+    if (!txId && cb && typeof cb.getAttribute("onchange") === "string") {
+      const m = cb.getAttribute("onchange").match(/['"]([^'"]+)['"]/);
+      if (m) txId = m[1];
+    }
+    if (!txId) {
+      const editBtn = tds[10]?.querySelector("button[onclick*='editTransaction']");
+      const oc = editBtn ? (editBtn.getAttribute("onclick") || "") : "";
+      const m = oc.match(/['"]([^'"]+)['"]/);
+      if (m) txId = m[1];
+    }
+    if (txId && tds[10] && !tds[10].innerHTML.includes("switchTransactionsPurchaseOpening")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-sm";
+      btn.style.cssText = isPur
+        ? "background:#7c3aed;color:#fff;margin-right:3px;font-weight:700;"
+        : "background:#059669;color:#fff;margin-right:3px;font-weight:700;";
+      btn.textContent = isPur ? "→ Opening" : "→ Purchase";
+      btn.title = isPur ? "Is Purchase entry ko Opening Stock me badlein" : "Is Opening entry ko Purchase me badlein";
+      btn.setAttribute("onclick", `switchTransactionsPurchaseOpening('${txId}', '${isPur ? "OPENING" : "PURCHASE"}')`);
+      tds[10].insertBefore(btn, tds[10].firstChild);
+    }
+  });
+};
+
+// Add "Move to Purchase" / "Move to Opening" button inside At-a-Glance Smart Edit Modal
+const _origRenderAagSmartV49 = renderAagSmartEditModal;
+renderAagSmartEditModal = function() {
+  _origRenderAagSmartV49();
+  const body = document.getElementById("aagEditBody");
+  if (!body || !aagEditState || !aagEditState.txId || aagEditState.txId === "__NEW__") return;
+  const tx = (appData.transactions || []).find(t => t.id === aagEditState.txId);
+  if (!tx) return;
+  if (aagEditState.tab === "OPENING" && tx.type === "OPENING") {
+    const delBtn = body.querySelector("button[onclick='deleteAagSmartTx()']");
+    if (delBtn && delBtn.parentNode && !body.querySelector("button[onclick*='convertAagTxType']")) {
+      const wrap = document.createElement("span");
+      wrap.style.cssText = "display:inline-flex; gap:6px; flex-wrap:wrap;";
+      delBtn.parentNode.insertBefore(wrap, delBtn);
+      wrap.appendChild(delBtn);
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "btn btn-sm";
+      sw.style.cssText = "background:#059669; color:#fff; font-weight:700;";
+      sw.textContent = "🔄 Move to Purchase";
+      sw.setAttribute("onclick", "convertAagTxType('PURCHASE')");
+      wrap.appendChild(sw);
+    }
+  } else if (aagEditState.tab === "PURCHASE" && tx.type === "PURCHASE") {
+    const delBtn = body.querySelector("button[onclick='deleteAagSmartTx()']");
+    if (delBtn && delBtn.parentNode && !body.querySelector("button[onclick*='convertAagTxType']")) {
+      const wrap = document.createElement("span");
+      wrap.style.cssText = "display:inline-flex; gap:6px; flex-wrap:wrap;";
+      delBtn.parentNode.insertBefore(wrap, delBtn);
+      wrap.appendChild(delBtn);
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "btn btn-sm";
+      sw.style.cssText = "background:#7c3aed; color:#fff; font-weight:700;";
+      sw.textContent = "🔄 Move to Opening";
+      sw.setAttribute("onclick", "convertAagTxType('OPENING')");
+      wrap.appendChild(sw);
+    }
+  }
 };
 
 setTimeout(populateWorkingMonthDropdown, 300);
