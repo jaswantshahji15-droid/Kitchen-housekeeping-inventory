@@ -16557,6 +16557,7 @@ function scanStockMismatches() {
 }
 
 function openStockAuditModal() {
+  updateAutoRateSyncButtons();
   renderStockAuditModal();
   const modal = document.getElementById("stockAuditModal");
   if (modal) modal.style.display = "flex";
@@ -16709,6 +16710,7 @@ let _activeAuditItemId = null;
 
 function openItemAuditDetailModal(itemId) {
   _activeAuditItemId = itemId;
+  updateAutoRateSyncButtons();
   renderItemAuditDetailModal(itemId);
   const modal = document.getElementById("itemAuditDetailModal");
   if (modal) modal.style.display = "flex";
@@ -16804,9 +16806,14 @@ function renderItemAuditDetailModal(itemId) {
       rowBg = t.type === "OPENING" ? "#f0f9ff" : "#f0fdf4";
     } else {
       if (!seenIn) problemTag = "⚠️ Purchase/Opening se pehle Issue!";
+      const prevV = runV;
       runQ -= q;
       runV -= a;
-      if (runQ < -0.0001) problemTag = (problemTag ? problemTag + " | " : "") + `⚠️ Stock Negative (${formatQty(runQ, item.unit)})!`;
+      if (runQ < -0.0001) {
+        problemTag = (problemTag ? problemTag + " | " : "") + `⚠️ Stock Negative (${formatQty(runQ, item.unit)})!`;
+      } else if (runV < -0.01) {
+        problemTag = (problemTag ? problemTag + " | " : "") + `⚠️ Issue Rate Zyada Hai (Stock ₹${prevV.toFixed(2)} tha, Issue ₹${a.toFixed(2)} laga)!`;
+      }
       rowBg = problemTag ? "#fef2f2" : "#fff7ed";
     }
 
@@ -16814,7 +16821,7 @@ function renderItemAuditDetailModal(itemId) {
     const personPlaceholder = (t.type === "ISSUE" || t.type === "BREAKAGE") ? "Kisko Diya (Name/Room)" : "Vendor / Bill No.";
 
     return `
-      <tr id="iad_row_${t.id}" style="background:${rowBg}; border-bottom:1px solid #e2e8f0;">
+      <tr id="iad_row_${t.id}" class="iad-tx-row" data-tx-id="${t.id}" style="background:${rowBg}; border-bottom:1px solid #e2e8f0;">
         <td style="padding:5px; font-weight:700; color:#475569;">${idx + 1}</td>
         <td style="padding:5px;"><input type="date" id="iad_date_${t.id}" value="${escapeHtml(t.date || "")}" style="font-size:0.74rem; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"></td>
         <td style="padding:5px;">
@@ -16843,7 +16850,7 @@ function renderItemAuditDetailModal(itemId) {
           ${problemTag ? `<div style="color:#dc2626; font-weight:700; font-size:0.68rem; margin-top:2px;">${problemTag}</div>` : ""}
         </td>
         <td style="padding:5px; white-space:nowrap;">
-          <button type="button" class="btn-sm" style="background:#16a34a; color:#fff; font-size:0.7rem; padding:3px 7px;" onclick="saveIadTxRow('${t.id}')">💾 Save</button>
+          <button type="button" class="btn-sm" style="background:#16a34a; color:#fff; font-size:0.7rem; padding:3px 7px; font-weight:700;" onclick="saveIadTxRow('${t.id}')">✅ Update</button>
           <button type="button" class="btn-sm btn-danger" style="font-size:0.7rem; padding:3px 6px;" onclick="deleteIadTxRow('${t.id}')">🗑️</button>
         </td>
       </tr>`;
@@ -16914,6 +16921,50 @@ function saveIadTxRow(txId) {
   renderItemAuditDetailModal(tx.itemId);
   renderStockAuditModal();
   if (typeof showToast === "function") showToast("Entry update ho gayi aur hisab recalculate ho gaya!");
+}
+
+function updateAllIadRows() {
+  if (!_activeAuditItemId) return;
+  const rows = Array.from(document.querySelectorAll(".iad-tx-row"));
+  if (!rows.length) return;
+
+  for (const row of rows) {
+    const txId = row.getAttribute("data-tx-id");
+    const tx = (appData.transactions || []).find(t => t.id === txId);
+    if (!tx) continue;
+    const dateVal = document.getElementById("iad_date_" + txId)?.value;
+    const typeVal = document.getElementById("iad_type_" + txId)?.value;
+    const qtyVal = parseFloat(document.getElementById("iad_qty_" + txId)?.value);
+    const amtVal = parseFloat(document.getElementById("iad_amt_" + txId)?.value);
+    const whoVal = (document.getElementById("iad_who_" + txId)?.value || "").trim();
+    const noteVal = (document.getElementById("iad_note_" + txId)?.value || "").trim();
+
+    if (!dateVal) { alert("Sabhi rows me sahi Date select karein!"); return; }
+    if (isNaN(qtyVal) || qtyVal <= 0) { alert("Sabhi rows me sahi Quantity (> 0) daalein!"); return; }
+    if (isNaN(amtVal) || amtVal < 0) { alert("Sabhi rows me sahi Amount (>= 0) daalein!"); return; }
+
+    tx.date = dateVal;
+    tx.type = typeVal;
+    tx.qty = qtyVal;
+    tx.amount = Number(amtVal.toFixed(2));
+    if (typeVal === "ISSUE" || typeVal === "BREAKAGE") {
+      tx.issuedTo = whoVal;
+      delete tx.vendor;
+    } else {
+      tx.vendor = whoVal;
+      tx.issuedTo = "";
+    }
+    tx.note = noteVal;
+  }
+
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  saveStorage();
+  if (typeof populateRecipientDropdowns === "function") populateRecipientDropdowns();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderItemAuditDetailModal(_activeAuditItemId);
+  renderStockAuditModal();
+  if (typeof showToast === "function") showToast("Sabhi changes Update ho gaye aur hisab recalculate ho gaya!");
 }
 
 function deleteIadTxRow(txId) {
@@ -17002,8 +17053,7 @@ function saveIadNewEntry() {
   if (typeVal === "ISSUE" || typeVal === "BREAKAGE") {
     if (!validateIssueStockBatch([{ itemId: _activeAuditItemId, qty: qtyVal, date: dateVal }])) return;
     if (isNaN(amtVal) || amtVal <= 0) {
-      const m = computeItemMetrics(_activeAuditItemId);
-      const avg = m && m.avgUnitRate ? m.avgUnitRate : 0;
+      const avg = typeof getItemRateAsOfDate === "function" ? getItemRateAsOfDate(_activeAuditItemId, dateVal) : ((computeItemMetrics(_activeAuditItemId) || {}).avgUnitRate || 0);
       amtVal = Number((qtyVal * avg).toFixed(2));
     }
   } else {
@@ -17041,6 +17091,118 @@ function saveIadNewEntry() {
   renderStockAuditModal();
   if (typeof showToast === "function") showToast("Nayi entry add ho gayi aur hisab update ho gaya!");
 }
+
+
+// ==================== V57: AUTO MOVING-AVERAGE SYNC + DATE-WISE ISSUE RATE ====================
+function isAutoSyncIssueRatesEnabled() {
+  if (typeof uiPrefs !== "undefined" && uiPrefs && typeof uiPrefs.autoSyncIssueRates === "boolean") {
+    return uiPrefs.autoSyncIssueRates;
+  }
+  return true;
+}
+
+function updateAutoRateSyncButtons() {
+  const on = isAutoSyncIssueRatesEnabled();
+  ["btnToggleAutoRateSyncAudit", "btnToggleAutoRateSyncDetail"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.textContent = on ? "⚡ Auto-Rate Sync: ON" : "⚡ Auto-Rate Sync: OFF";
+    btn.style.background = on ? "#0f766e" : "#64748b";
+    btn.style.color = "#fff";
+  });
+}
+
+function toggleAutoSyncIssueRates() {
+  if (typeof uiPrefs === "undefined") return;
+  const next = !isAutoSyncIssueRatesEnabled();
+  uiPrefs.autoSyncIssueRates = next;
+  if (typeof saveUiPrefs === "function") saveUiPrefs();
+  updateAutoRateSyncButtons();
+  if (next) {
+    syncAllItemIssueRatesAuto();
+    saveStorage();
+    renderCategoryButtons();
+    refreshAllViews();
+    if (_activeAuditItemId) renderItemAuditDetailModal(_activeAuditItemId);
+    if (document.getElementById("stockAuditModal")?.style.display === "flex") renderStockAuditModal();
+    if (typeof showToast === "function") showToast("Auto-Rate Sync ON! Sabhi Issue rates ab har save par auto-match honge.");
+  } else {
+    if (typeof showToast === "function") showToast("Auto-Rate Sync OFF! Ab aap manual Issue rates rakh sakte hain.");
+  }
+}
+
+function syncAllItemIssueRatesAuto(targetItemId) {
+  if (!appData || !Array.isArray(appData.transactions)) return 0;
+  const byItem = {};
+  appData.transactions.forEach(t => {
+    if (!t || !t.itemId || t.isCarryForward) return;
+    if (targetItemId && t.itemId !== targetItemId) return;
+    if (!byItem[t.itemId]) byItem[t.itemId] = [];
+    byItem[t.itemId].push(t);
+  });
+
+  let updated = 0;
+  Object.keys(byItem).forEach(itemId => {
+    const txs = byItem[itemId].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+    let runQ = 0, runV = 0;
+    txs.forEach(t => {
+      const q = Number(t.qty) || 0;
+      const a = Number(t.amount) || 0;
+      if (t.type === "OPENING" || t.type === "PURCHASE") {
+        runQ += q;
+        runV += a;
+      } else if (t.type === "ISSUE" || t.type === "BREAKAGE") {
+        if (t.manualRateLock) {
+          runQ = Math.max(0, runQ - q);
+          runV = Math.max(0, runV - a);
+        } else {
+          const avg = runQ > 0 ? (runV / runQ) : 0;
+          const exactCost = q >= runQ ? Number(runV.toFixed(2)) : Number((q * avg).toFixed(2));
+          const safeCost = Math.max(0, exactCost);
+          if (Math.abs((Number(t.amount) || 0) - safeCost) > 0.009) {
+            t.amount = safeCost;
+            updated++;
+          }
+          runQ = Math.max(0, runQ - q);
+          runV = Math.max(0, runV - safeCost);
+        }
+      }
+    });
+  });
+  return updated;
+}
+
+function getItemRateAsOfDate(itemId, dateStr) {
+  if (!itemId) return 0;
+  const txs = (appData.transactions || [])
+    .filter(t => t.itemId === itemId && !t.isCarryForward && (!dateStr || (t.date || "") <= dateStr))
+    .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+  let runQ = 0, runV = 0;
+  txs.forEach(t => {
+    const q = Number(t.qty) || 0;
+    const a = Number(t.amount) || 0;
+    if (t.type === "OPENING" || t.type === "PURCHASE") {
+      runQ += q;
+      runV += a;
+    } else if (t.type === "ISSUE" || t.type === "BREAKAGE") {
+      const avg = runQ > 0 ? (runV / runQ) : 0;
+      const cost = a > 0 ? a : (q * avg);
+      runQ = Math.max(0, runQ - q);
+      runV = Math.max(0, runV - cost);
+    }
+  });
+  if (runQ > 0) return runV / runQ;
+  const m = typeof computeItemMetrics === "function" ? computeItemMetrics(itemId) : null;
+  return m && m.avgUnitRate ? m.avgUnitRate : 0;
+}
+
+const _origSaveStorageV57 = saveStorage;
+saveStorage = function() {
+  if ((typeof _isUndoRedoApplying === "undefined" || !_isUndoRedoApplying) && isAutoSyncIssueRatesEnabled()) {
+    syncAllItemIssueRatesAuto();
+  }
+  _origSaveStorageV57();
+};
 
 // ==================== V53: STRICT ISSUE STOCK VALIDATION (NO OVER-ISSUE ALLOWED) ====================
 function validateIssueStockBatch(issueList, excludeTxId) {
@@ -17490,6 +17652,7 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
         <button type="button" class="btn-sm" onclick="runAutoFixStockMismatches('ALL')" style="background:#16a34a; color:#fff; font-weight:700;">⚡ Auto-Fix All Selected (1-Click)</button>
         <button type="button" class="btn-sm btn-info" onclick="runAutoFixStockMismatches('RATES_ONLY')">🔄 Recalculate Issue Rates Only</button>
         <button type="button" class="btn-sm btn-warning" onclick="runAutoFixStockMismatches('OPENING_ONLY')">➕ Add Missing Opening Only</button>
+        <button type="button" id="btnToggleAutoRateSyncAudit" class="btn-sm" onclick="toggleAutoSyncIssueRates()" style="background:#0f766e; color:#fff; font-weight:700;">⚡ Auto-Rate Sync: ON</button>
       </div>
 
       <div class="table-wrap" style="max-height:360px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
@@ -17539,6 +17702,7 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
         <button type="button" class="btn-sm btn-info" onclick="recalcSingleAuditItemRates()">🔄 Recalculate Issue Rates (Sirf Is Item Ke)</button>
         <button type="button" class="btn-sm" style="background:#0f766e; color:#fff; font-weight:700;" onclick="toggleIadAddEntryBox()">➕ Add New Entry (Opening / Purchase / Issue)</button>
+        <button type="button" id="btnToggleAutoRateSyncDetail" class="btn-sm" onclick="toggleAutoSyncIssueRates()" style="background:#0f766e; color:#fff; font-weight:700;">⚡ Auto-Rate Sync: ON</button>
       </div>
 
       <div id="iadAddEntryBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:10px;">
@@ -17604,8 +17768,11 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid #e2e8f0; padding-top:8px; margin-top:6px;">
-      <span style="font-size:0.72rem; color:#475569;">💡 Kisi bhi entry ki Date, Type (Opening/Purchase/Issue), Qty, Rate ya Amount edit karke <b>💾 Save</b> dabayein — poora hisab turant update ho jayega.</span>
-      <button type="button" class="btn btn-secondary" onclick="closeItemAuditDetailModal()">Close</button>
+      <span style="font-size:0.72rem; color:#475569;">💡 Kisi bhi entry ko edit karke row par <b>✅ Update</b> dabayein ya neeche <b>✅ Update All Changes</b> dabayein.</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" class="btn" style="background:#16a34a; color:#fff; font-weight:700;" onclick="updateAllIadRows()">✅ Update All Changes</button>
+        <button type="button" class="btn btn-secondary" onclick="closeItemAuditDetailModal()">Close</button>
+      </div>
     </div>
   </div>
 </div>
