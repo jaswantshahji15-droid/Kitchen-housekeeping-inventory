@@ -1333,6 +1333,7 @@
       <span>+ Purchase: <b id="dashMonthPur">₹0.00</b></span>
       <span>− Issued: <b id="dashMonthIss">₹0.00</b></span>
       <span style="background:rgba(16,185,129,0.28); border:1px solid rgba(110,231,183,0.5); padding:2px 8px; border-radius:6px;">= Closing Stock Value: <b id="dashMonthClose">₹0.00</b></span>
+      <button type="button" class="btn-sm" onclick="openStockAuditModal()" style="background:#f59e0b; color:#fff; font-weight:700; border:none; padding:4px 10px; border-radius:6px; cursor:pointer;" title="Opening + Purchase - Issued = Balance mismatch ko 1 second me scan aur fix karein">🔍 Scan &amp; Fix Mismatch</button>
     </div>
   </div>
 
@@ -16495,6 +16496,331 @@ function runSelectiveShare(mode) {
   }
 }
 
+
+// ==================== V52: 1-CLICK STOCK MISMATCH SCANNER & AUTO-FIX ====================
+let _lastAuditRows = [];
+
+function scanStockMismatches() {
+  const txMap = getTxsByItemMap();
+  const issues = [];
+  (appData.items || []).forEach(item => {
+    const m = computeItemMetrics(item.id);
+    if (!m || !m.hasActivity) return;
+    const txs = (txMap[item.id] || []).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+
+    const inQty = m.openingQty + m.purchaseQty;
+    const outQty = m.issuedQty + m.breakageQty;
+    const overQty = Math.max(0, Number((outQty - inQty).toFixed(4)));
+
+    const inVal = m.openingVal + m.purchaseVal;
+    const outVal = m.issuedVal + m.breakageVal;
+    const theoreticalBal = Number((inVal - outVal).toFixed(2));
+    const diff = Number((m.closingVal - theoreticalBal).toFixed(2));
+
+    // Check if an ISSUE occurred before the first OPENING/PURCHASE
+    let seenIn = false;
+    let hasPrePurIssue = false;
+    let firstIssueDate = "";
+    txs.forEach(t => {
+      if (t.type === "OPENING" || t.type === "PURCHASE") seenIn = true;
+      else if ((t.type === "ISSUE" || t.type === "BREAKAGE")) {
+        if (!firstIssueDate) firstIssueDate = t.date;
+        if (!seenIn) hasPrePurIssue = true;
+      }
+    });
+
+    if (Math.abs(diff) > 0.05 || overQty > 0.0001 || hasPrePurIssue) {
+      const reasons = [];
+      if (overQty > 0.0001) reasons.push(`Over-Issued: ${overQty} ${item.unit}`);
+      if (hasPrePurIssue) reasons.push("Issue Date Purchase se pehle hai");
+      if (Math.abs(diff) > 0.05 && overQty <= 0.0001 && !hasPrePurIssue) reasons.push("Issue Rate / Amount Mismatch");
+      issues.push({
+        item,
+        m,
+        inQty,
+        outQty,
+        overQty,
+        inVal,
+        outVal,
+        theoreticalBal,
+        diff,
+        hasPrePurIssue,
+        firstIssueDate,
+        reasonText: reasons.join(" + ")
+      });
+    }
+  });
+  issues.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  return issues;
+}
+
+function openStockAuditModal() {
+  renderStockAuditModal();
+  const modal = document.getElementById("stockAuditModal");
+  if (modal) modal.style.display = "flex";
+}
+
+function closeStockAuditModal() {
+  const modal = document.getElementById("stockAuditModal");
+  if (modal) modal.style.display = "none";
+}
+
+function renderStockAuditModal() {
+  _lastAuditRows = scanStockMismatches();
+  const fin = computeCategoryFinancials("ALL");
+  const expectedBal = Number((fin.op + fin.pur - fin.totalIssued).toFixed(2));
+  const totalDiff = Number((fin.bal - expectedBal).toFixed(2));
+
+  const banner = document.getElementById("auditSummaryBanner");
+  if (banner) {
+    banner.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+        <div>
+          <b>Global Formula Check:</b>
+          Opening (₹${fin.op.toFixed(2)}) + Items Purchase (₹${fin.pur.toFixed(2)}) − Issued (₹${fin.totalIssued.toFixed(2)})
+          = <b>₹${expectedBal.toFixed(2)}</b> | Actual Closing: <b>₹${fin.bal.toFixed(2)}</b>
+        </div>
+        <div style="font-size:0.85rem; font-weight:800; color:${Math.abs(totalDiff) <= 0.5 ? "#15803d" : "#dc2626"};">
+          ${Math.abs(totalDiff) <= 0.5 ? "✅ 100% Matched!" : `⚠️ Total Difference: ₹${totalDiff.toFixed(2)} (${_lastAuditRows.length} Items)`}
+        </div>
+      </div>`;
+  }
+
+  const tbody = document.getElementById("auditTableBody");
+  if (!tbody) return;
+  if (!_lastAuditRows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:18px; color:#15803d; font-weight:700;">✅ Sabhi items 100% match hain! Koi mismatch nahi mila.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = _lastAuditRows.map(r => `
+    <tr>
+      <td style="padding:6px;"><input type="checkbox" class="audit-item-chk" value="${r.item.id}" checked></td>
+      <td style="padding:6px;"><b>${escapeHtml(r.item.name)}</b><br><span style="font-size:0.68rem;color:#64748b;">${escapeHtml(r.item.category)}</span></td>
+      <td style="padding:6px;">${formatQty(r.inQty, r.item.unit)}<br><span style="color:#475569;">(₹${r.inVal.toFixed(2)})</span></td>
+      <td style="padding:6px;">${formatQty(r.outQty, r.item.unit)}<br><span style="color:#475569;">(₹${r.outVal.toFixed(2)})</span></td>
+      <td style="padding:6px;">${formatQty(r.m.closingQty, r.item.unit)}<br><span style="color:#475569;">(₹${r.m.closingVal.toFixed(2)})</span></td>
+      <td style="padding:6px; color:#b45309; font-weight:600;">${escapeHtml(r.reasonText)}</td>
+      <td style="padding:6px; text-align:right; font-weight:700; color:#dc2626;">₹${r.diff.toFixed(2)}</td>
+    </tr>
+  `).join("");
+}
+
+function toggleAllAuditChks(flag) {
+  document.querySelectorAll(".audit-item-chk").forEach(ch => { ch.checked = flag; });
+}
+
+function runAutoFixStockMismatches(mode) {
+  const chks = Array.from(document.querySelectorAll(".audit-item-chk:checked"));
+  const selectedIds = new Set(chks.map(c => c.value));
+  const targets = _lastAuditRows.filter(r => selectedIds.size === 0 ? true : selectedIds.has(r.item.id));
+  if (!targets.length) {
+    alert("Fix karne ke liye koi mismatch item nahi mila!");
+    return;
+  }
+
+  const now = Date.now();
+  let fixedCount = 0;
+
+  targets.forEach((r, idx) => {
+    const item = r.item;
+    const itemTxs = (appData.transactions || []).filter(t => t.itemId === item.id && txMatchesGlobalDateFilter(t.date));
+    const inTxs = itemTxs.filter(t => t.type === "OPENING" || t.type === "PURCHASE");
+    const outTxs = itemTxs.filter(t => t.type === "ISSUE" || t.type === "BREAKAGE");
+
+    // Step 1: Add missing Opening Stock if over-issued (for ALL or OPENING_ONLY)
+    if ((mode === "ALL" || mode === "OPENING_ONLY") && r.overQty > 0.0001) {
+      const baseRate = r.inQty > 0 ? (r.inVal / r.inQty) : (r.outQty > 0 ? (r.outVal / r.outQty) : 0);
+      const missingVal = Number((r.overQty * baseRate).toFixed(2));
+      const earliestDate = itemTxs.map(t => t.date).filter(Boolean).sort()[0] || new Date().toISOString().split("T")[0];
+      appData.transactions.push({
+        id: "tx_audit_op_" + (now + idx),
+        createdAt: 1, // Sort before same-day issues
+        date: earliestDate,
+        type: "OPENING",
+        itemId: item.id,
+        qty: r.overQty,
+        amount: missingVal,
+        issuedTo: "",
+        note: "Auto-Audit Missing Opening"
+      });
+      fixedCount++;
+    }
+
+    // Step 2: Fix Issue amounts chronologically using exact Moving Weighted Average (no clamping loss!)
+    if (mode === "ALL" || mode === "RATES_ONLY") {
+      const updatedItemTxs = (appData.transactions || [])
+        .filter(t => t.itemId === item.id && txMatchesGlobalDateFilter(t.date))
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+
+      if (mode === "ALL" && r.hasPrePurIssue && r.firstIssueDate) {
+        const firstIn = updatedItemTxs.find(t => t.type === "OPENING" || t.type === "PURCHASE");
+        if (firstIn && firstIn.date > r.firstIssueDate) {
+          firstIn.date = r.firstIssueDate;
+          firstIn.createdAt = 1;
+          updatedItemTxs.sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+        }
+      }
+
+      let runQ = 0, runV = 0;
+      updatedItemTxs.forEach(t => {
+        const q = Number(t.qty) || 0;
+        const a = Number(t.amount) || 0;
+        if (t.type === "OPENING" || t.type === "PURCHASE") {
+          runQ += q;
+          runV += a;
+        } else if (t.type === "ISSUE" || t.type === "BREAKAGE") {
+          const avg = runQ > 0 ? (runV / runQ) : 0;
+          const exactCost = q >= runQ ? Number(runV.toFixed(2)) : Number((q * avg).toFixed(2));
+          t.amount = Math.max(0, exactCost);
+          runQ = Math.max(0, runQ - q);
+          runV = Math.max(0, runV - t.amount);
+        }
+      });
+      fixedCount++;
+    }
+  });
+
+  if (typeof rebuildIndexMaps === "function") rebuildIndexMaps();
+  saveStorage();
+  renderCategoryButtons();
+  refreshAllViews();
+  renderStockAuditModal();
+  if (typeof showToast === "function") showToast(`${targets.length} items ka stock mismatch 1-click me fix ho gaya!`);
+}
+
+
+// ==================== V53: STRICT ISSUE STOCK VALIDATION (NO OVER-ISSUE ALLOWED) ====================
+function validateIssueStockBatch(issueList, excludeTxId) {
+  if (!Array.isArray(issueList) || !issueList.length) return true;
+  const byItem = {};
+  issueList.forEach(entry => {
+    if (!entry || !entry.itemId) return;
+    const q = Number(entry.qty) || 0;
+    if (q <= 0) return;
+    if (!byItem[entry.itemId]) byItem[entry.itemId] = { totalQty: 0, maxDate: entry.date || "", rows: [] };
+    byItem[entry.itemId].totalQty += q;
+    if (entry.date && (!byItem[entry.itemId].maxDate || entry.date > byItem[entry.itemId].maxDate)) {
+      byItem[entry.itemId].maxDate = entry.date;
+    }
+    byItem[entry.itemId].rows.push(entry);
+  });
+
+  const errors = [];
+  const txMap = getTxsByItemMap();
+  Object.keys(byItem).forEach(itemId => {
+    const item = typeof getItemById === "function" ? getItemById(itemId) : (appData.items || []).find(i => i.id === itemId);
+    if (!item) return;
+    const m = computeItemMetrics(itemId);
+    let avail = m ? (Number(m.closingQty) || 0) : 0;
+
+    // If editing an existing ISSUE/BREAKAGE tx, add back its old qty
+    if (excludeTxId) {
+      const oldTx = (appData.transactions || []).find(t => t.id === excludeTxId);
+      if (oldTx && oldTx.itemId === itemId && (oldTx.type === "ISSUE" || oldTx.type === "BREAKAGE")) {
+        avail += Number(oldTx.qty) || 0;
+      }
+    }
+
+    const req = byItem[itemId].totalQty;
+    if (req > avail + 0.0001) {
+      errors.push(`• ${item.name}: Available sirf ${formatQty(Math.max(0, avail), item.unit)} hai, aap ${formatQty(req, item.unit)} issue kar rahe hain.`);
+      return;
+    }
+
+    // Also check date-wise availability so an Issue cannot be dated before its Purchase/Opening
+    const itemTxs = (txMap[itemId] || []).filter(t => t.id !== excludeTxId);
+    const checkDate = byItem[itemId].maxDate;
+    if (checkDate) {
+      let inUpTo = 0, outUpTo = 0;
+      itemTxs.forEach(t => {
+        if (t.date && t.date <= checkDate) {
+          if (t.type === "OPENING" || t.type === "PURCHASE") inUpTo += Number(t.qty) || 0;
+          else if (t.type === "ISSUE" || t.type === "BREAKAGE") outUpTo += Number(t.qty) || 0;
+        }
+      });
+      const availOnDate = inUpTo - outUpTo;
+      if (req > availOnDate + 0.0001) {
+        errors.push(`• ${item.name}: Date ${formatDateDDMMYYYY(checkDate)} tak sirf ${formatQty(Math.max(0, availOnDate), item.unit)} stock tha (Purchase date check karein).`);
+      }
+    }
+  });
+
+  if (errors.length > 0) {
+    alert("⛔ Stock Kam Hai — Entry Save Nahi Hui!\n\nPehle Opening ya Purchase entry daalein, ya Qty kam karein:\n\n" + errors.join("\n"));
+    return false;
+  }
+  return true;
+}
+
+// 1. Block over-issue in Single Entry (saveTransaction)
+const _origSaveTxV53 = saveTransaction;
+saveTransaction = function(e) {
+  const type = document.getElementById("txType")?.value;
+  if (type === "ISSUE" || type === "BREAKAGE") {
+    const itemId = document.getElementById("selectedItemId")?.value;
+    const rawQty = parseFloat(document.getElementById("txQty")?.value) || 0;
+    const unitVal = document.getElementById("txUnit")?.value || "";
+    const dateVal = document.getElementById("txDate")?.value || "";
+    const editId = document.getElementById("editTxId")?.value || "";
+    const item = typeof getItemById === "function" ? getItemById(itemId) : null;
+    if (item && rawQty > 0) {
+      const baseQty = typeof convertQtyToBaseUnit === "function" ? convertQtyToBaseUnit(rawQty, unitVal || item.unit, item.unit) : rawQty;
+      if (!validateIssueStockBatch([{ itemId, qty: baseQty, date: dateVal }], editId)) {
+        if (e && e.preventDefault) e.preventDefault();
+        return;
+      }
+    }
+  }
+  _origSaveTxV53(e);
+};
+
+// 2. Block over-issue in Bulk Issue (submitBulkIssue)
+const _origSubmitBiV53 = submitBulkIssue;
+submitBulkIssue = function() {
+  const defaultDate = document.getElementById("bulkDate")?.value || new Date().toISOString().split("T")[0];
+  const checkList = [];
+  if (typeof bulkCheckedMap === "object" && bulkCheckedMap) {
+    Object.keys(bulkCheckedMap).forEach(itemId => {
+      const entry = bulkCheckedMap[itemId];
+      const rawQty = parseFloat(entry?.qty);
+      if (!rawQty || rawQty <= 0) return;
+      const item = typeof getItemById === "function" ? getItemById(itemId) : null;
+      if (!item) return;
+      const baseQty = typeof convertQtyToBaseUnit === "function" ? convertQtyToBaseUnit(rawQty, entry.unit || item.unit, item.unit) : rawQty;
+      checkList.push({ itemId, qty: baseQty, date: entry.date || defaultDate });
+    });
+  }
+  if (Array.isArray(bulkIssueExtraRows)) {
+    bulkIssueExtraRows.forEach(r => {
+      const rawQty = parseFloat(r?.qty);
+      if (!rawQty || rawQty <= 0) return;
+      const item = typeof getItemById === "function" ? getItemById(r.itemId) : null;
+      if (!item) return;
+      const baseQty = typeof convertQtyToBaseUnit === "function" ? convertQtyToBaseUnit(rawQty, r.unit || item.unit, item.unit) : rawQty;
+      checkList.push({ itemId: r.itemId, qty: baseQty, date: r.date || defaultDate });
+    });
+  }
+  if (checkList.length > 0 && !validateIssueStockBatch(checkList, "")) {
+    return;
+  }
+  _origSubmitBiV53();
+};
+
+// 3. Block over-issue in Direct Issue from Purchase (confirmDirectIssueFromPurchase)
+const _origConfirmDiV53 = confirmDirectIssueFromPurchase;
+confirmDirectIssueFromPurchase = function() {
+  const dateVal = document.getElementById("diDate")?.value || new Date().toISOString().split("T")[0];
+  const checkList = (_diRowsState || []).filter(r => (Number(r.qty) || 0) > 0).map(r => {
+    const baseQty = typeof convertQtyToBaseUnit === "function" ? convertQtyToBaseUnit(r.qty, r.unit, r.baseUnit) : r.qty;
+    return { itemId: r.itemId, qty: baseQty, date: dateVal };
+  });
+  if (checkList.length > 0 && !validateIssueStockBatch(checkList, "")) {
+    return;
+  }
+  _origConfirmDiV53();
+};
+
 setTimeout(populateWorkingMonthDropdown, 300);
 initApp();
 if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUndoRedoButtons(); }
@@ -16666,6 +16992,49 @@ if (_undoStack.length === 0) { _undoStack.push(captureUndoSnapshot()); updateUnd
       <button type="button" class="btn btn-info" onclick="runSelectiveShare('SHARE')">📲 Share / Copy Text</button>
       <button type="button" class="btn btn-success" onclick="runSelectiveShare('EXCEL')">📊 Export Excel (.xlsx)</button>
       <button type="button" class="btn btn-warning" onclick="runSelectiveShare('PRINT')">🖨️ Print / Save PDF</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- V52: Stock Mismatch Scanner & 1-Click Auto-Fix Modal -->
+<div class="modal-backdrop" id="stockAuditModal" style="z-index:1280;">
+  <div class="modal" style="max-width:860px; width:96vw; max-height:90vh; display:flex; flex-direction:column;">
+    <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <h3 style="margin:0; color:#b45309;">🔍 Stock Mismatch Scanner &amp; 1-Second Auto-Fix</h3>
+      <button type="button" class="btn-sm btn-secondary" onclick="closeStockAuditModal()">✕</button>
+    </div>
+    <div style="overflow-y:auto; padding:10px 2px; flex:1; font-size:0.8rem;">
+      <div id="auditSummaryBanner" style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px; margin-bottom:10px; color:#92400e;"></div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center;">
+        <button type="button" class="btn-sm btn-secondary" onclick="toggleAllAuditChks(true)">Select All</button>
+        <button type="button" class="btn-sm btn-secondary" onclick="toggleAllAuditChks(false)">Clear</button>
+        <button type="button" class="btn-sm" onclick="runAutoFixStockMismatches('ALL')" style="background:#16a34a; color:#fff; font-weight:700;">⚡ Auto-Fix All Selected (1-Click)</button>
+        <button type="button" class="btn-sm btn-info" onclick="runAutoFixStockMismatches('RATES_ONLY')">🔄 Recalculate Issue Rates Only</button>
+        <button type="button" class="btn-sm btn-warning" onclick="runAutoFixStockMismatches('OPENING_ONLY')">➕ Add Missing Opening Only</button>
+      </div>
+
+      <div class="table-wrap" style="max-height:360px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.76rem;">
+          <thead style="background:#f1f5f9; position:sticky; top:0;">
+            <tr>
+              <th style="padding:6px;"><input type="checkbox" id="chkAllAudit" checked onchange="toggleAllAuditChks(this.checked)"></th>
+              <th style="padding:6px; text-align:left;">Item Name</th>
+              <th style="padding:6px; text-align:left;">Opening + Pur</th>
+              <th style="padding:6px; text-align:left;">Issued</th>
+              <th style="padding:6px; text-align:left;">Closing Bal</th>
+              <th style="padding:6px; text-align:left;">Problem Detected</th>
+              <th style="padding:6px; text-align:right;">Mismatch (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px; margin-top:6px;">
+      <span style="font-size:0.74rem; color:#475569;">💡 Fix karne ke baad agar purana state chahiye to top par <b>↩️ Undo</b> button dabakar wapas kar sakte hain.</span>
+      <button type="button" class="btn btn-secondary" onclick="closeStockAuditModal()">Close</button>
     </div>
   </div>
 </div>
